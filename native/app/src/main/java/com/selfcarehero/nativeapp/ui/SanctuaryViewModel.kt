@@ -489,6 +489,12 @@ class SanctuaryViewModel(
     internal val _lastImportCommitResult = MutableStateFlow<CommitImportResult?>(null)
     val lastImportCommitResult: StateFlow<CommitImportResult?> = _lastImportCommitResult.asStateFlow()
 
+    internal val _selectedCuratedResourceId = MutableStateFlow<String?>(null)
+    val selectedCuratedResourceId: StateFlow<String?> = _selectedCuratedResourceId.asStateFlow()
+
+    internal val _selectedResearchPackId = MutableStateFlow<String?>(null)
+    val selectedResearchPackId: StateFlow<String?> = _selectedResearchPackId.asStateFlow()
+
     data class ActiveRippleToastState(
         val message: String,
         val rippleId: String,

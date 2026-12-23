@@ -86,6 +86,15 @@ import {
   unlinkEntityFromResource,
 } from '../engines/curatedResourceClassifier';
 import {
+  addOpenQuestionToPack,
+  addResourceToPack,
+  linkEntityToResource,
+  removeResourceFromPack,
+  updatePackClaimStatus,
+  updateResourceMetadata,
+  type ResourceMetadataPatch,
+} from '../engines/researchDiscoveryEngine';
+import {
   addTimestampNoteToProgress,
   applyNonDestructiveClxImport,
   createDefaultClxLibraryState,
@@ -597,6 +606,12 @@ interface AppContextValue {
   unlinkCuratedEntity: (resourceId: string, entityType: string, entityId: string) => void;
   markCuratedSourceStatus: (resourceId: string, status: 'unverified' | 'verified_by_user' | 'metadata_fetched' | 'broken_link') => void;
   reclassifyPendingCuratedResources: () => void;
+  updateCuratedResourceMetadata: (resourceId: string, patch: ResourceMetadataPatch) => void;
+  addCuratedResourceToPack: (packId: string, resourceId: string, role?: 'primary' | 'secondary' | 'review' | 'opinion' | 'documentation' | 'data') => void;
+  removeCuratedResourceFromPack: (packId: string, resourceId: string) => void;
+  linkCuratedEntityToResource: (resourceId: string, link: { type: string; id: string; label?: string }) => void;
+  addCuratedPackOpenQuestion: (packId: string, question: string) => void;
+  updateCuratedPackClaimStatus: (packId: string, claimId: string, status: 'supported' | 'uncertain' | 'contradictory' | 'open_question', confidenceNote?: string | null) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -4506,6 +4521,105 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Reclassified pending resources safely');
   }, [commitState, showToast]);
 
+  const updateCuratedResourceMetadata = useCallback(
+    (resourceId: string, patch: ResourceMetadataPatch) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: updateResourceMetadata(lib, resourceId, patch),
+      });
+      showToast('Resource details saved');
+    },
+    [commitState, showToast]
+  );
+
+  const addCuratedResourceToPack = useCallback(
+    (
+      packId: string,
+      resourceId: string,
+      role: 'primary' | 'secondary' | 'review' | 'opinion' | 'documentation' | 'data' = 'secondary'
+    ) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: addResourceToPack(lib, packId, resourceId, role),
+      });
+      showToast('Added resource to research pack');
+    },
+    [commitState, showToast]
+  );
+
+  const removeCuratedResourceFromPack = useCallback(
+    (packId: string, resourceId: string) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: removeResourceFromPack(lib, packId, resourceId),
+      });
+      showToast('Removed resource from pack');
+    },
+    [commitState, showToast]
+  );
+
+  const linkCuratedEntityToResource = useCallback(
+    (resourceId: string, link: { type: string; id: string; label?: string }) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: linkEntityToResource(lib, resourceId, link),
+      });
+      showToast(`Linked ${link.label ?? link.id}`);
+    },
+    [commitState, showToast]
+  );
+
+  const addCuratedPackOpenQuestion = useCallback(
+    (packId: string, question: string) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: addOpenQuestionToPack(lib, packId, question),
+      });
+      showToast('Added open question');
+    },
+    [commitState, showToast]
+  );
+
+  const updateCuratedPackClaimStatus = useCallback(
+    (
+      packId: string,
+      claimId: string,
+      status: 'supported' | 'uncertain' | 'contradictory' | 'open_question',
+      confidenceNote?: string | null
+    ) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: updatePackClaimStatus(lib, packId, claimId, status, confidenceNote),
+      });
+      showToast('Claim review status updated');
+    },
+    [commitState, showToast]
+  );
+
   return (
     <AppContext.Provider
       value={{
@@ -4698,6 +4812,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         unlinkCuratedEntity,
         markCuratedSourceStatus,
         reclassifyPendingCuratedResources,
+        updateCuratedResourceMetadata,
+        addCuratedResourceToPack,
+        removeCuratedResourceFromPack,
+        linkCuratedEntityToResource,
+        addCuratedPackOpenQuestion,
+        updateCuratedPackClaimStatus,
       }}
     >
       {children}

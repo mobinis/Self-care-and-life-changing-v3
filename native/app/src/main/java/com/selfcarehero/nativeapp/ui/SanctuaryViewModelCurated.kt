@@ -12,6 +12,9 @@ import com.selfcarehero.nativeapp.domain.CuratedResourceClassifier
 import com.selfcarehero.nativeapp.domain.CuratedResourceEngine
 import com.selfcarehero.nativeapp.domain.CuratedResourceImportEngine
 import com.selfcarehero.nativeapp.domain.ImportStagePreview
+import com.selfcarehero.nativeapp.domain.ResearchDiscoveryEngine
+import com.selfcarehero.nativeapp.domain.ResourceEntityLink
+import com.selfcarehero.nativeapp.domain.ResourceMetadataPatch
 import com.selfcarehero.nativeapp.domain.StagedImportResource
 import com.selfcarehero.nativeapp.domain.UrlMetadataFetchResult
 import kotlinx.coroutines.Dispatchers
@@ -336,4 +339,100 @@ fun SanctuaryViewModel.reclassifyPendingCuratedResources() {
         s.copy(curatedLibrary = CuratedResourceClassifier.reclassifyPendingResources(lib, s, nowMs))
     }
     showToast("Reclassified pending resources safely")
+}
+
+fun SanctuaryViewModel.openCuratedResourceDetail(resourceId: String) {
+    _selectedResearchPackId.value = null
+    _selectedCuratedResourceId.value = resourceId
+}
+
+fun SanctuaryViewModel.dismissCuratedResourceDetail() {
+    _selectedCuratedResourceId.value = null
+}
+
+fun SanctuaryViewModel.openResearchPackDetail(packId: String) {
+    _selectedCuratedResourceId.value = null
+    _selectedResearchPackId.value = packId
+}
+
+fun SanctuaryViewModel.dismissResearchPackDetail() {
+    _selectedResearchPackId.value = null
+}
+
+fun SanctuaryViewModel.updateCuratedResourceMetadata(resourceId: String, patch: ResourceMetadataPatch) {
+    if (isCuratedVaultLocked()) return
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        val lib = CuratedResourceEngine.sanitizeCuratedLibraryState(s.curatedLibrary ?: CuratedLibraryState())
+        s.copy(curatedLibrary = ResearchDiscoveryEngine.updateResourceMetadata(lib, resourceId, patch, nowMs))
+    }
+    showToast("Resource details saved")
+}
+
+fun SanctuaryViewModel.addCuratedResourceToPack(
+    packId: String,
+    resourceId: String,
+    role: String = "secondary"
+) {
+    if (isCuratedVaultLocked()) return
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        val lib = CuratedResourceEngine.sanitizeCuratedLibraryState(s.curatedLibrary ?: CuratedLibraryState())
+        s.copy(curatedLibrary = ResearchDiscoveryEngine.addResourceToPack(lib, packId, resourceId, role, nowMs))
+    }
+    showToast("Added resource to research pack")
+}
+
+fun SanctuaryViewModel.removeCuratedResourceFromPack(packId: String, resourceId: String) {
+    if (isCuratedVaultLocked()) return
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        val lib = CuratedResourceEngine.sanitizeCuratedLibraryState(s.curatedLibrary ?: CuratedLibraryState())
+        s.copy(curatedLibrary = ResearchDiscoveryEngine.removeResourceFromPack(lib, packId, resourceId, nowMs))
+    }
+    showToast("Removed resource from pack")
+}
+
+fun SanctuaryViewModel.linkCuratedEntityToResource(resourceId: String, link: ResourceEntityLink) {
+    if (isCuratedVaultLocked()) return
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        val lib = CuratedResourceEngine.sanitizeCuratedLibraryState(s.curatedLibrary ?: CuratedLibraryState())
+        s.copy(curatedLibrary = ResearchDiscoveryEngine.linkEntityToResource(lib, resourceId, link, nowMs))
+    }
+    showToast("Linked ${link.label ?: link.id}")
+}
+
+fun SanctuaryViewModel.addCuratedPackOpenQuestion(packId: String, question: String) {
+    if (isCuratedVaultLocked()) return
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        val lib = CuratedResourceEngine.sanitizeCuratedLibraryState(s.curatedLibrary ?: CuratedLibraryState())
+        s.copy(curatedLibrary = ResearchDiscoveryEngine.addOpenQuestionToPack(lib, packId, question, nowMs))
+    }
+    showToast("Added open question")
+}
+
+fun SanctuaryViewModel.updateCuratedPackClaimStatus(
+    packId: String,
+    claimId: String,
+    status: String,
+    confidenceNote: String? = null
+) {
+    if (isCuratedVaultLocked()) return
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        val lib = CuratedResourceEngine.sanitizeCuratedLibraryState(s.curatedLibrary ?: CuratedLibraryState())
+        s.copy(
+            curatedLibrary = ResearchDiscoveryEngine.updatePackClaimStatus(
+                lib,
+                packId,
+                claimId,
+                status,
+                confidenceNote,
+                nowMs
+            )
+        )
+    }
+    showToast("Claim review status updated")
 }

@@ -98,6 +98,7 @@ import com.selfcarehero.nativeapp.ui.screens.AiCommandCenterScreen
 import com.selfcarehero.nativeapp.ui.screens.EnglishPracticeStudioWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.FieldbookWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GlobalSearchOverlay
+import com.selfcarehero.nativeapp.ui.screens.ReportProblemDialog
 import com.selfcarehero.nativeapp.ui.screens.MoneyPillarWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.PersonalDevelopmentEcosystemWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
@@ -114,6 +115,8 @@ import com.selfcarehero.nativeapp.ui.screens.RemindersScreen
 import com.selfcarehero.nativeapp.ui.screens.SettingsScreen
 import com.selfcarehero.nativeapp.ui.screens.TimeBlockingScreen
 import com.selfcarehero.nativeapp.ui.screens.TodayScreen
+import com.selfcarehero.nativeapp.ui.screens.CuratedResourceDetailDialog
+import com.selfcarehero.nativeapp.ui.screens.ResearchPackDetailDialog
 import com.selfcarehero.nativeapp.ui.screens.UniversalResourceCaptureDialog
 import com.selfcarehero.nativeapp.ui.screens.UrgeSurfingScreen
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -272,6 +275,8 @@ internal fun SanctuaryAppRoot(
     val showBackupHub by viewModel.showBackupHub.collectAsState()
     val showRewardStore by viewModel.showRewardStore.collectAsState()
     val showResourceCapture by viewModel.showResourceCapture.collectAsState()
+    val selectedCuratedResourceId by viewModel.selectedCuratedResourceId.collectAsState()
+    val selectedResearchPackId by viewModel.selectedResearchPackId.collectAsState()
     val fieldbookOpen by viewModel.fieldbookOpen.collectAsState()
     val englishStudioOpen by viewModel.englishStudioOpen.collectAsState()
     val learningEcosystemOpen by viewModel.learningEcosystemOpen.collectAsState()
@@ -301,6 +306,7 @@ internal fun SanctuaryAppRoot(
     val systemDark = isSystemInDarkTheme()
     val isDarkMode = prefs.isDarkMode ?: systemDark
 
+    var showReportProblem by rememberSaveable { mutableStateOf(false) }
     var lastBackgroundedAtMs by rememberSaveable { mutableStateOf(0L) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (appState.pinLockEnabled) {
@@ -645,7 +651,8 @@ internal fun SanctuaryAppRoot(
                     onOpenEveningShutdown = { viewModel.openEveningShutdown() },
                     onOpenInsights = { navigateTo(SanctuaryRoute.INSIGHTS) },
                     onOpenQuickAdd = { viewModel.setActionSheetOpen(true) },
-                    onOpenGlobalSearch = { viewModel.openGlobalSearch() }
+                    onOpenGlobalSearch = { viewModel.openGlobalSearch() },
+                    onOpenReportProblem = { showReportProblem = true }
                 )
             },
             bottomBar = {
@@ -1052,6 +1059,20 @@ internal fun SanctuaryAppRoot(
                     viewModel = viewModel,
                     onDismiss = { viewModel.closeGlobalSearch() },
                     onExecuteAction = { actionKind, targetId, secondaryId ->
+                        if (actionKind == GlobalSearchActionKind.OPEN_VAULT_RESOURCES &&
+                            !targetId.isNullOrBlank() &&
+                            secondaryId == "curated_resource"
+                        ) {
+                            viewModel.openCuratedResourceDetail(targetId)
+                            return@GlobalSearchOverlay
+                        }
+                        if (actionKind == GlobalSearchActionKind.OPEN_VAULT_RESOURCES &&
+                            !targetId.isNullOrBlank() &&
+                            secondaryId == "research_pack"
+                        ) {
+                            viewModel.openResearchPackDetail(targetId)
+                            return@GlobalSearchOverlay
+                        }
                         viewModel.closeGlobalSearch()
                         when (actionKind) {
                             GlobalSearchActionKind.OPEN_PLAN_TASKS,
@@ -1161,10 +1182,63 @@ internal fun SanctuaryAppRoot(
             }
         }
 
+        val activeCuratedResource = selectedCuratedResourceId?.let { id ->
+            appState.curatedLibrary?.resources?.firstOrNull { it.id == id }
+        }
+        if (activeCuratedResource != null) {
+            ResolveScreenSanctuaryStyle(
+                screenKey = "library",
+                themeSettings = appState.themePersonalization,
+                presetOverride = prefs.stylePreset,
+                isDarkMode = isDarkMode,
+                tier4ThemePack = activeThemePack,
+                tier4FontPack = activeFontPack,
+                tier4FontScale = resolvedFontScale.toFloat(),
+                tier4ReducedMotion = tier4ReducedMotion
+            ) {
+                CuratedResourceDetailDialog(
+                    resource = activeCuratedResource,
+                    viewModel = viewModel,
+                    onDismiss = { viewModel.dismissCuratedResourceDetail() }
+                )
+            }
+        }
+
+        val activeResearchPack = selectedResearchPackId?.let { id ->
+            appState.curatedLibrary?.researchPacks?.firstOrNull { it.id == id }
+        }
+        if (activeResearchPack != null) {
+            ResolveScreenSanctuaryStyle(
+                screenKey = "library",
+                themeSettings = appState.themePersonalization,
+                presetOverride = prefs.stylePreset,
+                isDarkMode = isDarkMode,
+                tier4ThemePack = activeThemePack,
+                tier4FontPack = activeFontPack,
+                tier4FontScale = resolvedFontScale.toFloat(),
+                tier4ReducedMotion = tier4ReducedMotion
+            ) {
+                ResearchPackDetailDialog(
+                    pack = activeResearchPack,
+                    viewModel = viewModel,
+                    onDismiss = { viewModel.dismissResearchPackDetail() }
+                )
+            }
+        }
+
         if (showRewardStore) {
             RewardStoreModal(
                 viewModel = viewModel,
                 onDismiss = { viewModel.setRewardStoreOpen(false) }
+            )
+        }
+
+        if (showReportProblem) {
+            ReportProblemDialog(
+                activeRoute = currentRoute.route,
+                subArea = if (currentRoute == SanctuaryRoute.GROWTH) selectedGrowthHub.id else "",
+                onDismiss = { showReportProblem = false },
+                onSavedMessage = { msg -> viewModel.showToast(msg) }
             )
         }
 

@@ -98,7 +98,8 @@ fun SanctuaryHeaderBar(
     onOpenEveningShutdown: () -> Unit = {},
     onOpenInsights: () -> Unit = {},
     onOpenQuickAdd: () -> Unit = {},
-    onOpenGlobalSearch: () -> Unit = {}
+    onOpenGlobalSearch: () -> Unit = {},
+    onOpenReportProblem: () -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
@@ -423,6 +424,10 @@ fun SanctuaryHeaderBar(
                 moreExpanded = false
                 onOpenBackupHub()
             },
+            onOpenReportProblem = {
+                moreExpanded = false
+                onOpenReportProblem()
+            },
             onLockApp = {
                 moreExpanded = false
                 onLockApp()
@@ -451,6 +456,7 @@ private fun SanctuaryMoreMenuSheet(
     onOpenReminders: () -> Unit,
     activeReminderCount: Int,
     onOpenBackupHub: () -> Unit,
+    onOpenReportProblem: () -> Unit,
     onLockApp: () -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
@@ -725,6 +731,19 @@ private fun SanctuaryMoreMenuSheet(
                     onClick = {
                         haptic.performIfEnabled(style.hapticsEnabled)
                         onOpenBackupHub()
+                    }
+                )
+                HorizontalDivider(color = style.line, modifier = Modifier.padding(start = 60.dp))
+                MoreMenuRowItem(
+                    title = "Report a Problem",
+                    subtitle = "Redacted diagnostics & sanitized export",
+                    icon = CairnIcons.AlertTriangle,
+                    iconBg = style.warnSoft,
+                    iconBorder = style.warn.copy(alpha = 0.4f),
+                    iconTint = style.warn,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onOpenReportProblem()
                     }
                 )
                 if (pinLockEnabled) {

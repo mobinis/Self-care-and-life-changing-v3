@@ -771,9 +771,10 @@ object GlobalSearchEngine {
             ).joinToString(" · ")
             val badgeText = when {
                 res.verificationStatus == "broken_link" -> "Broken Link"
-                res.classification?.status == "needs_review" -> "Needs Review"
+                res.classification?.status == "needs_review" -> "Review classification"
+                res.status == "reading" -> "Continue learning"
                 res.classification?.status == "auto_applied" -> "Auto-Tagged"
-                else -> res.verificationStatus.replace('_', ' ').replaceFirstChar { it.uppercase() }
+                else -> "Open resource"
             }
             val linkKeywords = res.linkedEntities.joinToString(" ") { "${it.type} ${it.label.orEmpty()}" }
             val clsKeywords = "${res.classification?.status.orEmpty()} ${res.classification?.suggestedDomainIds.orEmpty().joinToString(" ")}"
@@ -785,11 +786,12 @@ object GlobalSearchEngine {
                 subtitle = sub.ifBlank { res.canonicalUrl ?: res.sourceUrl ?: "Captured resource" },
                 badge = badgeText,
                 categoryKey = "learning",
-                keywords = "${res.tags.joinToString(" ")} ${res.domainId.orEmpty()} ${domainLabel.orEmpty()} ${res.provenance} ${res.verificationStatus} $clsKeywords $linkKeywords ${res.userNotes.take(120)} ${res.canonicalUrl.orEmpty()}",
+                keywords = "${res.tags.joinToString(" ")} ${res.domainId.orEmpty()} ${domainLabel.orEmpty()} ${res.provenance} ${res.verificationStatus} ${res.status} $clsKeywords $linkKeywords ${res.canonicalUrl.orEmpty()}",
                 activeTieBreak = if (res.inStudyQueue) 165 else 95,
                 recencyMs = res.updatedAtMs.coerceAtLeast(res.createdAtMs),
                 actionKind = GlobalSearchActionKind.OPEN_VAULT_RESOURCES,
-                targetId = res.id
+                targetId = res.id,
+                secondaryId = "curated_resource"
             )
         }
 
@@ -800,13 +802,14 @@ object GlobalSearchEngine {
                 typeLabel = "Research Pack",
                 title = pack.title,
                 subtitle = "${pack.references.size} refs · ${pack.claims.size} claims — ${pack.researchQuestion.take(64)}",
-                badge = "Pack",
+                badge = "Open pack",
                 categoryKey = "deep-work",
-                keywords = "${pack.tags.joinToString(" ")} ${pack.claims.joinToString(" ") { it.statement }} ${pack.researchQuestion}",
+                keywords = "${pack.tags.joinToString(" ")} ${pack.claims.joinToString(" ") { it.statement }} ${pack.synthesis.openQuestions.joinToString(" ")} ${pack.researchQuestion}",
                 activeTieBreak = 160,
                 recencyMs = pack.updatedAtMs.coerceAtLeast(pack.createdAtMs),
                 actionKind = GlobalSearchActionKind.OPEN_VAULT_RESOURCES,
-                targetId = pack.id
+                targetId = pack.id,
+                secondaryId = "research_pack"
             )
         }
 

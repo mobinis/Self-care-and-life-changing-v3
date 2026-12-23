@@ -323,7 +323,135 @@
 
 ---
 
-## 13. Exact Next Phase
-- **Next:** **Prompt 9** from `/public/assets/aistudio/cairn_implementation_prompt_pack_92d93764.md`.
+## 13. Prompt 9 Completed — Research & Resource Experience inside Learn, Vault & Search
+- **Status:** Web build, TypeScript typecheck, `155/155` Web unit tests, live Playwright desktop & mobile verification (`0` console errors, `0` warnings, `0` horizontal overflow), Kotlin syntax/static quality checks, and test inventory validation **PASSED**; local Android Gradle/JVM/Lint/emulator execution **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM).
+- **Files Created / Updated:**
+  - **Pure Discovery & Search Engines:**
+    - `/src/engines/researchDiscoveryEngine.ts` & `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/ResearchDiscoveryEngine.kt` — Pure filtering/grouping across canonical `curatedLibrary` (`Continue`, `Recent`, `Packs`, `Topics`, `Saved`, `Review`), `includePrivateNotes` privacy gate (`false` in Learn & Global Search, `true` in Vault), canonical `ResearchSourceRole` filtering, missing-metadata & broken-link flags.
+    - `/src/engines/commandPaletteEngine.ts` & `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/GlobalSearchEngine.kt` — Indexed title, author, source, URL, topics, tags, descriptions, pack names, claims, open questions, and linked entities without leaking `userNotes`; added contextual actions (`Open resource`, `Continue learning`, `Review classification`, `Open pack`).
+  - **Web UI & State:**
+    - `/src/components/ResearchDiscoveryPanel.tsx`, `/src/components/ResearchDetailModals.tsx` (`ResourceDetailModal`, `ResearchPackDetailModal`), `/src/components/ResearchPackCard.tsx`, `/src/components/CommandPalette.tsx`, `/src/views/LearnView.tsx`, `/src/views/VaultView.tsx`, `/src/store/AppStore.tsx`, `/src/App.tsx`.
+    - Distinct visual blocks for **Source Text & File**, **Inferred Suggestion**, and **User Notes & Highlights (Private)** (hidden until clicked); honest missing-metadata banners; `Plain`/`APA`/`BibTeX` citation toggle; pack synthesis/claims/contradictory-flag/open-question views; compact collapsible filters in Learn and Command Palette; `flex-wrap` discovery tabs + concise placeholder for clean `360px` mobile display.
+  - **Native Android UI & ViewModel:**
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/ResearchDetailDialogs.kt`, `LearnSectionViews.kt`, `VaultSectionViews.kt`, `UniversalResourceCaptureDialog.kt`, `GlobalSearchOverlay.kt`, `SanctuaryViewModel.kt`, `SanctuaryViewModelCurated.kt`, `MainActivity.kt`.
+    - Routed `OPEN_VAULT_RESOURCES` curated resource/pack hits directly to detail dialogs without clearing Global Search state; `48dp` interactive targets; zero raw colors or `FontWeight.Black`.
+  - **Regression Tests:**
+    - `/src/engines/__tests__/researchDiscoveryEngine.test.ts` (`6` `node:test` cases).
+    - `/native/app/src/test/java/com/selfcarehero/nativeapp/ResearchDiscoveryEngineTest.kt` (`5` JUnit 4 `@Test` methods).
+- **Defects Caught & Fixed During Prompt 9 Verification:**
+  - Canonical `ResearchSourceRole` mismatch (`contradictory`/`background`/`example` -> `primary`/`secondary`/`review`/`opinion`/`documentation`/`data`) fixed in `ResearchDiscoveryPanel.tsx`, `CommandPalette.tsx`, `LearnSectionViews.kt`, and `researchDiscoveryEngine.test.ts`.
+  - **Command Palette state wipe bug caught by live Playwright test:** `App.tsx` conditionally unmounted `CommandPaletteModal` when `paletteOpen` turned `false`, wiping `query`, `filtersOpen`, and `resourceFilters` when opening/closing a resource detail modal. Fixed by keeping `CommandPaletteModal` mounted after first open (`paletteMountedRef`), guarding `useMemo` with `if (!open) return []`, and adding a `Clear` query button; re-verified `preservedQuery === "Deliberate"` and `filtersExpanded === true`.
+  - Mobile `360px` tab clipping in `ResearchDiscoveryPanel.tsx` -> switched tablist from `overflow-x-auto` to `flex-wrap` with tighter padding and shorter search placeholder.
+- **Protected Invariants Verified Untouched:** Room schema `v5`, `AppState.v = 23`, `io.github.mobinis.cairn`, encryption/Keystore/PIN codec, Direct Boot alarms, `AndroidManifest.xml`, and `P3-DATA-01` files.
+- **Verification Results:**
+  - `compile_applet` (`vite build`): **PASS**
+  - `lint_applet` (`tsc --noEmit`): **PASS** (`0` errors)
+  - `npm test` (full Web suite): **PASS** (`155/155`, `0` fail, `0` skipped across `25` TS test files)
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`384` files, `0` traps)
+  - `python3 native/scripts/check_static_quality.py`: **PASS** (`244` main, `126` unit, `14` androidTest, `0` violations)
+  - `python3 scripts/quality/validate-test-inventory.py`: **PASS** (`126` unit files / `1,247 @Test`, `14` androidTest files / `90 @Test`, `25` TS test files / `155` cases)
+  - Live Web Playwright verification (`1440×900` & `360×844` Learn discovery panel, real UI URL import + reload persistence, private note isolation in Learn & Command Palette vs Vault search, `ResourceDetailModal` Source/Inferred/Private blocks + `APA` citation, Command Palette filter & state preservation across modal inspect/dismiss): **PASS** (`0` console errors, `0` warnings, `0` horizontal overflow)
+  - Android Gradle `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (`ResearchDiscoveryEngineTest`), `:app:lintDebug`, and emulator checks: **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM in this container).
 
+---
+
+## 14. Prompt 10 Completed — Rebuild QA Lab Around Real Runtime Behavior
+- **Status:** Web build, TypeScript typecheck, `158/158` Web unit tests, QA script self-tests, shell syntax checks, Kotlin syntax/static quality checks, and test inventory validation **PASSED**; local Android Gradle/JVM/Lint/emulator execution **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM).
+- **Audit Report:** `/docs/quality/QA_LAB_AUDIT.md` (mechanism-by-mechanism audit, 6-layer verification architecture A–F, defects found, remediations applied, and explicit execution blockers).
+- **Files Created / Updated:**
+  - **Canonical Route & GrowthHub Contract Registry (Kotlin + Web TS):**
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/QaContractRegistry.kt` — 6 verification layers (`UNIT_DOMAIN`, `COMPOSE_ROBOLECTRIC`, `ANDROID_INSTRUMENTATION`, `MODEL_EXPLORATION`, `VISUAL_VERIFICATION`, `ON_DEVICE_SELF_INSPECTION`), finding classes (`APP_DEFECT`, `TEST_HARNESS_DEFECT`, `INFRA_FAILURE`, `INCONCLUSIVE`), canonical contracts for all **16 `SanctuaryRoute`s** and all **14 `GrowthHub`s**, `validateCompleteness(...)`, `classifyRunVerdict(...)` (returns `NOT_EXECUTED` when `executed == 0`), and `ON_DEVICE_LIMITATION_DISCLOSURE`.
+    - `/src/engines/qaContractRegistry.ts` — Mirror 6-layer taxonomy, finding classes, `classifyRunVerdict(...)`, all **17 `WEB_ROUTE_CONTRACTS`**, **13 `WEB_GROWTH_HUB_CONTRACTS`**, and `validateWebContractCompleteness()`.
+  - **Hardened Instrumentation Driver & Tests:**
+    - `/native/app/src/androidTest/java/com/selfcarehero/nativeapp/testutil/CairnUiTestDriver.kt` — Added PIN-redacted `semanticsSnapshot`, `diagnoseMatcherFailure`, `requireTextVisible`, and `requireVerifyContract`, with failure-reason + semantics diagnostics on required clicks.
+    - `/native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnAggressiveEmulatorChaosInstrumentationTest.kt` — Fixed silent-skip bug in `timeBlocking24hSquareGridSurvivesRapidTabAndDateStress()` (previously checked stale labels `"24h Blocks"`, `"Next day"`, `"Previous day"` inside `if (...isNotEmpty())` blocks); now strictly asserts `"Today"`, `"24h Grid"`, `"planned"`, `"Next date"`, and `"Previous date"`.
+    - `/native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt` — Replaced `clickTextIfPresent(composeRule, "Low-Energy On")` restore path with strict `requireClickText`.
+    - `/native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnEndToEndJourneysInstrumentationTest.kt` — Added `primaryRoutesSatisfyCanonicalContractsAndAdversarialDeepLinksFallBackSafely()` and `uiPersistedFixtureTagAndThemeSurviveColdRelaunchWithExactValues()` (external `am kill` remains in `run-aggressive-emulator-chaos.sh` so the instrumentation runner does not terminate itself).
+  - **Hardened QA Scripts & CI Workflow:**
+    - `/scripts/quality/verify_uiautomator_screen.py` — Expanded `ROUTE_EXPECTED_TOKENS` from 12 to all **16 `SanctuaryRoute`s** (added `plan`, `learn`, `vault`, `you`) and updated `--self-test`.
+    - `/scripts/quality/run-aggressive-emulator-chaos.sh` — Expanded route sweep to all **16** routes, tracks APK install + route/hub coverage, emits `exploration-coverage.json` (also in EXIT trap), and fails non-zero when APK install or route/hub coverage is incomplete.
+    - `/scripts/quality/generate-bug-report.py` — Added `infer_finding_class()` / `finding_class`, separate `passed`/`failed`/`skipped`/`blocked`/`not_run`/`inconclusive` counts, `--coverage-json`, `--require-route-coverage`, `--require-apk-installed`, `--static-only`, and `--run-label`; refuses `CLEAN` when APK not installed, coverage incomplete, or blocked/not_run/inconclusive > 0; expanded `--self-test`.
+    - `/scripts/quality/sync-bugs-to-github-issues.js` & `sync-bugs-to-github-issues.test.js` — Blocks clean-streak credit when `blocked`/`not_run`/`inconclusive` > 0 and surfaces `finding_class` in issues and comments; added 2 regression tests.
+    - `/.github/workflows/cairn-qa-emulator.yml` — Wired `--coverage-json`, `--require-route-coverage`, `--require-apk-installed`, and `--run-label` into the `emulator-app-exploration` Bug Radar step.
+  - **Rebuilt On-Device QA Lab UI (Native Kotlin):**
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/SelfTestEngine.kt` — Added separate `skipped`/`blocked`/`notRun`/`inconclusive` and contract counts, `limitationsDisclosure`, `openFindings`, and `collectOpenFindings(state)` while preserving legacy 8-route tour compatibility for existing unit tests.
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/SelfTestSection.kt` — Added `detailedCountsLine` and on-device limitation disclosure, expandable `OpenFindingsCard` (with `QaFindingClass` badge, evidence, repro), `QaLayersAndCoverageCard` (A–F layers), and toggleable `RouteAndHubContractCard` (16 routes / 14 hubs); relabeled legacy tour card honestly as `"LEGACY 8-ROUTE SMOKE TOUR"`. Removed unused `QaContractKind` / `QaScreenContract` imports.
+  - **Unit Tests Added:**
+    - `/native/app/src/test/java/com/selfcarehero/nativeapp/QaContractRegistryTest.kt` (`4` JUnit 4 `@Test` methods).
+    - `/src/engines/__tests__/qaContractRegistry.test.ts` (`3` `node:test` cases).
+- **Protected Invariants Verified Untouched:** Room schema `v5`, `AppState.v = 23`, `io.github.mobinis.cairn`, encryption/Keystore/PIN codec, Direct Boot alarms, `AndroidManifest.xml`, and `P3-DATA-01` files.
+- **Verification Results:**
+  - `compile_applet` (`vite build`): **PASS**
+  - `lint_applet` (`tsc --noEmit`): **PASS** (`0` errors)
+  - `npm test` (full Web suite): **PASS** (`158/158`, `0` fail, `0` skipped across `26` TS test files)
+  - `python3 scripts/quality/generate-bug-report.py --self-test`: **PASS**
+  - `python3 scripts/quality/verify_uiautomator_screen.py --self-test`: **PASS**
+  - `node --test scripts/quality/sync-bugs-to-github-issues.test.js`: **PASS**
+  - `bash -n scripts/quality/*.sh`: **PASS**
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS**
+  - `python3 native/scripts/check_static_quality.py`: **PASS**
+  - `python3 scripts/quality/validate-test-inventory.py`: **PASS** (`127` unit files / `1,251 @Test`, `14` androidTest files / `92 @Test` / `92` discovered, `26` TS test files / `158` cases)
+  - Android Gradle `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (`QaContractRegistryTest`), `:app:lintDebug`, and emulator `androidTest` / chaos exploration runs (`cairn-qa-emulator.yml`): **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM in this container).
+  - Live Web Playwright pass: **`NOT_RUN`** (no Web UI components were modified in Prompt 10).
+
+---
+
+## 15. Prompt 11 Completed — State-Aware Exploration, Visual Regression, Accessibility & Device Matrix
+- **Status:** Web build, TypeScript typecheck, `162/162` Web unit tests, live Playwright 4-viewport visual/a11y audit (`0` horizontal overflow, `0` unlabeled controls, `0` console errors/warnings; fixed `PreviewInspectorBar` touch targets & `urge`/`reminders`/`plugins` duplicate labels), Python explorer & layout/a11y self-tests, Kotlin syntax/static checks, and test inventory validation **PASSED**; local Android Gradle/JVM/Lint/emulator execution **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM).
+- **Matrix Specification:** `/docs/quality/VISUAL_AND_DEVICE_MATRIX.md` & `/scripts/quality/visual_baselines/manifest.json` (`auto_approve: false`, derived from real `build.gradle.kts`: `minSdk = 26`, `targetSdk = 36`, `versionName = 3.6.0`, `versionCode = 37`, CI APIs `26`/`34`/`35`, API `36` emulator gap documented honestly).
+- **Files Created / Updated:**
+  - `/scripts/quality/state_aware_explorer.py` — Deterministic seeded action-graph UIAutomator explorer with `QA_FX_` destructive-action safety guard, `exploration-trace.jsonl` replay logging, and crash/ANR/blank/unresponsive/duplicate-submit/IME-obstruction/focus-loss anomaly checks (`--self-test` PASS).
+  - `/scripts/quality/analyze_ui_layout_and_a11y.py` — Layout bounds analyzer (overflow, system-bar overlap, clipped text, overlapping clickables, broken scroll containers, `<48dp` targets), TalkBack semantics audit (missing/duplicate labels, traversal anomalies), and manual-review-only visual baseline comparator (`--self-test` PASS).
+  - `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/QaExplorationInvariants.kt` & `QaExplorationInvariantsTest.kt` (`4` `@Test`).
+  - `/src/engines/qaExplorationInvariants.ts` & `src/engines/__tests__/qaExplorationInvariants.test.ts` (`4` `node:test`, aligned `negative_coins` code & real `HabitStackLink.triggerHabitId`/`followUpHabitId` references).
+  - `/native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnStateAwareExplorationAndA11yInstrumentationTest.kt` (`1` `@Test` verifying TalkBack labels & real Room `AppState` invariants across primary tabs).
+  - `/scripts/quality/run-aggressive-emulator-chaos.sh` & `/.github/workflows/cairn-qa-emulator.yml` — Added `wm size`/`wm density` reset in EXIT trap, 3-viewport sweep (`360dp`, `390dp`, `840dp`), `LAYOUT_AND_A11Y.md` summary output, and deterministic state-aware exploration step.
+  - **Live Web A11y Fixes:** `/src/components/PreviewInspectorBar.tsx` (raised `Fidelity` & preview theme toggle to `36px`/`36×36px`) and `/src/views/InsightsReflectSettings.tsx` (disambiguated `aria-label`s & raised touch targets on Urge, Reminders, and Plugins).
+- **Verification Results:**
+  - `compile_applet` (`vite build`): **PASS**
+  - `lint_applet` (`tsc --noEmit`): **PASS** (`0` errors)
+  - `npm test`: **PASS** (`162/162`, `0` fail, `0` skipped across `27` TS test files)
+  - `python3 scripts/quality/state_aware_explorer.py --self-test`: **PASS**
+  - `python3 scripts/quality/analyze_ui_layout_and_a11y.py --self-test`: **PASS**
+  - `bash -n scripts/quality/run-aggressive-emulator-chaos.sh`: **PASS**
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`389` files, `0` traps)
+  - `python3 native/scripts/check_static_quality.py`: **PASS** (`246` main, `128` unit, `15` androidTest, `0` violations)
+  - `python3 scripts/quality/validate-test-inventory.py`: **PASS** (`128` unit files / `1,255 @Test`, `15` androidTest files / `93 @Test` / `93` discovered, `27` TS test files / `162` cases)
+  - Live Web Playwright audit (`360×800`, `390×844`, `430×932`, `1280×800` across 14 routes + post-fix re-verify on `urge`/`reminders`/`plugins`): **PASS** (`0` overflow, `0` unlabeled controls, `0` duplicate labels post-fix, `fidH: 36`, `thSize: 36x36`, `0` console errors/warnings).
+  - Android Gradle/JVM/Lint/emulator execution: **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM).
+
+---
+
+## 16. Prompt 12 Completed — Actionable Bug Reporting, Deduplication & Regression Closure
+- **Status:** Web build, TypeScript typecheck, `166/166` Web unit tests (`4` new in `bugReportEngine.test.ts`), `9/9` CI issue-sync tests (`2` new recurrence/closure tests), `generate-bug-report.py --self-test` (cascade grouping + line-independent fingerprints + `HIGH` compile severity), live Playwright end-to-end Web reporting verification (`1280×800` & `360×800` with redaction, local inbox save, closure gate enforcement, `0` console errors/warnings, `0` horizontal overflow), Kotlin syntax/static checks (`392` files, `0` violations), and test inventory validation (`129` unit files / `1,259 @Test`, `15` androidTest files / `93 @Test`, `28` TS test files / `166` cases) **PASSED**; local Android Gradle/JVM/Lint/emulator execution **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM).
+- **Files Created / Updated:**
+  - **Web Engine, Modal & Shell:**
+    - `/src/engines/bugReportEngine.ts` — Default redaction of PINs (`"PIN is ..."`, `pin code=...`), API keys, Bearer/bare `token=` secrets, emails, phones, URL query tokens, currency figures, and private journal/notes; line-number/timestamp/hex-independent SHA-256 fingerprinting; severity + rationale inference; cascade grouping; `rawDbAttached: false` / `fullStateAttached: false`; local inbox (`cairn_local_bug_inbox_v1`) working with zero GitHub token; strict `verified_fixed` closure gate requiring commit SHA + passing regression test.
+    - `/src/engines/__tests__/bugReportEngine.test.ts` (`4` `node:test` cases; also caught and fixed bare `token=` and conversational `"PIN is ..."` redaction gap across Web & Native).
+    - `/src/components/ReportProblemModal.tsx` — Compose flow, sanitized preview, attachment consent & include/exclude toggles, Copy Markdown, Export JSON, Local Inbox tab with evidence completeness %, and `Verify Fixed` closure validation.
+    - `/src/App.tsx` — Global `"Report a Problem"` entry in `Tools & Settings` menu accessible from every Web screen.
+  - **Native Engine, Tests & Shell:**
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/BugReportEngine.kt` & `/native/app/src/test/java/com/selfcarehero/nativeapp/BugReportEngineTest.kt` (`4` JUnit 4 `@Test` methods).
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/ReportProblemDialog.kt` — Category selector chips, redaction notice, expected/actual/repro inputs, explicit opt-in metadata checkboxes, sanitized preview, and clipboard export (never attaches raw DBs or full state, never silently posts to GitHub).
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/AppShellChrome.kt` & `/native/app/src/main/java/com/selfcarehero/nativeapp/MainActivity.kt` — Wired `"Report a Problem"` into `SanctuaryMoreMenuSheet` passing `activeRoute` and `subArea` from every screen.
+  - **CI Bug Radar & GitHub Issue Sync:**
+    - `/scripts/quality/generate-bug-report.py` — Line-number/timestamp/hex-independent `normalize_signature`, `HIGH` (non-`CRITICAL`) severity for `gradle_compile`, same-file `group_cascading_compile_errors()` (`child_evidence`), Markdown rendering of grouped cascading count, and expanded `--self-test`.
+    - `/scripts/quality/sync-bugs-to-github-issues.js` & `sync-bugs-to-github-issues.test.js` — Tracks `cairn-recurrence`, `cairn-first-seen`, `cairn-last-seen`, `cairn-affected-commits`, and grouped `child_evidence`, preserves non-closing default behavior (`autoCloseResolved=false`), and supports `requireVerifiedRegressionTest` closure gating (`verifiedFixedSha` + `regressionTestName` + `regressionTestPassed`).
+- **Protected Invariants Verified Untouched:** Room schema `v5`, `AppState.v = 23`, `io.github.mobinis.cairn`, encryption/Keystore/PIN codec, Direct Boot alarms, `AndroidManifest.xml`, and `P3-DATA-01` files.
+- **Verification Results:**
+  - `compile_applet` (`vite build`): **PASS**
+  - `lint_applet` (`tsc --noEmit`): **PASS** (`0` errors)
+  - `npm test`: **PASS** (`166/166`, `0` fail, `0` skipped across `28` TS test files)
+  - `node --test scripts/quality/sync-bugs-to-github-issues.test.js`: **PASS** (`9/9`)
+  - `python3 scripts/quality/generate-bug-report.py --self-test`: **PASS**
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`392` files, `0` traps)
+  - `python3 native/scripts/check_static_quality.py`: **PASS** (`248` main, `129` unit, `15` androidTest, `0` violations)
+  - `python3 scripts/quality/validate-test-inventory.py`: **PASS** (`129` unit files / `1,259 @Test`, `15` androidTest files / `93 @Test` / `93` discovered, `28` TS test files / `166` cases)
+  - Live Web Playwright verification (`1280×800` & `360×800` global menu -> `Report a Problem` -> PII/PIN/API-key/token redaction preview -> Local Inbox save -> `Verify Fixed` rejection & closure): **PASS** (`0` console errors, `0` warnings, `0` horizontal overflow)
+  - Android Gradle `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (`BugReportEngineTest`), `:app:lintDebug`, and emulator runs: **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM in this container).
+
+---
+
+## 17. Exact Next Phase
+- **Next:** **Prompt 13** from `/public/assets/aistudio/cairn_implementation_prompt_pack_92d93764.md`.
 

@@ -232,3 +232,190 @@ test('bug fingerprint deduplication comments instead of creating duplicate issue
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('CLEAN status with blocked or not_run counts refuses clean-streak credit', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-sync-test-'));
+  try {
+    const jobLabel = 'Android App Exploration & Chaos (API 35)';
+    const slug = slugifyJobLabel(jobLabel);
+    const bugJsonPath = writeTempBugReport(tmpDir, {
+      status: 'CLEAN',
+      counts: { passed: 10, failed: 0, skipped: 0, blocked: 4, not_run: 0, inconclusive: 0 },
+      bugs: [],
+    });
+    const issue = {
+      number: 120,
+      body: `<!-- cairn-job-repro:${slug} -->\nDiscovered by **${jobLabel}**`,
+    };
+    const mock = createMockGitHub({ issues: [issue], commentsByIssue: { 120: [] } });
+    const result = await syncBugsToGitHubIssues({
+      ...mock,
+      bugJsonPath,
+      jobLabel,
+      autoCloseResolved: true,
+      minConsecutiveCleanRuns: 1,
+    });
+    assert.equal(result.cleanNoted, 0);
+    assert.equal(result.closed, 0);
+    assert.equal(mock.createdComments.length, 0);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('newly created issue includes finding_class field', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-sync-test-'));
+  try {
+    const bugJsonPath = writeTempBugReport(tmpDir, {
+      status: 'BUGS_FOUND',
+      bugs: [
+        {
+          fingerprint: 'abcdef123456',
+          source: 'chaos_harness',
+          signature: 'CHAOS:route:plan',
+          severity: 'HIGH',
+          category: 'CHAOS',
+          finding_class: 'app_defect',
+          location: 'chaos-failures.txt:1',
+          message: 'Wrong destination on plan route',
+        },
+      ],
+    });
+    const mock = createMockGitHub({ issues: [] });
+    const result = await syncBugsToGitHubIssues({
+      ...mock,
+      bugJsonPath,
+      jobLabel: 'Android App Exploration & Chaos (API 35)',
+    });
+    assert.equal(result.created, 1);
+    assert.ok(mock.createdIssues[0].body.includes('`app_defect`'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('recurrence, first_seen, last_seen, affected_commits, and grouped child_evidence are tracked across runs', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-sync-test-'));
+  try {
+    const bugJson1 = writeTempBugReport(tmpDir, {
+      status: 'BUGS_FOUND',
+      generated_at_utc: '2026-12-23T01:00:00Z',
+      bugs: [
+        {
+          fingerprint: 'feedbeef1111',
+          source: 'gradle_compile',
+          signature: 'e: native/Foo.kt:<loc> Unresolved reference',
+          severity: 'HIGH',
+          category: 'COMPILE',
+          finding_class: 'app_defect',
+          location: 'gradle.log:10',
+          message: 'Unresolved reference foo',
+          child_evidence: [
+            { location: 'gradle.log:14', message: 'Type mismatch on bar' },
+          ],
+        },
+      ],
+    });
+    const mock1 = createMockGitHub({ issues: [] });
+    mock1.context.sha = '111111aaaaaa';
+    await syncBugsToGitHubIssues({
+      ...mock1,
+      bugJsonPath: bugJson1,
+      jobLabel: 'Native Build QA',
+    });
+    assert.equal(mock1.createdIssues.length, 1);
+    const createdBody = mock1.createdIssues[0].body;
+    assert.ok(createdBody.includes('<!-- cairn-recurrence:1 -->'));
+    assert.ok(createdBody.includes('<!-- cairn-first-seen:111111aaaaaa|2026-12-23T01:00:00Z -->'));
+    assert.ok(createdBody.includes('Grouped Child Evidence (1)'));
+
+    const bugJson2 = writeTempBugReport(tmpDir, {
+      status: 'BUGS_FOUND',
+      generated_at_utc: '2026-12-23T02:00:00Z',
+      bugs: [
+        {
+          fingerprint: 'feedbeef1111',
+          source: 'gradle_compile',
+          signature: 'e: native/Foo.kt:<loc> Unresolved reference',
+          severity: 'HIGH',
+          category: 'COMPILE',
+          finding_class: 'app_defect',
+          location: 'gradle.log:22',
+          message: 'Unresolved reference foo',
+          child_evidence: [
+            { location: 'gradle.log:28', message: 'Type mismatch on bar' },
+          ],
+        },
+      ],
+    });
+    const mock2 = createMockGitHub({
+      issues: [{ number: 301, body: createdBody }],
+      commentsByIssue: { 301: [] },
+    });
+    mock2.context.sha = '222222bbbbbb';
+    await syncBugsToGitHubIssues({
+      ...mock2,
+      bugJsonPath: bugJson2,
+      jobLabel: 'Native Build QA',
+    });
+    assert.equal(mock2.createdComments.length, 1);
+    const commentBody = mock2.createdComments[0].body;
+    assert.ok(commentBody.includes('<!-- cairn-recurrence:2 -->'));
+    assert.ok(commentBody.includes('<!-- cairn-affected-commits:111111aaaaaa,222222bbbbbb -->'));
+    assert.ok(commentBody.includes('**Recurrence:** `2`'));
+    assert.ok(commentBody.includes('Grouped Child Evidence:** `1`'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('requireVerifiedRegressionTest blocks closure even with CLEAN runs unless verifiedFixedSha and passing test exist', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-sync-test-'));
+  try {
+    const jobLabel = 'Android Instrumentation QA (API 35)';
+    const slug = slugifyJobLabel(jobLabel);
+    const bugJsonPath = writeTempBugReport(tmpDir, { status: 'CLEAN', bugs: [] });
+    const issue = {
+      number: 404,
+      body: `<!-- cairn-job-repro:${slug} -->\nDiscovered by **${jobLabel}**`,
+    };
+    const commentsByIssue = {
+      404: [{ body: `<!-- cairn-job-clean:${slug} -->\n<!-- cairn-clean-count:${slug}:2 -->` }],
+    };
+
+    const blockedMock = createMockGitHub({ issues: [issue], commentsByIssue });
+    const blockedRes = await syncBugsToGitHubIssues({
+      ...blockedMock,
+      bugJsonPath,
+      jobLabel,
+      autoCloseResolved: true,
+      minConsecutiveCleanRuns: 2,
+      requireVerifiedRegressionTest: true,
+      verifiedFixedSha: '',
+      regressionTestName: 'PinTest#unlock',
+      regressionTestPassed: true,
+    });
+    assert.equal(blockedRes.closed, 0);
+    assert.equal(blockedMock.updatedIssues.length, 0);
+
+    const allowedMock = createMockGitHub({ issues: [issue], commentsByIssue });
+    const allowedRes = await syncBugsToGitHubIssues({
+      ...allowedMock,
+      bugJsonPath,
+      jobLabel,
+      autoCloseResolved: true,
+      minConsecutiveCleanRuns: 2,
+      requireVerifiedRegressionTest: true,
+      verifiedFixedSha: 'deadbeef9999',
+      regressionTestName: 'PinTest#unlock',
+      regressionTestPassed: true,
+    });
+    assert.equal(allowedRes.closed, 1);
+    assert.equal(allowedMock.updatedIssues.length, 1);
+    assert.ok(allowedMock.createdComments[allowedMock.createdComments.length - 1].body.includes('deadbeef9999'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+

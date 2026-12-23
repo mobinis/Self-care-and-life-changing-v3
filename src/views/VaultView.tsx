@@ -18,6 +18,10 @@ import {
 import { CairnButton, CairnSearchField, CairnStatusBanner } from '../components/DesignPrimitives';
 import { ResearchPackCard } from '../components/ResearchPackCard';
 import { projectExistingLibraryResources } from '../engines/curatedResourceEngine';
+import {
+  createEmptyResearchFilters,
+  filterCuratedResources,
+} from '../engines/researchDiscoveryEngine';
 import { WHOLE_LIFE_DOMAINS } from '../engines/wholeLifeCatalog';
 import { sanitizeClxLibraryState } from '../engines/clxLearningEngine';
 import { useAppStore } from '../store/AppStore';
@@ -54,6 +58,8 @@ export const VaultView: React.FC<{
   ) => void;
   onOpenBreathPacer: () => void;
   onOpenResourceCapture?: () => void;
+  onOpenResourceDetail?: (resourceId: string) => void;
+  onOpenPackDetail?: (packId: string) => void;
 }> = ({
   section,
   onChangeSection,
@@ -61,6 +67,8 @@ export const VaultView: React.FC<{
   onNavigate,
   onOpenBreathPacer,
   onOpenResourceCapture,
+  onOpenResourceDetail,
+  onOpenPackDetail,
 }) => {
   const {
     state,
@@ -358,25 +366,18 @@ export const VaultView: React.FC<{
           {(() => {
             const q = resourceQuery.trim().toLowerCase();
             const curatedAll = state.curatedLibrary?.resources ?? [];
+            const allPacks = state.curatedLibrary?.researchPacks ?? [];
             const reviewQueueCount = curatedAll.filter(
               (r) => !r.archived && r.classification?.status === 'needs_review'
             ).length;
-            const curatedVisible = curatedAll.filter((r) => {
-              if (!showArchivedResources && r.archived) return false;
-              if (showReviewQueueOnly && r.classification?.status !== 'needs_review') return false;
-              if (!q) return true;
-              return (
-                r.title.toLowerCase().includes(q) ||
-                (r.author ?? '').toLowerCase().includes(q) ||
-                (r.canonicalUrl ?? '').toLowerCase().includes(q) ||
-                (r.domainId ?? '').toLowerCase().includes(q) ||
-                r.provenance.toLowerCase().includes(q) ||
-                r.kind.toLowerCase().includes(q) ||
-                r.tags.some((t) => t.toLowerCase().includes(q)) ||
-                r.linkedEntities.some((l) => (l.label ?? l.id).toLowerCase().includes(q))
-              );
-            });
-            const packs = (state.curatedLibrary?.researchPacks ?? []).filter((p) => {
+            // Vault explicitly permits searching private userNotes while Learn summaries keep them isolated.
+            const curatedVisible = filterCuratedResources(
+              curatedAll,
+              allPacks,
+              createEmptyResearchFilters(resourceQuery),
+              { includeArchived: showArchivedResources, includePrivateNotes: true }
+            ).filter((r) => !showReviewQueueOnly || r.classification?.status === 'needs_review');
+            const packs = allPacks.filter((p) => {
               if (p.archived) return false;
               if (!q) return true;
               return (
@@ -445,7 +446,12 @@ export const VaultView: React.FC<{
                     </p>
                     <div className="grid grid-cols-1 gap-2">
                       {packs.map((pack) => (
-                        <ResearchPackCard key={pack.id} pack={pack} resourcesById={resourcesById} />
+                        <ResearchPackCard
+                          key={pack.id}
+                          pack={pack}
+                          resourcesById={resourcesById}
+                          onOpenDetail={onOpenPackDetail}
+                        />
                       ))}
                     </div>
                   </div>
@@ -567,6 +573,15 @@ export const VaultView: React.FC<{
                             )}
                           </div>
                           <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[var(--line)] pt-1.5">
+                            {onOpenResourceDetail && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenResourceDetail(res.id)}
+                                className="flex min-h-[36px] items-center gap-1 rounded border border-[var(--ember)] bg-[var(--ember-soft)] px-2 text-[10px] font-semibold text-[var(--ember-text)]"
+                              >
+                                Inspect
+                              </button>
+                            )}
                             {cls && (cls.status === 'needs_review' || cls.status === 'auto_applied') && (
                               <>
                                 <button

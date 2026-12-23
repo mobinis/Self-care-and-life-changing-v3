@@ -101,7 +101,7 @@ export const PreviewInspectorBar: React.FC<PreviewInspectorProps> = ({
             <button
               type="button"
               onClick={() => setMatrixOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-2)] hover:border-[var(--ember)] hover:text-[var(--text)]"
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-medium text-[var(--text-2)] hover:border-[var(--ember)] hover:text-[var(--text)]"
             >
               <Info className="h-3 w-3" />
               Fidelity
@@ -209,7 +209,7 @@ export const PreviewInspectorBar: React.FC<PreviewInspectorProps> = ({
               type="button"
               onClick={onToggleDarkMode}
               aria-label="Toggle preview light or dark theme"
-              className="flex h-6 w-6 items-center justify-center rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--ember)]"
+              className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--ember)]"
             >
               {isDarkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             </button>

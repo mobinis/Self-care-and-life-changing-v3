@@ -6,7 +6,7 @@ verification against Android `uiautomator dump` XML output:
 - Rejects missing/malformed XML, empty hierarchies, and blank application screens.
 - Distinguishes Cairn crashes/ANRs from Pixel/Nexus Launcher ANRs, Android system ANRs,
   ambiguous system dialogs, permission dialogs, and wrong foreground apps.
-- Verifies expected destination text/content-desc tokens across all 12 routes & 14 GrowthHubs.
+- Verifies expected destination text/content-desc tokens across all 16 routes & 14 GrowthHubs.
 - Emits structured JSON diagnostics + button tap coordinates for controlled recovery.
 """
 
@@ -87,7 +87,11 @@ BOUNDS_RE = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
 # and AppShellChrome.kt header rendering.
 ROUTE_EXPECTED_TOKENS: dict[str, tuple[str, ...]] = {
     "today": ("Cairn", "Small stones, steady days."),
+    "plan": ("Plan", "Goals, tasks, routines & reviews"),
     "timeblocking": ("Time Blocking", "Planned vs actual timeline"),
+    "learn": ("Learn", "Personal development, languages & study"),
+    "vault": ("Vault", "Journal, knowledge & saved resources"),
+    "you": ("You", "Profile, insights, body & settings"),
     "growth": ("Growth", "Domains & Skills", "Life Systems"),
     "insights": ("Insights", "Progression, balance & adherence"),
     "reflect": ("Reflect & Journal", "Daily notes, reviews & mood"),
@@ -596,8 +600,9 @@ def _run_self_test() -> int:
         assert res["ok"] is False and res["status"] == "MALFORMED_XML" and res["classification"] == "MALFORMED_XML", res
 
         assert set(ROUTE_EXPECTED_TOKENS.keys()) == {
-            "today", "timeblocking", "growth", "insights", "reflect", "urge",
-            "settings", "reminders", "ai_hub", "plugins", "plugin_editor", "plugin_detail",
+            "today", "plan", "timeblocking", "learn", "vault", "you",
+            "growth", "insights", "reflect", "urge", "settings", "reminders",
+            "ai_hub", "plugins", "plugin_editor", "plugin_detail",
         }
         assert len(GROWTH_HUB_EXPECTED_TOKENS) == 14
 

@@ -104,4 +104,85 @@ class CairnEndToEndJourneysInstrumentationTest {
             composeRule.waitUntilAtLeastOneExists(hasText("AI Co-Pilot"), timeoutMillis = 10_000L)
         }
     }
+
+    @Test
+    fun primaryRoutesSatisfyCanonicalContractsAndAdversarialDeepLinksFallBackSafely() {
+        val primaryIds = listOf("today", "plan", "learn", "vault", "you")
+        primaryIds.forEach { routeId ->
+            val contract = com.selfcarehero.nativeapp.domain.QaContractRegistry.contractForRoute(routeId)
+                ?: throw AssertionError("Missing QaScreenContract for route '$routeId'")
+            ActivityScenario.launch<MainActivity>(
+                com.selfcarehero.nativeapp.testutil.CairnUiTestDriver.routeIntent(context, routeId)
+            ).use {
+                com.selfcarehero.nativeapp.testutil.CairnUiTestDriver.waitForHomeChrome(composeRule)
+                com.selfcarehero.nativeapp.testutil.CairnUiTestDriver.requireVerifyContract(composeRule, contract)
+            }
+        }
+
+        val adversarialPayloads = listOf(
+            "",
+            "nonexistent_route_xyz",
+            "../../etc/passwd",
+            "javascript:alert(1)",
+            "<script>alert(1)</script>",
+            "plugin://nonexistent/screen"
+        )
+        adversarialPayloads.forEach { payload ->
+            val intent = Intent(context, MainActivity::class.java).apply {
+                putExtra(MainActivity.EXTRA_OPEN_ROUTE, payload)
+            }
+            ActivityScenario.launch<MainActivity>(intent).use {
+                com.selfcarehero.nativeapp.testutil.CairnUiTestDriver.waitForHomeChrome(composeRule)
+                com.selfcarehero.nativeapp.testutil.CairnUiTestDriver.requireTextVisible(
+                    composeRule,
+                    "Cairn",
+                    timeoutMs = 8_000L
+                )
+            }
+        }
+    }
+
+    @Test
+    fun uiPersistedFixtureTagAndThemeSurviveColdRelaunchWithExactValues() {
+        val repo = com.selfcarehero.nativeapp.data.SanctuaryRepository(context)
+        val fixtureTagId = "e2e_qa_fixture_tag_10"
+        val fixtureTagName = "QaPersistCheck"
+        kotlinx.coroutines.runBlocking {
+            val base = repo.ensureInitialized()
+            repo.withStateLock {
+                repo.persistFullState(
+                    base.copy(
+                        sharedTags = base.sharedTags + com.selfcarehero.nativeapp.domain.SharedTag(
+                            id = fixtureTagId,
+                            name = fixtureTagName,
+                            color = "#5F8D4E",
+                            scope = "universal",
+                            createdAt = 1_797_600_000_000L
+                        )
+                    )
+                )
+            }
+        }
+
+        // Toggle theme via real UI and verify persisted exact state survives a fresh Activity launch
+        // (Note: external `am kill` process death is verified by run-aggressive-emulator-chaos.sh so the
+        // in-process instrumentation runner itself is not terminated.)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Dark Mode"), timeoutMillis = 12_000L)
+            composeRule.onNodeWithContentDescription("Switch to Dark Mode").performClick()
+            composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 6_000L)
+        }
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 12_000L)
+        }
+
+        val reloadedState = kotlinx.coroutines.runBlocking { repo.getCurrentAppStateSync() }
+        val reloadedPrefs = kotlinx.coroutines.runBlocking { SettingsDataStore(context).getSnapshot() }
+        assertTrue("Dark mode must remain persisted after cold relaunch", reloadedPrefs.isDarkMode == true)
+        assertTrue(
+            "Fixture tag '$fixtureTagId' with exact name '$fixtureTagName' must survive cold relaunch",
+            reloadedState.sharedTags.any { it.id == fixtureTagId && it.name == fixtureTagName }
+        )
+    }
 }

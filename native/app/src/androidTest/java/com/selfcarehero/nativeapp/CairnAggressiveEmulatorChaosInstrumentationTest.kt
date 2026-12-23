@@ -175,27 +175,19 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
 
     @Test
     fun timeBlocking24hSquareGridSurvivesRapidTabAndDateStress() {
-        ActivityScenario.launch(MainActivity::class.java).use {
-            composeRule.waitUntilExactlyOneExists(hasContentDescription("Plan"), timeoutMillis = 12_000L)
-            composeRule.onNodeWithContentDescription("Plan").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Time Blocking"), timeoutMillis = 8_000L)
-            if (composeRule.onAllNodesWithText("24h Blocks").fetchSemanticsNodes().isNotEmpty()) {
-                composeRule.onAllNodesWithText("24h Blocks").onFirst().performClick()
-                composeRule.waitForIdle()
+        ActivityScenario.launch<MainActivity>(
+            CairnUiTestDriver.routeIntent(context, "timeblocking")
+        ).use {
+            CairnUiTestDriver.waitForHomeChrome(composeRule)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Time Blocking", timeoutMs = 8_000L)
+            CairnUiTestDriver.requireClickTab(composeRule, "Today")
+            CairnUiTestDriver.requireClickTab(composeRule, "24h Grid")
+            CairnUiTestDriver.requireTextVisible(composeRule, "planned", substring = true, timeoutMs = 6_000L)
+            repeat(4) {
+                CairnUiTestDriver.requireClickContentDesc(composeRule, "Next date")
             }
-            val nextNodes = composeRule.onAllNodesWithContentDescription("Next day").fetchSemanticsNodes()
-            if (nextNodes.isNotEmpty()) {
-                repeat(4) {
-                    composeRule.onAllNodesWithContentDescription("Next day").onFirst().performClick()
-                    composeRule.waitForIdle()
-                }
-            }
-            val prevNodes = composeRule.onAllNodesWithContentDescription("Previous day").fetchSemanticsNodes()
-            if (prevNodes.isNotEmpty()) {
-                repeat(4) {
-                    composeRule.onAllNodesWithContentDescription("Previous day").onFirst().performClick()
-                    composeRule.waitForIdle()
-                }
+            repeat(4) {
+                CairnUiTestDriver.requireClickContentDesc(composeRule, "Previous date")
             }
         }
     }

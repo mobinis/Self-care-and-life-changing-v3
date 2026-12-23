@@ -29,6 +29,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.selfcarehero.nativeapp.MainActivity
+import com.selfcarehero.nativeapp.domain.QaScreenContract
 import org.junit.Assert.assertTrue
 
 /**
@@ -66,8 +67,55 @@ object CairnUiTestDriver {
     }
 
     /**
+     * Captures a bounded, PIN-redacted summary of visible Compose semantics nodes
+     * so missing/unclickable control failures fail loudly with actionable evidence.
+     */
+    fun semanticsSnapshot(rule: ComposeTestRule, maxNodes: Int = 25): String {
+        val nodes = runCatching {
+            rule.onAllNodes(SemanticsMatcher("all nodes") { true }, useUnmergedTree = false)
+                .fetchSemanticsNodes()
+        }.getOrElse { err ->
+            return "snapshot_error=${err::class.simpleName}:${err.message}"
+        }
+        val items = nodes.mapNotNull { node ->
+            val desc = node.config.getOrNull(SemanticsProperties.ContentDescription)
+                ?.joinToString(",").orEmpty()
+            val text = node.config.getOrNull(SemanticsProperties.Text)
+                ?.joinToString(",") { it.text }.orEmpty()
+            val role = node.config.getOrNull(SemanticsProperties.Role)?.toString().orEmpty()
+            val disabled = node.config.getOrNull(SemanticsProperties.Disabled) != null
+            if (desc.isBlank() && text.isBlank()) {
+                null
+            } else {
+                val safeText = if (text.length == 4 && text.all { it.isDigit() }) "<redacted-4>" else text
+                val flags = if (disabled) " [DISABLED]" else ""
+                val roleTag = if (role.isNotBlank()) "($role)" else ""
+                "$roleTag desc=[$desc] text=[$safeText]$flags"
+            }
+        }.distinct().take(maxNodes)
+        return "nodes=${nodes.size}: ${items.joinToString(" | ")}"
+    }
+
+    fun diagnoseMatcherFailure(
+        rule: ComposeTestRule,
+        matcher: SemanticsMatcher,
+        label: String
+    ): String {
+        val matchedNodes = runCatching {
+            rule.onAllNodes(matcher).fetchSemanticsNodes()
+        }.getOrElse { emptyList() }
+        val reason = when {
+            matchedNodes.isEmpty() -> "NOT_FOUND"
+            matchedNodes.all { it.config.getOrNull(SemanticsProperties.Disabled) != null } -> "FOUND_BUT_DISABLED"
+            matchedNodes.none { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null } -> "FOUND_BUT_NOT_CLICKABLE"
+            else -> "CLICK_FAILED_OR_COVERED"
+        }
+        return "target='$label' reason=$reason matched=${matchedNodes.size} ui=[${semanticsSnapshot(rule)}]"
+    }
+
+    /**
      * Strictly clicks a tab (`Role.Tab`), scrolling horizontal/vertical Lazy containers if needed.
-     * Fails the test immediately if the tab is missing or unclickable so broken navigation is never masked.
+     * Fails the test immediately with a semantics snapshot if the tab is missing or unclickable.
      */
     fun requireClickTab(
         rule: ComposeTestRule,
@@ -79,14 +127,14 @@ object CairnUiTestDriver {
         val strictMatcher = tabMatcher(label, substring = substring, ignoreCase = ignoreCase)
         val clicked = clickByMatcher(rule, strictMatcher, maxScrollAttempts)
         assertTrue(
-            "Expected Role.Tab '$label' (substring=$substring) to exist and be clickable",
+            "Expected Role.Tab '$label' (substring=$substring) to exist and be clickable. ${if (!clicked) diagnoseMatcherFailure(rule, strictMatcher, label) else ""}",
             clicked
         )
     }
 
     /**
      * Strictly clicks a node matching [text] (preferring clickable nodes first), scrolling if needed.
-     * Fails loudly if the expected UI element cannot be clicked.
+     * Fails loudly with a semantics snapshot if the expected UI element cannot be clicked.
      */
     fun requireClickText(
         rule: ComposeTestRule,
@@ -95,6 +143,7 @@ object CairnUiTestDriver {
         ignoreCase: Boolean = false,
         maxScrollAttempts: Int = 5
     ) {
+        val textMatch = hasText(text, substring = substring, ignoreCase = ignoreCase)
         val clicked = clickTextIfPresent(
             rule = rule,
             text = text,
@@ -103,7 +152,7 @@ object CairnUiTestDriver {
             maxScrollAttempts = maxScrollAttempts
         )
         assertTrue(
-            "Expected clickable UI node matching text '$text' (substring=$substring)",
+            "Expected clickable UI node matching text '$text' (substring=$substring). ${if (!clicked) diagnoseMatcherFailure(rule, textMatch, text) else ""}",
             clicked
         )
     }
@@ -114,15 +163,59 @@ object CairnUiTestDriver {
         substring: Boolean = false,
         maxScrollAttempts: Int = 4
     ) {
-        val clicked = clickByMatcher(
-            rule,
-            hasContentDescription(description, substring = substring),
-            maxScrollAttempts
-        )
+        val matcher = hasContentDescription(description, substring = substring)
+        val clicked = clickByMatcher(rule, matcher, maxScrollAttempts)
         assertTrue(
-            "Expected clickable UI node with contentDescription '$description' (substring=$substring)",
+            "Expected clickable UI node with contentDescription '$description' (substring=$substring). ${if (!clicked) diagnoseMatcherFailure(rule, matcher, description) else ""}",
             clicked
         )
+    }
+
+    fun requireTextVisible(
+        rule: ComposeTestRule,
+        text: String,
+        substring: Boolean = false,
+        timeoutMs: Long = 8_000L
+    ) {
+        val visible = assertTextVisibleOrScroll(
+            rule = rule,
+            text = text,
+            substring = substring,
+            timeoutMs = timeoutMs
+        )
+        assertTrue(
+            "Expected visible text '$text' (substring=$substring). ${if (!visible) diagnoseMatcherFailure(rule, hasText(text, substring = substring), text) else ""}",
+            visible
+        )
+    }
+
+    /**
+     * Asserts a route or GrowthHub screen satisfies its canonical QaScreenContract anchors
+     * and fails loudly with a semantics snapshot if any required anchor or control is missing.
+     */
+    fun requireVerifyContract(
+        rule: ComposeTestRule,
+        contract: QaScreenContract,
+        timeoutMs: Long = 10_000L
+    ) {
+        requireTextVisible(rule, contract.titleAnchor, substring = false, timeoutMs = timeoutMs)
+        contract.requiredControls.forEach { control ->
+            val descMatcher = hasContentDescription(control.label, substring = true)
+            val textMatcher = hasText(control.label, substring = true)
+            val combined = if (control.role.equals("Tab", ignoreCase = true)) {
+                tabMatcher(control.label, substring = true) or descMatcher
+            } else {
+                descMatcher or textMatcher
+            }
+            val exists = runCatching {
+                rule.waitUntilAtLeastOneExists(combined, timeoutMillis = 4_000L)
+                true
+            }.getOrDefault(false)
+            assertTrue(
+                "Contract '${contract.id}' missing required ${control.role} '${control.label}'. ${if (!exists) diagnoseMatcherFailure(rule, combined, control.label) else ""}",
+                exists
+            )
+        }
     }
 
     fun clickTextIfPresent(

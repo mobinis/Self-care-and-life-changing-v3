@@ -59,6 +59,10 @@ import com.selfcarehero.nativeapp.domain.GuidedTestItem
 import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PersistedSelfTestState
 import com.selfcarehero.nativeapp.domain.PhoneChecklistItem
+import com.selfcarehero.nativeapp.domain.QaContractRegistry
+import com.selfcarehero.nativeapp.domain.QaFindingClass
+import com.selfcarehero.nativeapp.domain.QaFindingRecord
+import com.selfcarehero.nativeapp.domain.QaVerificationLayer
 import com.selfcarehero.nativeapp.domain.RebootProbeState
 import com.selfcarehero.nativeapp.domain.ScreenTourEntry
 import com.selfcarehero.nativeapp.domain.SelfTestAutoResult
@@ -125,6 +129,21 @@ fun LazyListScope.selfTestAndChecklistItems(
                 onToast = { viewModel.showToast(it) }
             )
         }
+    }
+
+    val openFindings = SelfTestEngine.collectOpenFindings(state)
+    if (openFindings.isNotEmpty()) {
+        item(key = "selftest_open_findings") {
+            OpenFindingsCard(findings = openFindings)
+        }
+    }
+
+    item(key = "selftest_verification_layers") {
+        QaLayersAndCoverageCard(summary = summary)
+    }
+
+    item(key = "selftest_route_contracts") {
+        RouteAndHubContractCard()
     }
 
     item(key = "selftest_feature_coverage") {
@@ -345,10 +364,25 @@ private fun SelfTestSummaryCard(
             color = style.text
         )
         Text(
-            text = "Auto ${summary.autoPassed}/${summary.autoTotal} · Deep ${summary.deepPassed}/${summary.deepTotal} · Features ${summary.featureCovered}/${summary.featureTotal} · Tour ${summary.tourPassed}/${summary.tourTotal} · Guided ${summary.guidedPassed}/${summary.guidedTotal} · Checklist ${summary.checklistPassed}/${summary.checklistTotal}",
+            text = summary.detailedCountsLine,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+            color = style.text2
+        )
+        Text(
+            text = "Auto ${summary.autoPassed}/${summary.autoTotal} · Deep ${summary.deepPassed}/${summary.deepTotal} · Features ${summary.featureCovered}/${summary.featureTotal} · Legacy Tour ${summary.tourPassed}/${summary.tourTotal} · Guided ${summary.guidedPassed}/${summary.guidedTotal} · Checklist ${summary.checklistPassed}/${summary.checklistTotal}",
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily),
             color = style.text2
         )
+        CairnSunkenBox(
+            borderColor = style.lineStrong,
+            contentPadding = PaddingValues(10.dp)
+        ) {
+            Text(
+                text = QaContractRegistry.ON_DEVICE_LIMITATION_DISCLOSURE,
+                style = MaterialTheme.typography.labelSmall,
+                color = style.text2
+            )
+        }
         if (state.lastAutoRunAtMs > 0L) {
             Text(
                 text = "Last run: ${formatSelfTestTimestamp(state.lastAutoRunAtMs)}",
@@ -599,13 +633,13 @@ private fun ScreenTourCard(
     val style = LocalSanctuaryStyle.current
     CairnCard {
         Text(
-            text = "PROGRAMMATIC SCREEN TOUR (${summary.tourPassed}/${summary.tourTotal} routes verified)",
+            text = "LEGACY 8-ROUTE SMOKE TOUR (${summary.tourPassed}/${summary.tourTotal} routes)",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = style.emberText
         )
         Text(
-            text = "'Run everything' opens every screen in Navigation and confirms layout completion without uncaught crashes.",
+            text = "Checks basic layout composition on 8 legacy routes without verifying required controls or persistence. Full 16-route & 14-hub verification requires external Android instrumentation and emulator exploration.",
             style = MaterialTheme.typography.bodySmall,
             color = style.text2
         )
@@ -639,6 +673,226 @@ private fun ScreenTourCard(
                     background = badgeBg,
                     border = badgeColor.copy(alpha = 0.35f)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QaLayersAndCoverageCard(summary: SelfTestSummary) {
+    val style = LocalSanctuaryStyle.current
+    CairnCard {
+        Text(
+            text = "VERIFICATION LAYERS (A–F)",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = style.emberText,
+            modifier = Modifier.semantics { heading() }
+        )
+        Text(
+            text = "Contracts registered: ${summary.routeContractsCount} SanctuaryRoutes · ${summary.hubContractsCount} GrowthHubs. Lower layers never replace runtime proof.",
+            style = MaterialTheme.typography.bodySmall,
+            color = style.text2
+        )
+        QaVerificationLayer.entries.forEach { layer ->
+            val layerStatus = when (layer) {
+                QaVerificationLayer.ON_DEVICE_SELF_INSPECTION -> "ON-DEVICE"
+                QaVerificationLayer.UNIT_DOMAIN -> "IN-MEMORY ${summary.featurePassed}/${summary.featureTotal}"
+                QaVerificationLayer.COMPOSE_ROBOLECTRIC,
+                QaVerificationLayer.ANDROID_INSTRUMENTATION,
+                QaVerificationLayer.MODEL_EXPLORATION,
+                QaVerificationLayer.VISUAL_VERIFICATION -> "EXTERNAL CI"
+            }
+            val tint = if (layer == QaVerificationLayer.ON_DEVICE_SELF_INSPECTION) style.emberText else style.text2
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = layer.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    Text(
+                        text = layer.description,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                }
+                CairnTagBadge(
+                    text = layerStatus,
+                    tint = tint,
+                    background = style.surfaceSunken,
+                    border = style.lineStrong
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OpenFindingsCard(findings: List<QaFindingRecord>) {
+    val style = LocalSanctuaryStyle.current
+    var expandedId by remember { mutableStateOf<String?>(null) }
+    CairnCard(borderColor = style.ember.copy(alpha = 0.45f)) {
+        Text(
+            text = "OPEN FINDINGS (${findings.size})",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = style.emberText,
+            modifier = Modifier.semantics { heading() }
+        )
+        Text(
+            text = "Classified as App Defect, Test Harness Defect, Infra Failure, or Inconclusive. Tap any item for evidence and repro.",
+            style = MaterialTheme.typography.bodySmall,
+            color = style.text2
+        )
+        findings.take(16).forEach { f ->
+            val isOpen = expandedId == f.id
+            val classColor = when (f.findingClass) {
+                QaFindingClass.APP_DEFECT -> style.danger
+                QaFindingClass.INFRA_FAILURE -> style.emberText
+                QaFindingClass.TEST_HARNESS_DEFECT -> style.warn
+                QaFindingClass.INCONCLUSIVE -> style.text2
+            }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = f.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            text = "${f.layer.label} · ${f.routeOrArea}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text3
+                        )
+                    }
+                    CairnTagBadge(
+                        text = f.findingClass.label,
+                        tint = classColor,
+                        background = style.surfaceSunken,
+                        border = classColor.copy(alpha = 0.35f)
+                    )
+                }
+                CairnSecondaryButton(
+                    onClick = { expandedId = if (isOpen) null else f.id },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(if (isOpen) "Hide details" else "View evidence & repro", fontSize = 12.sp)
+                }
+                if (isOpen) {
+                    CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                        Text(
+                            text = "Evidence: ${f.evidence}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text
+                        )
+                        Text(
+                            text = "Repro: ${f.reproCommand}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                            color = style.text2
+                        )
+                    }
+                }
+                HorizontalDivider(color = style.lineStrong.copy(alpha = 0.4f))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RouteAndHubContractCard() {
+    val style = LocalSanctuaryStyle.current
+    var showHubs by remember { mutableStateOf(false) }
+    var expandedId by remember { mutableStateOf<String?>(null) }
+    val contracts = if (showHubs) QaContractRegistry.GROWTH_HUB_CONTRACTS else QaContractRegistry.ROUTE_CONTRACTS
+
+    CairnCard {
+        Text(
+            text = "RUNTIME CONTRACT REGISTRY (${QaContractRegistry.ROUTE_CONTRACTS.size} routes · ${QaContractRegistry.GROWTH_HUB_CONTRACTS.size} hubs)",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = style.emberText,
+            modifier = Modifier.semantics { heading() }
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CairnSelectChip(
+                label = "Routes (${QaContractRegistry.ROUTE_CONTRACTS.size})",
+                selected = !showHubs,
+                onClick = { showHubs = false; expandedId = null }
+            )
+            CairnSelectChip(
+                label = "GrowthHubs (${QaContractRegistry.GROWTH_HUB_CONTRACTS.size})",
+                selected = showHubs,
+                onClick = { showHubs = true; expandedId = null }
+            )
+        }
+        contracts.forEach { c ->
+            val isOpen = expandedId == c.id
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = "${c.titleAnchor} (${c.id})",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            text = "${c.requiredControls.size} required controls · ${c.owningTestSuite}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                    CairnSecondaryButton(
+                        onClick = { expandedId = if (isOpen) null else c.id },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(if (isOpen) "Hide" else "Contract", fontSize = 11.sp)
+                    }
+                }
+                if (isOpen) {
+                    CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                        Text(
+                            text = "Controls: ${c.requiredControls.joinToString(", ") { "${it.label} [${it.role}]" }}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text
+                        )
+                        Text(
+                            text = "Persistence: ${c.stateAndPersistenceExpectations}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                        Text(
+                            text = "Edge states: ${c.edgeStateBehavior}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                        Text(
+                            text = "Privacy: ${c.privacyAndDestructiveGuards}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                }
             }
         }
     }

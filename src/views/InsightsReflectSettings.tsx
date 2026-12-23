@@ -982,8 +982,9 @@ export const UrgeView: React.FC<{ onOpenBreathPacer: () => void }> = ({ onOpenBr
                 <div className="flex gap-2">
                   <button
                     type="button"
+                    aria-label={cleanToday ? `Clean day logged for ${ag.name}` : `Mark clean today for ${ag.name} (+15 XP)`}
                     onClick={() => logAntiGoalCleanDay(ag.id)}
-                    className={`min-h-[34px] flex-1 rounded-[var(--radius-ctrl)] text-xs font-semibold ${
+                    className={`min-h-[44px] sm:min-h-[40px] flex-1 rounded-[var(--radius-ctrl)] text-xs font-semibold ${
                       cleanToday
                         ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
                         : 'bg-[var(--primary)] text-[var(--on-primary)]'
@@ -993,6 +994,7 @@ export const UrgeView: React.FC<{ onOpenBreathPacer: () => void }> = ({ onOpenBr
                   </button>
                   <button
                     type="button"
+                    aria-label={`Reset streak gently for ${ag.name}`}
                     onClick={() => setConfirmResetId(confirmResetId === ag.id ? null : ag.id)}
                     className="min-h-[44px] sm:min-h-[40px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-3 text-xs text-[var(--text-2)]"
                   >
@@ -1137,6 +1139,7 @@ export const RemindersView: React.FC = () => {
               </div>
               <button
                 type="button"
+                aria-label={`${rem.enabled ? 'Mute' : 'Activate'} reminder ${rem.title}`}
                 onClick={() => toggleReminder(rem.id)}
                 className={`min-h-[44px] sm:min-h-[40px] rounded-[var(--radius-ctrl)] px-3 text-xs font-semibold ${
                   rem.enabled
@@ -1643,8 +1646,9 @@ export const PluginsView: React.FC = () => {
             </div>
             <button
               type="button"
+              aria-label={`${p.enabled ? 'Pause' : 'Enable'} plugin ${p.name}`}
               onClick={() => togglePluginEnabled(p.id)}
-              className={`rounded-[var(--radius-ctrl)] px-2.5 py-1 text-[11px] font-semibold ${
+              className={`min-h-[44px] sm:min-h-[36px] rounded-[var(--radius-ctrl)] px-3 py-1.5 text-[11px] font-semibold ${
                 p.enabled
                   ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
                   : 'bg-[var(--surface-sunken)] text-[var(--text-3)]'
@@ -1663,6 +1667,7 @@ export const PluginsView: React.FC = () => {
           <button
             type="button"
             disabled={!p.enabled}
+            aria-label={p.enabled ? `Run routine ${p.name} (+10 XP)` : `Paused plugin ${p.name} — enable to run`}
             onClick={() => runOfflinePlugin(p.id)}
             className={`min-h-[44px] sm:min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold ${
               !p.enabled ? 'cursor-not-allowed opacity-60' : ''

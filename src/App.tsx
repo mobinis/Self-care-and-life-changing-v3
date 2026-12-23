@@ -5,6 +5,7 @@ import {
   BookMarked,
   BookOpen,
   Bot,
+  Bug,
   CalendarCheck,
   ChevronLeft,
   Coins,
@@ -38,6 +39,7 @@ import {
   type NavigationIntentOptions,
   type NavigationSnapshot,
 } from './engines/navigationParityEngine';
+import { projectExistingLibraryResources } from './engines/curatedResourceEngine';
 import { AppProvider, useAppStore } from './store/AppStore';
 import type {
   GrowthHubId,
@@ -61,6 +63,12 @@ const commandPaletteLazy = createRetryableLazy(() =>
 const resourceCaptureLazy = createRetryableLazy(() =>
   import('./components/ResourceCaptureModal').then((m) => ({ default: m.ResourceCaptureModal }))
 );
+const resourceDetailLazy = createRetryableLazy(() =>
+  import('./components/ResearchDetailModals').then((m) => ({ default: m.ResourceDetailModal }))
+);
+const researchPackDetailLazy = createRetryableLazy(() =>
+  import('./components/ResearchDetailModals').then((m) => ({ default: m.ResearchPackDetailModal }))
+);
 const backupHubLazy = createRetryableLazy(() =>
   import('./components/NativeModals').then((m) => ({ default: m.BackupHubModal }))
 );
@@ -81,6 +89,9 @@ const ecosystemFeedLazy = createRetryableLazy(() =>
 );
 const rewardStoreLazy = createRetryableLazy(() =>
   import('./components/RewardAndFeedModals').then((m) => ({ default: m.RewardStoreModal }))
+);
+const reportProblemLazy = createRetryableLazy(() =>
+  import('./components/ReportProblemModal').then((m) => ({ default: m.ReportProblemModal }))
 );
 const planViewLazy = createRetryableLazy(() =>
   import('./views/PlanView').then((m) => ({ default: m.PlanView }))
@@ -168,7 +179,12 @@ const SanctuaryShell: React.FC = () => {
   const [toolkitTab, setToolkitTab] = useState<ToolkitTabId>('playbook');
   const [toolkitPlaybookId, setToolkitPlaybookId] = useState<string | undefined>(undefined);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const paletteMountedRef = React.useRef(false);
+  if (paletteOpen) paletteMountedRef.current = true;
   const [resourceCaptureOpen, setResourceCaptureOpen] = useState(false);
+  const [selectedResourceId, setSelectedResourceId] = useState<string | null>(null);
+  const [selectedPackId, setSelectedPackId] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const [lazyRetryNonce, setLazyRetryNonce] = useState(0);
 
   // Preview Inspector state (isolated from Cairn user data)
@@ -286,6 +302,8 @@ const SanctuaryShell: React.FC = () => {
         setToolkitOpen(false);
         setPaletteOpen(false);
         setResourceCaptureOpen(false);
+        setSelectedResourceId(null);
+        setSelectedPackId(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -681,6 +699,15 @@ const SanctuaryShell: React.FC = () => {
                     },
                   },
                   {
+                    icon: Bug,
+                    title: 'Report a Problem',
+                    sub: 'Auto-redacted local inbox & export',
+                    onClick: () => {
+                      setMoreOpen(false);
+                      setReportOpen(true);
+                    },
+                  },
+                  {
                     icon: Landmark,
                     title: 'Money & Venture Pillar',
                     sub: 'Cash flow, runway, skills, programmes & ventures',
@@ -811,6 +838,14 @@ const SanctuaryShell: React.FC = () => {
                       onChangeGrowthHub={(growthHub) => updateNavSubState({ growthHub })}
                       onNavigate={(r, h, m) => navigateTo(r, h, m)}
                       onOpenResourceCapture={() => setResourceCaptureOpen(true)}
+                      onOpenResourceDetail={(id) => {
+                        setSelectedPackId(null);
+                        setSelectedResourceId(id);
+                      }}
+                      onOpenPackDetail={(id) => {
+                        setSelectedResourceId(null);
+                        setSelectedPackId(id);
+                      }}
                     />
                   )}
                   {nav.route === 'vault' && (
@@ -821,6 +856,14 @@ const SanctuaryShell: React.FC = () => {
                       onNavigate={(r, h, m) => navigateTo(r, h, m)}
                       onOpenBreathPacer={() => setBreathOpen(true)}
                       onOpenResourceCapture={() => setResourceCaptureOpen(true)}
+                      onOpenResourceDetail={(id) => {
+                        setSelectedPackId(null);
+                        setSelectedResourceId(id);
+                      }}
+                      onOpenPackDetail={(id) => {
+                        setSelectedResourceId(null);
+                        setSelectedPackId(id);
+                      }}
                     />
                   )}
                   {nav.route === 'you' && (
@@ -923,6 +966,18 @@ const SanctuaryShell: React.FC = () => {
             const RealLifeToolkitModal = realLifeToolkitLazy.getComponent();
             const CommandPaletteModal = commandPaletteLazy.getComponent();
             const ResourceCaptureModal = resourceCaptureLazy.getComponent();
+            const ResourceDetailModal = resourceDetailLazy.getComponent();
+            const ResearchPackDetailModal = researchPackDetailLazy.getComponent();
+            const ReportProblemModal = reportProblemLazy.getComponent();
+            const selectedResource = selectedResourceId
+              ? (state.curatedLibrary?.resources ?? []).find((r) => r.id === selectedResourceId) ?? null
+              : null;
+            const selectedPack = selectedPackId
+              ? (state.curatedLibrary?.researchPacks ?? []).find((p) => p.id === selectedPackId) ?? null
+              : null;
+            const projectedResourcesById = selectedPack
+              ? new Map(projectExistingLibraryResources(state).map((r) => [r.id, r]))
+              : null;
             return (
               <>
                 {speedDialOpen && (
@@ -953,6 +1008,15 @@ const SanctuaryShell: React.FC = () => {
                 {feedOpen && (
                   <EcosystemFeedModal open={feedOpen} onClose={() => setFeedOpen(false)} />
                 )}
+                {reportOpen && (
+                  <ReportProblemModal
+                    open={reportOpen}
+                    onClose={() => setReportOpen(false)}
+                    activeRoute={nav.route}
+                    appVersion="3.6.0"
+                    buildSha="local-work"
+                  />
+                )}
                 {toolkitOpen && (
                   <RealLifeToolkitModal
                     open={toolkitOpen}
@@ -962,7 +1026,7 @@ const SanctuaryShell: React.FC = () => {
                     onJumpToTimeline={() => navigateTo('timeblocking', undefined, 'today')}
                   />
                 )}
-                {paletteOpen && (
+                {paletteMountedRef.current && (
                   <CommandPaletteModal
                     open={paletteOpen}
                     onClose={() => setPaletteOpen(false)}
@@ -973,6 +1037,14 @@ const SanctuaryShell: React.FC = () => {
                     onOpenRewardStore={() => setRewardOpen(true)}
                     onOpenQuickCapture={() => setSpeedDialOpen(true)}
                     onOpenResourceCapture={() => setResourceCaptureOpen(true)}
+                    onOpenResourceDetail={(id) => {
+                      setSelectedPackId(null);
+                      setSelectedResourceId(id);
+                    }}
+                    onOpenPackDetail={(id) => {
+                      setSelectedResourceId(null);
+                      setSelectedPackId(id);
+                    }}
                   />
                 )}
                 {resourceCaptureOpen && (
@@ -980,6 +1052,27 @@ const SanctuaryShell: React.FC = () => {
                     open={resourceCaptureOpen}
                     onClose={() => setResourceCaptureOpen(false)}
                     onNavigateToVaultResources={() => navigateTo('vault', undefined, undefined, 'resources')}
+                  />
+                )}
+                {selectedResource && (
+                  <ResourceDetailModal
+                    resource={selectedResource}
+                    onClose={() => setSelectedResourceId(null)}
+                    onOpenPack={(pid) => {
+                      setSelectedResourceId(null);
+                      setSelectedPackId(pid);
+                    }}
+                  />
+                )}
+                {selectedPack && projectedResourcesById && (
+                  <ResearchPackDetailModal
+                    pack={selectedPack}
+                    resourcesById={projectedResourcesById}
+                    onClose={() => setSelectedPackId(null)}
+                    onOpenResource={(rid) => {
+                      setSelectedPackId(null);
+                      setSelectedResourceId(rid);
+                    }}
                   />
                 )}
               </>

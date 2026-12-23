@@ -31,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.selfcarehero.nativeapp.domain.CuratedLibraryState
+import com.selfcarehero.nativeapp.domain.ResearchDiscoveryEngine
+import com.selfcarehero.nativeapp.domain.ResearchDiscoveryFilters
 import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
 import com.selfcarehero.nativeapp.domain.VaultResourceStatusFilter
 import com.selfcarehero.nativeapp.domain.VaultResourceType
@@ -41,6 +43,8 @@ import com.selfcarehero.nativeapp.domain.VaultWorkspaceSnapshot
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.openCuratedResourceDetail
+import com.selfcarehero.nativeapp.ui.openResearchPackDetail
 import com.selfcarehero.nativeapp.ui.reclassifyPendingCuratedResources
 import com.selfcarehero.nativeapp.ui.restoreDeletedCuratedResource
 import com.selfcarehero.nativeapp.ui.components.CairnCard
@@ -675,13 +679,14 @@ fun LazyListScope.vaultResourcesSection(
                 p.researchQuestion.lowercase().contains(qNorm) ||
                 p.tags.any { it.lowercase().contains(qNorm) }
         }
-    val capturedResources = curatedLibrary?.resources.orEmpty()
-        .filter { r ->
-            qNorm.isEmpty() ||
-                r.title.lowercase().contains(qNorm) ||
-                r.author.orEmpty().lowercase().contains(qNorm) ||
-                r.tags.any { it.lowercase().contains(qNorm) }
-        }
+    // Vault explicitly permits searching private userNotes while Learn keeps them isolated.
+    val capturedResources = ResearchDiscoveryEngine.filterCuratedResources(
+        resources = curatedLibrary?.resources.orEmpty(),
+        packs = curatedLibrary?.researchPacks.orEmpty(),
+        filters = ResearchDiscoveryFilters(query = resourceQuery),
+        includeArchived = true,
+        includePrivateNotes = true
+    )
     val deletedCurated = curatedLibrary?.deletedArchive.orEmpty()
 
     item(key = "vault_resources_header") {
@@ -770,7 +775,8 @@ fun LazyListScope.vaultResourcesSection(
             CuratedResearchPackSummaryCard(
                 pack = pack,
                 resources = curatedLibrary?.resources.orEmpty(),
-                onShowToast = { msg -> viewModel.showToast(msg) }
+                onShowToast = { msg -> viewModel.showToast(msg) },
+                onInspect = { viewModel.openResearchPackDetail(pack.id) }
             )
         }
     }
@@ -798,7 +804,8 @@ fun LazyListScope.vaultResourcesSection(
         items(capturedResources, key = { "vault_curated_${it.id}" }) { rec ->
             CuratedCapturedResourceCard(
                 record = rec,
-                viewModel = viewModel
+                viewModel = viewModel,
+                onInspect = { viewModel.openCuratedResourceDetail(rec.id) }
             )
         }
     }

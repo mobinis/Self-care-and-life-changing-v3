@@ -138,10 +138,19 @@ data class SelfTestSummary(
     val guidedPassed: Int,
     val guidedTotal: Int,
     val checklistPassed: Int,
-    val checklistTotal: Int
+    val checklistTotal: Int,
+    val skipped: Int = 0,
+    val blocked: Int = 0,
+    val notRun: Int = 0,
+    val inconclusive: Int = 0,
+    val routeContractsCount: Int = QaContractRegistry.ROUTE_CONTRACTS.size,
+    val hubContractsCount: Int = QaContractRegistry.GROWTH_HUB_CONTRACTS.size
 ) {
     val headline: String
         get() = "$passed passed, $failed failed, $needMe need me"
+
+    val detailedCountsLine: String
+        get() = "pass=$passed · fail=$failed · skip=$skipped · blocked=$blocked · notRun=$notRun · inconclusive=$inconclusive"
 
     val fullChecklistHeadline: String
         get() {
@@ -230,7 +239,17 @@ data class SelfTestJsonReport(
     val rebootProbe: RebootProbeState,
     val inspector: SelfTestInspectorSnapshot? = null,
     val recentEvents: List<SelfTestJsonEventEntry>,
-    val lastCrashSummary: String? = null
+    val lastCrashSummary: String? = null,
+    val limitationsDisclosure: String = QaContractRegistry.ON_DEVICE_LIMITATION_DISCLOSURE,
+    val passedCount: Int = 0,
+    val failedCount: Int = 0,
+    val skippedCount: Int = 0,
+    val blockedCount: Int = 0,
+    val notRunCount: Int = 0,
+    val inconclusiveCount: Int = 0,
+    val routeContractsCount: Int = QaContractRegistry.ROUTE_CONTRACTS.size,
+    val hubContractsCount: Int = QaContractRegistry.GROWTH_HUB_CONTRACTS.size,
+    val openFindings: List<QaFindingRecord> = emptyList()
 )
 
 object SelfTestEngine {
@@ -1531,6 +1550,21 @@ object SelfTestEngine {
         val totalFailed = autoFailed + deepFailed + featSummary.failedCount + tourFailed + guidedFailed + checklistFailed
         val totalNeedMe = autoNeedMe + deepNeedMe + featNeedMe + tourNeedMe + guidedNeedMe + checklistNeedMe
 
+        val allStatuses = buildList {
+            addAll(state.autoResults.map { it.status })
+            addAll(state.deepAlarmResults.map { it.status })
+            addAll(state.featureCoverage.map { it.status })
+            addAll(state.screenTourResults.map { it.status })
+            addAll(guidedStatuses)
+        }
+        val skippedCount = state.guidedTests.count { g ->
+            g.questions.isNotEmpty() && g.questions.all { it.answer == GuidedAnswer.SKIP }
+        }
+        val blockedCount = allStatuses.count { it == SelfTestStatus.COULD_NOT_RUN }
+        val notRunCount = allStatuses.count { it == SelfTestStatus.NOT_RUN } +
+            state.checklist.count { it.status == ChecklistStatus.NOT_TRIED }
+        val inconclusiveCount = allStatuses.count { it == SelfTestStatus.NEEDS_ATTENTION }
+
         return SelfTestSummary(
             passed = totalPassed,
             failed = totalFailed,
@@ -1548,8 +1582,79 @@ object SelfTestEngine {
             guidedPassed = guidedPassed,
             guidedTotal = state.guidedTests.size,
             checklistPassed = checklistPassed,
-            checklistTotal = state.checklist.size
+            checklistTotal = state.checklist.size,
+            skipped = skippedCount,
+            blocked = blockedCount,
+            notRun = notRunCount,
+            inconclusive = inconclusiveCount
         )
+    }
+
+    /**
+     * Collects honest, classified findings from on-device checks so the QA Lab UI and
+     * exported reports clearly distinguish app defects from blocked/inconclusive checks.
+     */
+    fun collectOpenFindings(state: PersistedSelfTestState): List<QaFindingRecord> {
+        val findings = mutableListOf<QaFindingRecord>()
+        fun classify(status: SelfTestStatus): QaFindingClass = when (status) {
+            SelfTestStatus.FAIL -> QaFindingClass.APP_DEFECT
+            SelfTestStatus.COULD_NOT_RUN -> QaFindingClass.INFRA_FAILURE
+            else -> QaFindingClass.INCONCLUSIVE
+        }
+
+        state.deepAlarmResults.filter {
+            it.status == SelfTestStatus.FAIL || it.status == SelfTestStatus.NEEDS_ATTENTION || it.status == SelfTestStatus.COULD_NOT_RUN
+        }.forEach { item ->
+            findings += QaFindingRecord(
+                id = item.id,
+                title = "AD${item.number}: ${item.title}",
+                findingClass = classify(item.status),
+                layer = QaVerificationLayer.ON_DEVICE_SELF_INSPECTION,
+                routeOrArea = "alarms",
+                evidence = item.reason,
+                reproCommand = "Settings -> Self-Test -> Run everything (inspect AD${item.number})"
+            )
+        }
+        state.autoResults.filter {
+            it.status == SelfTestStatus.FAIL || it.status == SelfTestStatus.NEEDS_ATTENTION || it.status == SelfTestStatus.COULD_NOT_RUN
+        }.forEach { item ->
+            findings += QaFindingRecord(
+                id = item.id,
+                title = "A${item.number}: ${item.title}",
+                findingClass = classify(item.status),
+                layer = QaVerificationLayer.ON_DEVICE_SELF_INSPECTION,
+                routeOrArea = "settings",
+                evidence = item.reason,
+                reproCommand = "Settings -> Self-Test -> Run automatic only (inspect A${item.number})"
+            )
+        }
+        state.featureCoverage.filter {
+            !it.covered || it.status == SelfTestStatus.FAIL || it.status == SelfTestStatus.NEEDS_ATTENTION
+        }.forEach { f ->
+            findings += QaFindingRecord(
+                id = f.id,
+                title = f.title,
+                findingClass = if (!f.covered) QaFindingClass.INCONCLUSIVE else classify(f.status),
+                layer = QaVerificationLayer.UNIT_DOMAIN,
+                routeOrArea = f.paritySection,
+                evidence = if (!f.covered) "NOT COVERED — ${f.detail}" else f.detail,
+                reproCommand = "FeatureTestRegistryEngine.executeAllFeatureChecks() [${f.id}]"
+            )
+        }
+        state.screenTourResults.filter {
+            it.status == SelfTestStatus.FAIL || it.status == SelfTestStatus.NEEDS_ATTENTION || it.status == SelfTestStatus.COULD_NOT_RUN
+        }.forEach { st ->
+            findings += QaFindingRecord(
+                id = "TOUR_${st.route}",
+                title = "Legacy Smoke Tour: ${st.title} (/${st.route})",
+                findingClass = classify(st.status),
+                layer = QaVerificationLayer.ON_DEVICE_SELF_INSPECTION,
+                routeOrArea = st.route,
+                evidence = st.detail,
+                reproCommand = "adb shell am start -W -n io.github.mobinis.cairn/com.selfcarehero.nativeapp.MainActivity --es extra_open_route ${st.route}"
+            )
+        }
+        return findings
     }
 
     fun formatCopyReport(
@@ -1566,6 +1671,9 @@ object SelfTestEngine {
         sb.appendLine("=== Cairn Native Device Self-Test & Checklist Report (Zero Personal Text) ===")
         sb.appendLine("Generated: ${formatFullTime(nowMs, zoneId)}")
         sb.appendLine("Summary: ${summary.fullChecklistHeadline}")
+        sb.appendLine("Counts: ${summary.detailedCountsLine}")
+        sb.appendLine("Contracts: ${summary.routeContractsCount} SanctuaryRoutes, ${summary.hubContractsCount} GrowthHubs")
+        sb.appendLine("Scope Notice: ${QaContractRegistry.ON_DEVICE_LIMITATION_DISCLOSURE}")
         sb.appendLine("Breakdown: Auto ${summary.autoPassed}/${summary.autoTotal} | DeepAlarm ${summary.deepPassed}/${summary.deepTotal} | Features ${summary.featurePassed}/${summary.featureTotal} (covered ${summary.featureCovered}/${summary.featureTotal}) | Tour ${summary.tourPassed}/${summary.tourTotal} | Guided ${summary.guidedPassed}/${summary.guidedTotal} | Checklist ${summary.checklistPassed}/${summary.checklistTotal}")
         sb.appendLine("App: v${deviceInfo.versionName} (build ${deviceInfo.versionCode})")
         sb.appendLine("Device: ${deviceInfo.manufacturer} ${deviceInfo.model} | Android ${deviceInfo.androidRelease} (API ${deviceInfo.sdkInt})")
@@ -1849,7 +1957,17 @@ object SelfTestEngine {
             rebootProbe = state.rebootProbe,
             inspector = inspector,
             recentEvents = cappedEvents,
-            lastCrashSummary = state.lastCrashSummary
+            lastCrashSummary = state.lastCrashSummary,
+            limitationsDisclosure = QaContractRegistry.ON_DEVICE_LIMITATION_DISCLOSURE,
+            passedCount = summary.passed,
+            failedCount = summary.failed,
+            skippedCount = summary.skipped,
+            blockedCount = summary.blocked,
+            notRunCount = summary.notRun,
+            inconclusiveCount = summary.inconclusive,
+            routeContractsCount = summary.routeContractsCount,
+            hubContractsCount = summary.hubContractsCount,
+            openFindings = collectOpenFindings(state)
         )
         return prettyExportJson.encodeToString(payload)
     }

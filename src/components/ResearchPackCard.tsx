@@ -15,7 +15,8 @@ import type { CuratedResourceRecord, ResearchPack } from '../types';
 export const ResearchPackCard: React.FC<{
   pack: ResearchPack;
   resourcesById: ReadonlyMap<string, CuratedResourceRecord>;
-}> = ({ pack, resourcesById }) => {
+  onOpenDetail?: (packId: string) => void;
+}> = ({ pack, resourcesById, onOpenDetail }) => {
   const [expanded, setExpanded] = useState(false);
   const [citationStyle, setCitationStyle] = useState<'plain' | 'apa_like' | 'bibtex'>('plain');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -56,15 +57,26 @@ export const ResearchPackCard: React.FC<{
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-          className="flex min-h-[36px] shrink-0 items-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--ember)]"
-        >
-          {expanded ? 'Hide details' : 'Inspect pack'}
-          {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {onOpenDetail && (
+            <button
+              type="button"
+              onClick={() => onOpenDetail(pack.id)}
+              className="flex min-h-[36px] shrink-0 items-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--ember)] bg-[var(--ember-soft)] px-2.5 text-[11px] font-semibold text-[var(--ember-text)]"
+            >
+              Audit pack
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            className="flex min-h-[36px] shrink-0 items-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--ember)]"
+          >
+            {expanded ? 'Hide details' : 'Preview'}
+            {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
+        </div>
       </div>
 
       {expanded && (

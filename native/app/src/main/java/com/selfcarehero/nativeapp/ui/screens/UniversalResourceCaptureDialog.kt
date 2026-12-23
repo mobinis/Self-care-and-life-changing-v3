@@ -835,7 +835,8 @@ fun UniversalResourceCaptureDialog(
 @Composable
 fun CuratedCapturedResourceCard(
     record: CuratedResourceRecord,
-    viewModel: SanctuaryViewModel
+    viewModel: SanctuaryViewModel,
+    onInspect: (() -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val context = LocalContext.current
@@ -1070,6 +1071,14 @@ fun CuratedCapturedResourceCard(
             ) {
                 Text(if (record.archived) "Restore" else "Archive")
             }
+            if (onInspect != null) {
+                CairnSecondaryButton(
+                    onClick = onInspect,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Inspect")
+                }
+            }
             CairnSecondaryButton(
                 onClick = { viewModel.softDeleteCuratedResource(record.id) },
                 modifier = Modifier.heightIn(min = 48.dp)
@@ -1085,7 +1094,8 @@ fun CuratedCapturedResourceCard(
 fun CuratedResearchPackSummaryCard(
     pack: ResearchPack,
     resources: List<CuratedResourceRecord>,
-    onShowToast: (String) -> Unit
+    onShowToast: (String) -> Unit,
+    onInspect: (() -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val context = LocalContext.current
@@ -1146,6 +1156,14 @@ fun CuratedResearchPackSummaryCard(
             CairnTagBadge(text = "${pack.claims.size} claims")
             if (unresolvedCount > 0) {
                 CairnTagBadge(text = "$unresolvedCount unresolved citations", isEmber = true)
+            }
+            if (onInspect != null) {
+                CairnSecondaryButton(
+                    onClick = onInspect,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Audit Pack")
+                }
             }
         }
 

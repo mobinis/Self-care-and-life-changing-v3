@@ -102,6 +102,8 @@ fun GlobalSearchOverlay(
     var rawQuery by rememberSaveable { mutableStateOf("") }
     var debouncedQuery by rememberSaveable { mutableStateOf("") }
     var selectedFilterId by rememberSaveable { mutableStateOf(GlobalSearchFilterCategory.ALL.id) }
+    var resourceFiltersExpanded by rememberSaveable { mutableStateOf(false) }
+    var resourceQuickFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var isDebouncing by remember { mutableStateOf(false) }
 
     val selectedFilter = GlobalSearchFilterCategory.entries.firstOrNull { it.id == selectedFilterId }
@@ -132,7 +134,7 @@ fun GlobalSearchOverlay(
         }
     }
 
-    val response = remember(appState, journalRecords, isUnlocked, debouncedQuery, selectedFilter) {
+    val rawResponse = remember(appState, journalRecords, isUnlocked, debouncedQuery, selectedFilter) {
         GlobalSearchEngine.search(
             state = appState,
             query = debouncedQuery,
@@ -141,6 +143,23 @@ fun GlobalSearchOverlay(
             isUnlocked = isUnlocked,
             maxResults = 80
         )
+    }
+    val response = remember(rawResponse, resourceQuickFilter) {
+        val qf = resourceQuickFilter
+        if (qf.isNullOrBlank()) {
+            rawResponse
+        } else {
+            val filtered = rawResponse.results.filter { item ->
+                when (qf) {
+                    "broken" -> item.badge?.contains("broken", ignoreCase = true) == true
+                    "review" -> item.badge?.contains("review", ignoreCase = true) == true
+                    "reading" -> item.badge?.contains("continue", ignoreCase = true) == true
+                    "pack" -> item.secondaryId == "research_pack"
+                    else -> true
+                }
+            }
+            rawResponse.copy(results = filtered, totalMatchCount = filtered.size)
+        }
     }
 
     Surface(
@@ -294,6 +313,46 @@ fun GlobalSearchOverlay(
                                     onClick = { selectedFilterId = cat.id },
                                     isEmberHighlight = selectedFilter == cat
                                 )
+                            }
+                            CairnSelectChip(
+                                label = if (!resourceQuickFilter.isNullOrBlank()) {
+                                    "Filter: $resourceQuickFilter"
+                                } else if (resourceFiltersExpanded) {
+                                    "Hide Filters"
+                                } else {
+                                    "Filters"
+                                },
+                                selected = resourceFiltersExpanded || !resourceQuickFilter.isNullOrBlank(),
+                                onClick = { resourceFiltersExpanded = !resourceFiltersExpanded },
+                                isEmberHighlight = !resourceQuickFilter.isNullOrBlank()
+                            )
+                        }
+                        if (resourceFiltersExpanded) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    "reading" to "Reading",
+                                    "review" to "Needs Review",
+                                    "broken" to "Broken Link",
+                                    "pack" to "Packs"
+                                ).forEach { (id, label) ->
+                                    CairnSelectChip(
+                                        label = label,
+                                        selected = resourceQuickFilter == id,
+                                        onClick = {
+                                            resourceQuickFilter = if (resourceQuickFilter == id) null else id
+                                        }
+                                    )
+                                }
+                                if (!resourceQuickFilter.isNullOrBlank()) {
+                                    CairnSelectChip(
+                                        label = "Reset",
+                                        selected = false,
+                                        onClick = { resourceQuickFilter = null }
+                                    )
+                                }
                             }
                         }
                     }

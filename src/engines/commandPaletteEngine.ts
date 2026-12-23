@@ -26,11 +26,21 @@ export interface CommandPaletteItem {
     | { kind: 'backup' }
     | { kind: 'rewards' }
     | { kind: 'quick_capture' }
-    | { kind: 'resource_capture' };
+    | { kind: 'resource_capture' }
+    | { kind: 'open_resource'; resourceId: string }
+    | { kind: 'open_pack'; packId: string };
+}
+
+export interface CommandResourceFilters {
+  kind?: string | null;
+  domainId?: string | null;
+  status?: string | null;
+  sourceRole?: string | null;
 }
 
 export interface CommandSearchInput {
   query: string;
+  resourceFilters?: CommandResourceFilters;
   habits: Array<{ id: string; n: string; anchorCue?: string }>;
   timeBlocks: Array<{ id: string; title: string; date: string; scheduledTime?: string; completed: boolean }>;
   systems: Array<{ id: string; name: string; anchorCue: string }>;
@@ -53,11 +63,23 @@ export interface CommandSearchInput {
     domainId?: string | null;
     tags?: string[];
     provenance?: string | null;
+    sourceUrl?: string | null;
+    description?: string | null;
+    status?: string | null;
+    sourceRoles?: string[];
     verificationStatus?: string | null;
     classificationStatus?: string | null;
     linkedLabels?: string[];
   }>;
-  researchPacks?: Array<{ id: string; title: string; researchQuestion: string; referenceCount: number; archived?: boolean }>;
+  researchPacks?: Array<{
+    id: string;
+    title: string;
+    researchQuestion: string;
+    referenceCount: number;
+    archived?: boolean;
+    claimsText?: string[];
+    sourceRoles?: string[];
+  }>;
 }
 
 export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
@@ -295,7 +317,10 @@ export function searchCommandItems(input: CommandSearchInput, limit = 24): Comma
     action: { kind: 'toolkit', tab: 'playbook', playbookId: pb.id },
   }));
 
-  if (!q) {
+  const rf = input.resourceFilters;
+  const hasResourceFilters = Boolean(rf?.kind || rf?.domainId || rf?.status || rf?.sourceRole);
+
+  if (!q && !hasResourceFilters) {
     // Calm default view: top actions + 5 destinations + featured playbooks
     const primaryDestIds = new Set(['nav-today', 'nav-plan', 'nav-learn', 'nav-vault', 'nav-you', 'nav-tb-today']);
     return [
@@ -303,6 +328,84 @@ export function searchCommandItems(input: CommandSearchInput, limit = 24): Comma
       ...playbookItems.slice(0, 4),
       ...STATIC_COMMAND_ITEMS.filter((i) => primaryDestIds.has(i.id)),
     ];
+  }
+
+  const filteredCurated = (input.curatedResources ?? [])
+    .filter((r) => !r.archived)
+    .filter((r) => {
+      if (rf?.kind && r.kind !== rf.kind) return false;
+      if (rf?.domainId && r.domainId !== rf.domainId) return false;
+      if (rf?.status && r.status !== rf.status) return false;
+      if (rf?.sourceRole && !(r.sourceRoles ?? []).includes(rf.sourceRole)) return false;
+      return true;
+    });
+
+  const filteredPacks = (input.researchPacks ?? [])
+    .filter((p) => !p.archived)
+    .filter((p) => {
+      if (rf?.kind || rf?.status || rf?.domainId) return false;
+      if (rf?.sourceRole && !(p.sourceRoles ?? []).includes(rf.sourceRole)) return false;
+      return true;
+    });
+
+  const curatedItems: CommandPaletteItem[] = filteredCurated
+    .slice(0, 50)
+    .map((r) => {
+      const domainShort = r.domainId ? r.domainId.replace(/^wl_/, '').replace(/_/g, ' ') : null;
+      const statusBit =
+        r.verificationStatus === 'broken_link'
+          ? 'broken link'
+          : r.classificationStatus === 'needs_review'
+            ? 'Review classification'
+            : r.status === 'reading'
+              ? 'Continue learning'
+              : 'Open resource';
+      const subtitleParts = [
+        statusBit,
+        r.kind.replace(/_/g, ' '),
+        r.author || null,
+        domainShort,
+        r.provenance ? r.provenance.replace(/_/g, ' ') : null,
+      ].filter(Boolean);
+      return {
+        id: `cur-${r.id}`,
+        group: 'Your Life' as const,
+        title: r.title,
+        subtitle: subtitleParts.join(' · '),
+        keywords: [
+          'resource library curated',
+          r.kind.replace(/_/g, ' '),
+          domainShort ?? '',
+          r.sourceUrl ?? '',
+          r.description ?? '',
+          r.provenance?.replace(/_/g, ' ') ?? '',
+          r.verificationStatus?.replace(/_/g, ' ') ?? '',
+          r.classificationStatus?.replace(/_/g, ' ') ?? '',
+          ...(r.tags ?? []),
+          ...(r.linkedLabels ?? []),
+        ]
+          .filter(Boolean)
+          .join(' '),
+        action: { kind: 'open_resource' as const, resourceId: r.id },
+      };
+    });
+
+  const packItems: CommandPaletteItem[] = filteredPacks
+    .slice(0, 30)
+    .map((p) => ({
+      id: `rpack-${p.id}`,
+      group: 'Your Life' as const,
+      title: p.title,
+      subtitle: `Open pack · ${p.referenceCount} sources · ${p.researchQuestion}`,
+      keywords: [
+        'research pack citations synthesis vault learn',
+        ...(p.claimsText ?? []),
+      ].join(' '),
+      action: { kind: 'open_pack' as const, packId: p.id },
+    }));
+
+  if (hasResourceFilters && !q) {
+    return [...packItems, ...curatedItems].slice(0, limit);
   }
 
   const dynamicItems: CommandPaletteItem[] = [
@@ -387,55 +490,8 @@ export function searchCommandItems(input: CommandSearchInput, limit = 24): Comma
       keywords: 'clx course curriculum learn',
       action: { kind: 'route' as const, route: 'learn' as const, section: 'courses', libraryTab: 'clx' as const, hub: 'library' as const },
     })),
-    ...(input.curatedResources ?? [])
-      .filter((r) => !r.archived)
-      .slice(0, 50)
-      .map((r) => {
-        const domainShort = r.domainId ? r.domainId.replace(/^wl_/, '').replace(/_/g, ' ') : null;
-        const statusBit =
-          r.verificationStatus === 'broken_link'
-            ? 'broken link'
-            : r.classificationStatus === 'needs_review'
-              ? 'needs review'
-              : null;
-        const subtitleParts = [
-          `Saved ${r.kind.replace(/_/g, ' ')}`,
-          r.author || null,
-          domainShort,
-          r.provenance ? r.provenance.replace(/_/g, ' ') : null,
-          statusBit,
-        ].filter(Boolean);
-        return {
-          id: `cur-${r.id}`,
-          group: 'Your Life' as const,
-          title: r.title,
-          subtitle: subtitleParts.join(' · '),
-          keywords: [
-            'resource library curated',
-            r.kind.replace(/_/g, ' '),
-            domainShort ?? '',
-            r.provenance?.replace(/_/g, ' ') ?? '',
-            r.verificationStatus?.replace(/_/g, ' ') ?? '',
-            r.classificationStatus?.replace(/_/g, ' ') ?? '',
-            ...(r.tags ?? []),
-            ...(r.linkedLabels ?? []),
-          ]
-            .filter(Boolean)
-            .join(' '),
-          action: { kind: 'route' as const, route: 'vault' as const, section: 'resources' },
-        };
-      }),
-    ...(input.researchPacks ?? [])
-      .filter((p) => !p.archived)
-      .slice(0, 30)
-      .map((p) => ({
-        id: `rpack-${p.id}`,
-        group: 'Your Life' as const,
-        title: p.title,
-        subtitle: `Research Pack (${p.referenceCount} sources) · ${p.researchQuestion}`,
-        keywords: 'research pack citations synthesis vault learn',
-        action: { kind: 'route' as const, route: 'vault' as const, section: 'resources' },
-      })),
+    ...curatedItems,
+    ...packItems,
     ...(input.ventures ?? []).slice(0, 20).map((v) => ({
       id: `ven-${v.id}`,
       group: 'Your Life' as const,
@@ -458,7 +514,9 @@ export function searchCommandItems(input: CommandSearchInput, limit = 24): Comma
   ];
 
   const tokens = q.split(/\s+/).filter(Boolean);
-  const all = [...STATIC_COMMAND_ITEMS, ...dynamicItems];
+  const all = hasResourceFilters
+    ? [...curatedItems, ...packItems]
+    : [...STATIC_COMMAND_ITEMS, ...dynamicItems];
   const scored: Array<{ item: CommandPaletteItem; score: number }> = [];
 
   for (const item of all) {

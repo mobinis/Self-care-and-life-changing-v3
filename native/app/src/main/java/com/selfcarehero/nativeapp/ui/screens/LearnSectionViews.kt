@@ -20,6 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,10 +45,15 @@ import com.selfcarehero.nativeapp.domain.LearnLibraryTypeFilter
 import com.selfcarehero.nativeapp.domain.LearnSection
 import com.selfcarehero.nativeapp.domain.LearnWorkspaceEngine
 import com.selfcarehero.nativeapp.domain.LearnWorkspaceSnapshot
+import com.selfcarehero.nativeapp.domain.ResearchDiscoveryEngine
+import com.selfcarehero.nativeapp.domain.ResearchDiscoveryFilters
+import com.selfcarehero.nativeapp.domain.ResearchDiscoveryTab
 import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.openCuratedResourceDetail
+import com.selfcarehero.nativeapp.ui.openResearchPackDetail
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -804,50 +813,230 @@ fun LazyListScope.learnLibrarySection(
         }
     }
 
-    val qNorm = query.trim().lowercase()
-    val capturedPacks = curatedLibrary?.researchPacks.orEmpty()
-        .filterNot { it.archived }
-        .filter { p ->
-            qNorm.isEmpty() ||
-                p.title.lowercase().contains(qNorm) ||
-                p.researchQuestion.lowercase().contains(qNorm)
-        }
-    val capturedResources = curatedLibrary?.resources.orEmpty()
-        .filterNot { it.archived }
-        .filter { r ->
-            qNorm.isEmpty() ||
-                r.title.lowercase().contains(qNorm) ||
-                r.author.orEmpty().lowercase().contains(qNorm)
-        }
+    val allCuratedResources = curatedLibrary?.resources.orEmpty()
+    val allCuratedPacks = curatedLibrary?.researchPacks.orEmpty().filterNot { it.archived }
+    val activeCuratedResources = allCuratedResources.filterNot { it.archived }
+    val capturedPacks = allCuratedPacks
+    val capturedResources = activeCuratedResources
 
-    if (capturedPacks.isNotEmpty() && viewModel != null) {
-        item(key = "learn_curated_packs_heading") {
-            LearnAreaHeading(
-                title = "Imported Research Packs (${capturedPacks.size})",
-                subtitle = "Claims, evidence links & citations shared with Vault"
-            )
-        }
-        items(capturedPacks, key = { "learn_pack_${it.id}" }) { pack ->
-            CuratedResearchPackSummaryCard(
-                pack = pack,
-                resources = curatedLibrary?.resources.orEmpty(),
-                onShowToast = { msg -> viewModel.showToast(msg) }
-            )
-        }
-    }
+    if ((allCuratedPacks.isNotEmpty() || activeCuratedResources.isNotEmpty()) && viewModel != null) {
+        item(key = "learn_research_discovery_panel") {
+            val style = LocalSanctuaryStyle.current
+            var selectedTabId by rememberSaveable { mutableStateOf(ResearchDiscoveryTab.RECENT.id) }
+            var filtersExpanded by rememberSaveable { mutableStateOf(false) }
+            var statusFilter by rememberSaveable { mutableStateOf<String?>(null) }
+            var roleFilter by rememberSaveable { mutableStateOf<String?>(null) }
+            var brokenOnly by rememberSaveable { mutableStateOf(false) }
 
-    if (capturedResources.isNotEmpty() && viewModel != null) {
-        item(key = "learn_curated_res_heading") {
-            LearnAreaHeading(
-                title = "Captured Links, PDFs & Notes (${capturedResources.size})",
-                subtitle = "Synced with Vault -> Saved Resources"
+            val activeTab = ResearchDiscoveryTab.entries.firstOrNull { it.id == selectedTabId }
+                ?: ResearchDiscoveryTab.RECENT
+            val filters = ResearchDiscoveryFilters(
+                query = query,
+                status = statusFilter,
+                sourceRole = roleFilter,
+                onlyBrokenLinks = brokenOnly
             )
-        }
-        items(capturedResources, key = { "learn_curated_${it.id}" }) { rec ->
-            CuratedCapturedResourceCard(
-                record = rec,
-                viewModel = viewModel
+            val resourcesById = allCuratedResources.associateBy { it.id }
+            val reviewCount = activeCuratedResources.count { it.classification?.status == "needs_review" }
+
+            // Privacy boundary: Learn summaries strictly exclude private userNotes from search indexing.
+            val filteredResources = ResearchDiscoveryEngine.filterCuratedResources(
+                resources = allCuratedResources,
+                packs = allCuratedPacks,
+                filters = filters,
+                includeArchived = false,
+                includePrivateNotes = false
             )
+            val tabResources = ResearchDiscoveryEngine.getResourcesForTab(filteredResources, activeTab)
+            val filteredPacks = ResearchDiscoveryEngine.filterResearchPacks(allCuratedPacks, filters, resourcesById)
+            val topicGroups = ResearchDiscoveryEngine.computeTopicGroups(filteredResources)
+
+            CairnCard(borderColor = style.line) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Research & Resources (${activeCuratedResources.size} saved · ${allCuratedPacks.size} packs)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            text = "Shared canonical store with Vault. Private notes stay hidden until revealed.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                    CairnSecondaryButton(
+                        onClick = { filtersExpanded = !filtersExpanded },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        val fc = filters.activeCount()
+                        Text(if (fc > 0) "Filters ($fc)" else if (filtersExpanded) "Hide" else "Filters")
+                    }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ResearchDiscoveryTab.entries.forEach { tab ->
+                        val label = if (tab == ResearchDiscoveryTab.REVIEW_QUEUE && reviewCount > 0) {
+                            "${tab.label} ($reviewCount)"
+                        } else {
+                            tab.label
+                        }
+                        CairnSelectChip(
+                            label = label,
+                            selected = activeTab == tab,
+                            onClick = { selectedTabId = tab.id },
+                            isEmberHighlight = activeTab == tab
+                        )
+                    }
+                }
+
+                if (filtersExpanded) {
+                    CairnSunkenBox {
+                        Text(
+                            text = "Status & Source Role",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf("reading", "queued", "completed").forEach { st ->
+                                CairnSelectChip(
+                                    label = st,
+                                    selected = statusFilter == st,
+                                    onClick = { statusFilter = if (statusFilter == st) null else st }
+                                )
+                            }
+                            listOf("primary", "secondary", "review", "documentation").forEach { role ->
+                                CairnSelectChip(
+                                    label = "role: $role",
+                                    selected = roleFilter == role,
+                                    onClick = { roleFilter = if (roleFilter == role) null else role }
+                                )
+                            }
+                            CairnSelectChip(
+                                label = "Broken links",
+                                selected = brokenOnly,
+                                onClick = { brokenOnly = !brokenOnly },
+                                isEmberHighlight = brokenOnly
+                            )
+                            if (filters.activeCount() > 0) {
+                                CairnSelectChip(
+                                    label = "Reset",
+                                    selected = false,
+                                    onClick = {
+                                        statusFilter = null
+                                        roleFilter = null
+                                        brokenOnly = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                when (activeTab) {
+                    ResearchDiscoveryTab.PACKS -> {
+                        if (filteredPacks.isEmpty()) {
+                            Text(
+                                text = "No research packs match the current search or filters.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
+                        } else {
+                            filteredPacks.forEach { pack ->
+                                CuratedResearchPackSummaryCard(
+                                    pack = pack,
+                                    resources = allCuratedResources,
+                                    onShowToast = { msg -> viewModel.showToast(msg) },
+                                    onInspect = { viewModel.openResearchPackDetail(pack.id) }
+                                )
+                            }
+                        }
+                    }
+                    ResearchDiscoveryTab.TOPICS -> {
+                        if (topicGroups.isEmpty()) {
+                            Text(
+                                text = "No resources match the current search or filters.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
+                        } else {
+                            topicGroups.forEach { group ->
+                                CairnSunkenBox {
+                                    Text(
+                                        text = "${group.label} (${group.resourceIds.size})",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
+                                    group.resourceIds.take(5).forEach { rid ->
+                                        val res = resourcesById[rid]
+                                        if (res != null) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 48.dp)
+                                                    .clickable(role = Role.Button) {
+                                                        viewModel.openCuratedResourceDetail(rid)
+                                                    },
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = res.title,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = style.text,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Text(
+                                                    text = "Inspect",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = style.emberText,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    else -> {
+                        if (tabResources.isEmpty()) {
+                            Text(
+                                text = if (activeTab == ResearchDiscoveryTab.REVIEW_QUEUE) {
+                                    "Classification review queue is clear."
+                                } else {
+                                    "No resources match this discovery tab and filter selection."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
+                        } else {
+                            tabResources.take(12).forEach { rec ->
+                                CuratedCapturedResourceCard(
+                                    record = rec,
+                                    viewModel = viewModel,
+                                    onInspect = { viewModel.openCuratedResourceDetail(rec.id) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

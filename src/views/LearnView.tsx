@@ -13,7 +13,6 @@ import {
   Video,
 } from 'lucide-react';
 import { sanitizeClxLibraryState } from '../engines/clxLearningEngine';
-import { projectExistingLibraryResources } from '../engines/curatedResourceEngine';
 import { MONEY_LESSONS, MONEY_NON_ADVISORY_NOTICE, MONEY_TRACKS } from '../engines/moneyCurriculumData';
 import { sanitizeMoneyPillarState } from '../engines/moneyPillarEngine';
 import { todayStr } from '../engines/scienceAndSky';
@@ -26,7 +25,7 @@ import type {
   TimeBlockingModeId,
 } from '../types';
 import { CairnButton, CairnEmptyState, CairnStatusBanner } from '../components/DesignPrimitives';
-import { ResearchPackCard } from '../components/ResearchPackCard';
+import { ResearchDiscoveryPanel } from '../components/ResearchDiscoveryPanel';
 import { GrowthView } from './GrowthView';
 
 const LEARN_SECTIONS: Array<{
@@ -55,6 +54,8 @@ export const LearnView: React.FC<{
     tbMode?: TimeBlockingModeId
   ) => void;
   onOpenResourceCapture?: () => void;
+  onOpenResourceDetail?: (resourceId: string) => void;
+  onOpenPackDetail?: (packId: string) => void;
 }> = ({
   section,
   onChangeSection,
@@ -65,6 +66,8 @@ export const LearnView: React.FC<{
   onChangeGrowthHub,
   onNavigate,
   onOpenResourceCapture,
+  onOpenResourceDetail,
+  onOpenPackDetail,
 }) => {
   const { state, selectMoneyTab } = useAppStore();
   const today = todayStr();
@@ -576,70 +579,11 @@ export const LearnView: React.FC<{
             />
           )}
 
-          {(() => {
-            const packs = (state.curatedLibrary?.researchPacks ?? []).filter((p) => !p.archived);
-            const curatedResources = (state.curatedLibrary?.resources ?? []).filter((r) => !r.archived);
-            if (packs.length === 0 && curatedResources.length === 0) return null;
-            const resourcesById = new Map(
-              projectExistingLibraryResources(state).map((r) => [r.id, r])
-            );
-            return (
-              <section className="cairn-card space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-sm font-semibold text-[var(--text)]">
-                      Imported Research Packs &amp; Study Links ({packs.length} packs · {curatedResources.length} saved)
-                    </h2>
-                    <p className="text-[11px] text-[var(--text-2)]">
-                      Shared directly with Vault Saved Resources (single canonical store).
-                    </p>
-                  </div>
-                  {onOpenResourceCapture && (
-                    <CairnButton onClick={onOpenResourceCapture}>
-                      Add / Import Resource
-                    </CairnButton>
-                  )}
-                </div>
-                {packs.map((pack) => (
-                  <ResearchPackCard key={pack.id} pack={pack} resourcesById={resourcesById} />
-                ))}
-                {curatedResources.length > 0 && (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {curatedResources.slice(0, 8).map((res) => (
-                      <div key={res.id} className="cairn-sunken p-2.5 text-xs space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ember-text)]">
-                            {res.kind.replace(/_/g, ' ')}
-                          </span>
-                          {res.domainId && (
-                            <span className="rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-2)]">
-                              {res.domainId.replace(/^wl_/, '').replace(/_/g, ' ')}
-                            </span>
-                          )}
-                          {res.classification?.status === 'needs_review' && (
-                            <span className="rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--ember-text)]">
-                              review
-                            </span>
-                          )}
-                        </div>
-                        <p className="font-semibold text-[var(--text)]">{res.title}</p>
-                        {res.canonicalUrl && (
-                          <a
-                            href={res.canonicalUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="block truncate font-mono-num text-[10px] text-[var(--ember-text)] underline"
-                          >
-                            {res.canonicalUrl}
-                          </a>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            );
-          })()}
+          <ResearchDiscoveryPanel
+            onOpenResourceDetail={onOpenResourceDetail}
+            onOpenPackDetail={onOpenPackDetail}
+            onOpenResourceCapture={onOpenResourceCapture}
+          />
         </div>
       )}
     </div>

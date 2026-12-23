@@ -126,4 +126,17 @@
 | 16 | `insights` | Redirect -> `you?section=insights` | `Web ✓` | P5: empty mood returns `null` (`"No mood entries yet"`), `Journal` button routes via `reflect` |
 | 17 | `reflect` | Redirect -> `vault?section=journal` | `Web ✓` | Distinct from `insights`; verified by `navigationParityEngine.test.ts` |
 
-**Web Lazy Modals (`src/App.tsx:900-920+`):** `SpeedDialAndCaptureModal` · `BreathPacerModal` · `OfflineAssistantModal` · `BackupHubModal` · `RewardStoreModal` · `EcosystemFeedModal` · `RealLifeToolkitModal` · `CommandPaletteModal` *(P3 fixed `hub-recall` -> `learn/resources/recall` and `nav-urge` -> `(Today)`)*.
+**Web Lazy Modals (`src/App.tsx`):** `SpeedDialAndCaptureModal` · `BreathPacerModal` · `OfflineAssistantModal` · `BackupHubModal` · `RewardStoreModal` · `EcosystemFeedModal` · `RealLifeToolkitModal` · `CommandPaletteModal` *(P3 fixed `hub-recall` -> `learn/resources/recall` and `nav-urge` -> `(Today)`; P9 preserves query & filter state across modal open/close and adds contextual `open_resource`/`open_pack` actions)* · `ResourceCaptureModal` *(P7)* · `ResourceDetailModal` *(P9)* · `ResearchPackDetailModal` *(P9)*.
+
+---
+
+## 6. Prompt 9 — Research & Resource Experience (Canonical `curatedLibrary` Store)
+
+| Surface | Web Component | Native Composable / File | Key Capabilities & Privacy Contract | Status |
+|---|---|---|---|---|
+| **Learn Discovery** | `ResearchDiscoveryPanel.tsx` inside `LearnView.tsx` (`section='resources'`) | `LearnSectionViews.kt` | Tabs (`Continue`, `Recent`, `Packs`, `Topics`, `Saved`, `Review`), compact collapsible Filters (`type`, `domain`, `pack`, `status`, canonical `sourceRole`, `broken link`), topic grouping without copying, private `userNotes` hidden (`includePrivateNotes = false`) | `Web ✓` / `CI-Blocked` |
+| **Resource Detail** | `ResearchDetailModals.tsx` (`ResourceDetailModal`) | `ResearchDetailDialogs.kt` (`CuratedResourceDetailDialog`) | Distinct **Source Text & File**, **Inferred Suggestion**, **User Notes (Private)** (hidden until reveal), known-only metadata banner, `Plain`/`APA`/`BibTeX` citation, edit metadata/status/broken link, domain/goal links, pack membership | `Web ✓` / `CI-Blocked` |
+| **Research Pack Detail** | `ResearchDetailModals.tsx` (`ResearchPackDetailModal`) | `ResearchDetailDialogs.kt` (`ResearchPackDetailDialog`) | Research question, scope, synthesis, claims/findings, contradictory/uncertain/unsupported flags, citations, open questions, add/remove canonical source references | `Web ✓` / `CI-Blocked` |
+| **Vault References** | `VaultView.tsx` (`Saved Resources`) + `ResearchPackCard.tsx` | `VaultSectionViews.kt` + `UniversalResourceCaptureDialog.kt` | Canonical references to the same IDs; `includePrivateNotes = true` for private Vault search; `Inspect` / `Audit Pack` triggers open shared detail views | `Web ✓` / `CI-Blocked` |
+| **Global Search** | `CommandPalette.tsx` + `commandPaletteEngine.ts` | `GlobalSearchOverlay.kt` + `GlobalSearchEngine.kt` | Indexes title, author, URL, description, tags, pack names, claims, linked entities (excludes private `userNotes`); compact collapsible Filters; contextual actions (`Open resource`, `Continue learning`, `Review classification`, `Open pack`); preserves query & filter state across detail modal inspect/dismiss | `Web ✓` / `CI-Blocked` |
+

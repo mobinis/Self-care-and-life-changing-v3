@@ -29,6 +29,7 @@ EVENTS_FILE="$OUT_DIR/chaos-events.jsonl"
 FAILURES_FILE="$OUT_DIR/chaos-failures.txt"
 SUMMARY_FILE="$OUT_DIR/chaos-summary.txt"
 META_FILE="$OUT_DIR/chaos-meta.json"
+COVERAGE_FILE="$OUT_DIR/exploration-coverage.json"
 CLEANUP_ERRORS_FILE="$OUT_DIR/cleanup-errors.txt"
 INFRA_RECOVERED_FILE="$OUT_DIR/chaos-infra-recovered.txt"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -68,6 +69,15 @@ SEQ_ID=0
 FAIL_SHOT_COUNT=0
 MAX_FAIL_SHOTS=40
 LAST_LOGCAT_LINES=0
+APK_INSTALLED=0
+EXPECTED_ROUTES_COUNT=16
+EXPECTED_HUBS_COUNT=14
+ROUTES_VISITED=0
+ROUTES_PASSED=0
+ROUTES_FAILED=0
+HUBS_VISITED=0
+HUBS_PASSED=0
+HUBS_FAILED=0
 
 DEVICE_MODEL="$(adb shell getprop ro.product.model 2>/dev/null | tr -d '\r' | head -n1)"
 ANDROID_RELEASE="$(adb shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' | head -n1)"
@@ -75,8 +85,51 @@ API_LEVEL="$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' | h
 COMMIT_SHA="${GITHUB_SHA:-unknown}"
 APP_VERSION="unknown"
 
+write_coverage() {
+  local esc_sha esc_api esc_ver
+  esc_sha="$(json_escape "$COMMIT_SHA")"
+  esc_api="$(json_escape "${API_LEVEL:-unknown}")"
+  esc_ver="$(json_escape "$APP_VERSION")"
+  local apk_bool="false"
+  [ "$APK_INSTALLED" -eq 1 ] && apk_bool="true"
+  local aborted_bool="false"
+  [ "${INFRA_ABORTED:-0}" -ne 0 ] && aborted_bool="true"
+  local blocked_routes=$(( EXPECTED_ROUTES_COUNT - ROUTES_VISITED ))
+  [ "$blocked_routes" -lt 0 ] && blocked_routes=0
+  local blocked_hubs=$(( EXPECTED_HUBS_COUNT - HUBS_VISITED ))
+  [ "$blocked_hubs" -lt 0 ] && blocked_hubs=0
+  cat > "$COVERAGE_FILE" <<EOF
+{
+  "schema_version": 1,
+  "package": "$PKG",
+  "commit_sha": "$esc_sha",
+  "app_version": "$esc_ver",
+  "api_level": "$esc_api",
+  "monkey_seed": "$MONKEY_SEED",
+  "monkey_events": $MONKEY_EVENTS,
+  "apk_installed": $apk_bool,
+  "expected_routes": $EXPECTED_ROUTES_COUNT,
+  "visited_routes": $ROUTES_VISITED,
+  "passed_routes": $ROUTES_PASSED,
+  "failed_routes": $ROUTES_FAILED,
+  "blocked_routes": $blocked_routes,
+  "expected_hubs": $EXPECTED_HUBS_COUNT,
+  "visited_hubs": $HUBS_VISITED,
+  "passed_hubs": $HUBS_PASSED,
+  "failed_hubs": $HUBS_FAILED,
+  "blocked_hubs": $blocked_hubs,
+  "steps_executed": $STEP_COUNT,
+  "passed_steps": $PASS_COUNT,
+  "failed_steps": $FAIL_COUNT,
+  "infra_incidents": ${INFRA_INCIDENT_COUNT:-0},
+  "infra_aborted": $aborted_bool
+}
+EOF
+}
+
 cleanup_device_settings() {
   local rc=0
+  write_coverage || true
   adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || {
     rc=$?
     echo "CLEANUP_FAILED:settings font_scale=1.0:rc=$rc" >> "$CLEANUP_ERRORS_FILE"
@@ -88,6 +141,14 @@ cleanup_device_settings() {
   adb shell cmd uimode night no >/dev/null 2>&1 || {
     rc=$?
     echo "CLEANUP_FAILED:uimode night=no:rc=$rc" >> "$CLEANUP_ERRORS_FILE"
+  }
+  adb shell wm size reset >/dev/null 2>&1 || {
+    rc=$?
+    echo "CLEANUP_FAILED:wm size reset:rc=$rc" >> "$CLEANUP_ERRORS_FILE"
+  }
+  adb shell wm density reset >/dev/null 2>&1 || {
+    rc=$?
+    echo "CLEANUP_FAILED:wm density reset:rc=$rc" >> "$CLEANUP_ERRORS_FILE"
   }
   adb shell rm -f "$REMOTE_DUMP" >/dev/null 2>&1 || {
     rc=$?
@@ -512,11 +573,14 @@ if [ ! -f "$APP_APK" ]; then
 fi
 if ! run_checked_adb "apk_install" install -r -t -g "$APP_APK"; then
   write_meta
+  write_coverage
   exit 1
 fi
+APK_INSTALLED=1
 
 APP_VERSION="$(adb shell dumpsys package "$PKG" 2>/dev/null | awk -F= '/versionName=/ {print $2; exit}' | tr -d '\r' || echo "unknown")"
 write_meta
+write_coverage
 adb logcat -c >/dev/null 2>&1 || echo "WARN: adb logcat -c failed" | tee -a "$SUMMARY_FILE"
 LAST_LOGCAT_LINES=0
 
@@ -532,16 +596,22 @@ fi
 verify_screen_state "cold_launch" "$T0" "today" "" "1" "adb shell am start -W -n $ACTIVITY"
 check_logcat_delta "cold_launch"
 
-# 2. All 12 SanctuaryRoutes — real UI destination assertion + screenshot for EVERY route
-echo "--- Verifying all 12 SanctuaryRoutes via uiautomator dump + screenshots ---" | tee -a "$SUMMARY_FILE"
+# 2. All 16 SanctuaryRoutes — real UI destination assertion + screenshot for EVERY route
+echo "--- Verifying all 16 SanctuaryRoutes via uiautomator dump + screenshots ---" | tee -a "$SUMMARY_FILE"
 for ROUTE in \
-  "today" "timeblocking" "growth" "insights" "reflect" "urge" \
-  "settings" "reminders" "ai_hub" "plugins" "plugin_editor" "plugin_detail"; do
+  "today" "plan" "timeblocking" "learn" "vault" "you" \
+  "growth" "insights" "reflect" "urge" "settings" "reminders" \
+  "ai_hub" "plugins" "plugin_editor" "plugin_detail"; do
   [ "$INFRA_ABORTED" -ne 0 ] && break
   T0="$(now_ms)"
   REPRO="adb shell am start -W -n $ACTIVITY --es extra_open_route $ROUTE"
   run_checked_adb "launch_route:${ROUTE}" shell am start -W -n "$ACTIVITY" --es extra_open_route "$ROUTE" || true
-  verify_screen_state "route:${ROUTE}" "$T0" "$ROUTE" "" "1" "$REPRO"
+  ROUTES_VISITED=$(( ROUTES_VISITED + 1 ))
+  if verify_screen_state "route:${ROUTE}" "$T0" "$ROUTE" "" "1" "$REPRO"; then
+    ROUTES_PASSED=$(( ROUTES_PASSED + 1 ))
+  else
+    ROUTES_FAILED=$(( ROUTES_FAILED + 1 ))
+  fi
 done
 check_logcat_delta "routes"
 
@@ -558,7 +628,12 @@ for HUB in \
   case "$HUB" in
     life_atlas|body|mindmap|virtues) SHOT="1" ;;
   esac
-  verify_screen_state "hub:${HUB}" "$T0" "growth" "$HUB" "$SHOT" "$REPRO"
+  HUBS_VISITED=$(( HUBS_VISITED + 1 ))
+  if verify_screen_state "hub:${HUB}" "$T0" "growth" "$HUB" "$SHOT" "$REPRO"; then
+    HUBS_PASSED=$(( HUBS_PASSED + 1 ))
+  else
+    HUBS_FAILED=$(( HUBS_FAILED + 1 ))
+  fi
 done
 check_logcat_delta "growth_hubs"
 
@@ -687,6 +762,110 @@ else
   echo "Skipping Monkey because emulator exploration was aborted by unrecoverable infra incident." | tee -a "$SUMMARY_FILE"
 fi
 
-echo "Chaos summary: steps=$STEP_COUNT passed=$PASS_COUNT failures=$FAIL_COUNT infra_incidents=$INFRA_INCIDENT_COUNT infra_recovered=$INFRA_RECOVERED_COUNT aborted=$INFRA_ABORTED rc=$CHAOS_RC" | tee -a "$SUMMARY_FILE"
+# 11. Viewport profile sweep (360dp narrow, 390dp common, 840dp tablet) + layout/a11y analysis
+LAYOUT_A11Y_JSON="$OUT_DIR/layout-a11y-report.json"
+LAYOUT_A11Y_MD="$OUT_DIR/LAYOUT_AND_A11Y.md"
+LAYOUT_ANALYZER="$SCRIPT_DIR/analyze_ui_layout_and_a11y.py"
+STATE_EXPLORER="$SCRIPT_DIR/state_aware_explorer.py"
+
+if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$LAYOUT_ANALYZER" ]; then
+  echo "--- Multi-viewport visual & TalkBack layout sweep (360dp, 390dp, 840dp) ---" | tee -a "$SUMMARY_FILE"
+  for PROFILE_SPEC in \
+    "phone_narrow_360:720x1600:320:720:1600" \
+    "phone_common_390:1024x2216:420:1024:2216" \
+    "tablet_expanded_840:1260x1920:240:1260:1920"; do
+    [ "$INFRA_ABORTED" -ne 0 ] && break
+    IFS=':' read -r P_ID P_SIZE P_DPI P_W P_H <<< "$PROFILE_SPEC"
+    run_checked_adb "wm_size:${P_ID}" shell wm size "$P_SIZE" || true
+    run_checked_adb "wm_density:${P_ID}" shell wm density "$P_DPI" || true
+    T0="$(now_ms)"
+    run_checked_adb "launch_profile:${P_ID}" shell am start -W -n "$ACTIVITY" --es extra_open_route "today" || true
+    verify_screen_state "profile:${P_ID}" "$T0" "today" "" "1" "adb shell wm size $P_SIZE && adb shell wm density $P_DPI" || true
+    P_DUMP="$DUMP_DIR/profile_${P_ID}.xml"
+    if [ -f "$P_DUMP" ]; then
+      python3 "$LAYOUT_ANALYZER" \
+        --xml "$P_DUMP" \
+        --route "today" \
+        --device-profile "$P_ID" \
+        --screen-width "$P_W" \
+        --screen-height "$P_H" \
+        --density-dpi "$P_DPI" \
+        --screenshot "screenshots/profile_${P_ID}.png" \
+        --app-version "$APP_VERSION" >> "$LAYOUT_A11Y_JSON.jsonl" 2>&1 || true
+    fi
+  done
+  adb shell wm size reset >/dev/null 2>&1 || true
+  adb shell wm density reset >/dev/null 2>&1 || true
+
+  # Analyze captured route dumps against default pixel_6 profile
+  for R_NAME in \
+    "today" "plan" "timeblocking" "learn" "vault" "you" \
+    "growth" "insights" "reflect" "urge" "settings" "reminders" \
+    "ai_hub" "plugins" "plugin_editor" "plugin_detail"; do
+    R_DUMP="$DUMP_DIR/route_${R_NAME}.xml"
+    if [ -f "$R_DUMP" ]; then
+      python3 "$LAYOUT_ANALYZER" \
+        --xml "$R_DUMP" \
+        --route "$R_NAME" \
+        --device-profile "pixel_6" \
+        --screen-width 1080 \
+        --screen-height 2400 \
+        --density-dpi 420 \
+        --screenshot "screenshots/route_${R_NAME}.png" \
+        --app-version "$APP_VERSION" >> "$LAYOUT_A11Y_JSON.jsonl" 2>&1 || true
+    fi
+  done
+
+  python3 - "$LAYOUT_A11Y_JSON.jsonl" "$LAYOUT_A11Y_JSON" "$LAYOUT_A11Y_MD" <<'PYEOF'
+import json, sys
+from pathlib import Path
+src, out_json, out_md = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+entries = []
+if src.is_file():
+    for line in src.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                entries.append(json.loads(line))
+            except Exception:
+                pass
+defects = [d for e in entries for d in e.get("defects", [])]
+payload = {
+    "schema_version": 1,
+    "screens_analyzed": len(entries),
+    "defects_total": len(defects),
+    "layout_defects": sum(1 for d in defects if d.get("category") == "layout"),
+    "a11y_defects": sum(1 for d in defects if d.get("category") == "accessibility"),
+    "needs_baseline_review": sum(1 for e in entries if (e.get("baseline") or {}).get("needs_review")),
+    "coverage_gaps": [
+        "API 36 emulator image not pinned in CI workflow",
+        "Physical OEM battery/Doze & hardware BiometricPrompt require real devices",
+        "Visual baselines require explicit human review; auto_approve=false",
+    ],
+    "results": entries,
+}
+out_json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+lines = [
+    "### Layout, Visual Baseline & Accessibility Report",
+    f"- Screens analyzed: `{len(entries)}` | Total findings: `{len(defects)}` (layout=`{payload['layout_defects']}`, a11y=`{payload['a11y_defects']}`)",
+    f"- Screenshots needing manual baseline review: `{payload['needs_baseline_review']}` (`auto_approve=false`)",
+    "- **Coverage note:** Exposes layout/a11y gaps; never claims all bugs found.",
+]
+out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
+PYEOF
+fi
+
+# 12. Deterministic state-aware exploration (safety-guarded: QA_FX_ only for destructive actions)
+if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$STATE_EXPLORER" ]; then
+  echo "--- Running deterministic state-aware UI explorer (seed=$MONKEY_SEED, 12 steps) ---" | tee -a "$SUMMARY_FILE"
+  python3 "$STATE_EXPLORER" --seed "$MONKEY_SEED" --max-steps 12 --route "today" --out-dir "$OUT_DIR" >> "$SUMMARY_FILE" 2>&1 || true
+fi
+
+if [ "$ROUTES_VISITED" -lt "$EXPECTED_ROUTES_COUNT" ] || [ "$HUBS_VISITED" -lt "$EXPECTED_HUBS_COUNT" ] || [ "$APK_INSTALLED" -ne 1 ]; then
+  echo "INCOMPLETE_COVERAGE: apk_installed=$APK_INSTALLED routes=$ROUTES_VISITED/$EXPECTED_ROUTES_COUNT hubs=$HUBS_VISITED/$EXPECTED_HUBS_COUNT" | tee -a "$SUMMARY_FILE"
+  CHAOS_RC=1
+fi
+write_coverage
+echo "Chaos summary: steps=$STEP_COUNT passed=$PASS_COUNT failures=$FAIL_COUNT routes=$ROUTES_VISITED/$EXPECTED_ROUTES_COUNT(pass=$ROUTES_PASSED) hubs=$HUBS_VISITED/$EXPECTED_HUBS_COUNT(pass=$HUBS_PASSED) infra_incidents=$INFRA_INCIDENT_COUNT infra_recovered=$INFRA_RECOVERED_COUNT aborted=$INFRA_ABORTED rc=$CHAOS_RC" | tee -a "$SUMMARY_FILE"
 echo "Repro command: MONKEY_SEED=$MONKEY_SEED bash scripts/quality/run-aggressive-emulator-chaos.sh $OUT_DIR $MONKEY_EVENTS $APP_APK" | tee -a "$SUMMARY_FILE"
 exit "$CHAOS_RC"

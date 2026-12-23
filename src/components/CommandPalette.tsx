@@ -2,19 +2,25 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  ChevronDown,
+  ChevronUp,
   Compass,
   CornerDownLeft,
+  Filter,
   Search,
   Sparkles,
   X,
 } from 'lucide-react';
 import { LIFE_SKILL_PLAYBOOKS } from '../data/lifeSkillsPlaybook';
 import { sanitizeClxLibraryState } from '../engines/clxLearningEngine';
+import { KNOWN_RESOURCE_KINDS } from '../engines/curatedResourceEngine';
 import {
   searchCommandItems,
   type CommandGroupId,
   type CommandPaletteItem,
+  type CommandResourceFilters,
 } from '../engines/commandPaletteEngine';
+import { WHOLE_LIFE_DOMAINS } from '../engines/wholeLifeCatalog';
 import { useAppStore } from '../store/AppStore';
 import { useDialogEscape } from './useDialogA11y';
 import type { ToolkitTabId } from './RealLifeToolkit';
@@ -38,6 +44,8 @@ export const CommandPaletteModal: React.FC<{
   onOpenRewardStore: () => void;
   onOpenQuickCapture: () => void;
   onOpenResourceCapture?: () => void;
+  onOpenResourceDetail?: (resourceId: string) => void;
+  onOpenPackDetail?: (packId: string) => void;
 }> = ({
   open,
   onClose,
@@ -48,89 +56,116 @@ export const CommandPaletteModal: React.FC<{
   onOpenRewardStore,
   onOpenQuickCapture,
   onOpenResourceCapture,
+  onOpenResourceDetail,
+  onOpenPackDetail,
 }) => {
   const { state, toggleMvdMode, setThemePersonalization } = useAppStore();
   useDialogEscape(open, onClose);
   const [query, setQuery] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [resourceFilters, setResourceFilters] = useState<CommandResourceFilters>({});
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const activeFilterCount = [
+    resourceFilters.kind,
+    resourceFilters.domainId,
+    resourceFilters.status,
+    resourceFilters.sourceRole,
+  ].filter(Boolean).length;
+
   useEffect(() => {
     if (open) {
-      setQuery('');
       setActiveIndex(0);
       window.setTimeout(() => inputRef.current?.focus(), 20);
     }
   }, [open]);
 
-  const results = useMemo(
-    () =>
-      searchCommandItems({
-        query,
-        habits: state.nodes.filter((n) => n.nature === 'habit' && !n.archived),
-        timeBlocks: state.timeBlocks,
-        systems: state.systems,
-        learnedItems: state.learnedItems,
-        books: state.bookResources,
-        journals: state.jr,
-        playbooks: LIFE_SKILL_PLAYBOOKS,
-        ventures: (state.moneyPillar?.ventures ?? []).map((v) => ({
-          id: v.id,
-          name: v.name,
-          status: v.status,
-        })),
-        roadmapGoals: state.roadmapGoals,
-        measurableTargets: state.measurableTargets,
-        explorations: state.explorationItems,
-        videoCourses: state.videoResources,
-        clxPackages: Object.values(sanitizeClxLibraryState(state.clxLibrary).packages).map((pkg) => ({
-          id: pkg.manifest.packageId,
-          title: pkg.manifest.title,
-          subtitle: pkg.manifest.subtitle,
-        })),
-        curatedResources: (state.curatedLibrary?.resources ?? []).map((r) => ({
-          id: r.id,
-          title: r.title,
-          kind: r.kind,
-          author: r.author,
-          archived: r.archived,
-          domainId: r.domainId ?? null,
-          tags: r.tags,
-          provenance: r.provenance,
-          verificationStatus: r.verificationStatus,
-          classificationStatus: r.classification?.status ?? null,
-          linkedLabels: r.linkedEntities.map((l) => l.label ?? l.id),
-        })),
-        researchPacks: (state.curatedLibrary?.researchPacks ?? []).map((p) => ({
-          id: p.id,
-          title: p.title,
-          researchQuestion: p.researchQuestion,
-          referenceCount: p.references.length,
-          archived: p.archived,
-        })),
-      }),
-    [
+  const results = useMemo(() => {
+    if (!open) return [];
+    const activePacks = (state.curatedLibrary?.researchPacks ?? []).filter((p) => !p.archived);
+    const rolesByResourceId = new Map<string, string[]>();
+    for (const pack of activePacks) {
+      for (const ref of pack.references) {
+        const list = rolesByResourceId.get(ref.resourceId) ?? [];
+        if (!list.includes(ref.role)) list.push(ref.role);
+        rolesByResourceId.set(ref.resourceId, list);
+      }
+    }
+    return searchCommandItems({
       query,
-      state.nodes,
-      state.timeBlocks,
-      state.systems,
-      state.learnedItems,
-      state.bookResources,
-      state.jr,
-      state.moneyPillar?.ventures,
-      state.roadmapGoals,
-      state.measurableTargets,
-      state.explorationItems,
-      state.videoResources,
-      state.clxLibrary?.packages,
-      state.curatedLibrary?.resources,
-      state.curatedLibrary?.researchPacks,
-    ]
-  );
+      resourceFilters,
+      habits: state.nodes.filter((n) => n.nature === 'habit' && !n.archived),
+      timeBlocks: state.timeBlocks,
+      systems: state.systems,
+      learnedItems: state.learnedItems,
+      books: state.bookResources,
+      journals: state.jr,
+      playbooks: LIFE_SKILL_PLAYBOOKS,
+      ventures: (state.moneyPillar?.ventures ?? []).map((v) => ({
+        id: v.id,
+        name: v.name,
+        status: v.status,
+      })),
+      roadmapGoals: state.roadmapGoals,
+      measurableTargets: state.measurableTargets,
+      explorations: state.explorationItems,
+      videoCourses: state.videoResources,
+      clxPackages: Object.values(sanitizeClxLibraryState(state.clxLibrary).packages).map((pkg) => ({
+        id: pkg.manifest.packageId,
+        title: pkg.manifest.title,
+        subtitle: pkg.manifest.subtitle,
+      })),
+      curatedResources: (state.curatedLibrary?.resources ?? []).map((r) => ({
+        id: r.id,
+        title: r.title,
+        kind: r.kind,
+        author: r.author,
+        archived: r.archived,
+        domainId: r.domainId ?? null,
+        tags: r.tags,
+        provenance: r.provenance,
+        sourceUrl: r.canonicalUrl ?? r.sourceUrl ?? null,
+        description: r.description ?? null,
+        status: r.status,
+        sourceRoles: rolesByResourceId.get(r.id) ?? [],
+        verificationStatus: r.verificationStatus,
+        classificationStatus: r.classification?.status ?? null,
+        linkedLabels: r.linkedEntities.map((l) => l.label ?? l.id),
+      })),
+      researchPacks: activePacks.map((p) => ({
+        id: p.id,
+        title: p.title,
+        researchQuestion: p.researchQuestion,
+        referenceCount: p.references.length,
+        archived: p.archived,
+        claimsText: p.claims.map((c) => c.statement),
+        sourceRoles: Array.from(new Set(p.references.map((ref) => ref.role))),
+      })),
+    });
+  }, [
+    open,
+    query,
+    resourceFilters,
+    state.nodes,
+    state.timeBlocks,
+    state.systems,
+    state.learnedItems,
+    state.bookResources,
+    state.jr,
+    state.moneyPillar?.ventures,
+    state.roadmapGoals,
+    state.measurableTargets,
+    state.explorationItems,
+    state.videoResources,
+    state.clxLibrary?.packages,
+    state.curatedLibrary?.resources,
+    state.curatedLibrary?.researchPacks,
+  ]);
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [query]);
+  }, [query, resourceFilters]);
 
   if (!open) return null;
 
@@ -169,6 +204,12 @@ export const CommandPaletteModal: React.FC<{
         break;
       case 'resource_capture':
         onOpenResourceCapture?.();
+        break;
+      case 'open_resource':
+        onOpenResourceDetail?.(item.action.resourceId);
+        break;
+      case 'open_pack':
+        onOpenPackDetail?.(item.action.packId);
         break;
     }
   };
@@ -232,6 +273,31 @@ export const CommandPaletteModal: React.FC<{
             placeholder="Search Today, Plan, Learn, Vault, You, habits, goals, books, notes..."
             className="min-w-0 flex-1 bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-3)] focus:outline-none"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear search query"
+              className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-2)] hover:bg-[var(--surface-sunken)] hover:text-[var(--text)]"
+            >
+              Clear
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            aria-label="Toggle resource filters"
+            className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold ${
+              filtersOpen || activeFilterCount > 0
+                ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+            }`}
+          >
+            <Filter className="h-3 w-3" />
+            <span>{activeFilterCount > 0 ? activeFilterCount : 'Filter'}</span>
+            {filtersOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          </button>
           <button
             type="button"
             onClick={onClose}
@@ -241,6 +307,63 @@ export const CommandPaletteModal: React.FC<{
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {filtersOpen && (
+          <div className="grid grid-cols-2 gap-1.5 border-b border-[var(--line)] bg-[var(--surface-sunken)]/60 px-3 py-2 text-[11px] sm:grid-cols-4">
+            <select
+              aria-label="Search filter type"
+              value={resourceFilters.kind ?? ''}
+              onChange={(e) => setResourceFilters((p) => ({ ...p, kind: e.target.value || null }))}
+              className="min-h-[34px] rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 text-[11px] text-[var(--text)]"
+            >
+              <option value="">All types</option>
+              {KNOWN_RESOURCE_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {k.replace(/_/g, ' ')}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Search filter domain"
+              value={resourceFilters.domainId ?? ''}
+              onChange={(e) => setResourceFilters((p) => ({ ...p, domainId: e.target.value || null }))}
+              className="min-h-[34px] rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 text-[11px] text-[var(--text)]"
+            >
+              <option value="">All domains</option>
+              {WHOLE_LIFE_DOMAINS.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.shortTitle}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Search filter status"
+              value={resourceFilters.status ?? ''}
+              onChange={(e) => setResourceFilters((p) => ({ ...p, status: e.target.value || null }))}
+              className="min-h-[34px] rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 text-[11px] text-[var(--text)]"
+            >
+              <option value="">All statuses</option>
+              <option value="queued">queued</option>
+              <option value="reading">reading</option>
+              <option value="paused">paused</option>
+              <option value="completed">completed</option>
+            </select>
+            <select
+              aria-label="Search filter source role"
+              value={resourceFilters.sourceRole ?? ''}
+              onChange={(e) => setResourceFilters((p) => ({ ...p, sourceRole: e.target.value || null }))}
+              className="min-h-[34px] rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 text-[11px] text-[var(--text)]"
+            >
+              <option value="">All roles</option>
+              <option value="primary">primary</option>
+              <option value="secondary">secondary</option>
+              <option value="review">review</option>
+              <option value="opinion">opinion</option>
+              <option value="documentation">documentation</option>
+              <option value="data">data</option>
+            </select>
+          </div>
+        )}
 
         <div className="flex-1 space-y-3 overflow-y-auto p-3">
           {grouped.length === 0 ? (

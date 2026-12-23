@@ -41,8 +41,20 @@ GRADLE_ERROR_RE = re.compile(
 )
 
 
+def normalize_signature(signature: str) -> str:
+    """Strips line numbers, timestamps, and hex addresses so shifting code does not mint duplicates."""
+    s = signature.strip().lower()
+    s = re.sub(r"\b\d{4}-\d{2}-\d{2}[t ]\d{2}:\d{2}:\d{2}(?:\.\d+)?z?\b", "<ts>", s)
+    s = re.sub(r":\d+:\d+", ":<loc>", s)
+    s = re.sub(r":\d+\b", ":<line>", s)
+    s = re.sub(r"\bline\s+\d+\b", "line <n>", s)
+    s = re.sub(r"\b0x[0-9a-f]{4,}\b", "<hex>", s)
+    s = re.sub(r"\s+", " ", s)
+    return s[:160]
+
+
 def compute_fingerprint(source: str, signature: str) -> str:
-    raw = f"{source}|{signature}".encode("utf-8", errors="replace")
+    raw = f"{source}|{normalize_signature(signature)}".encode("utf-8", errors="replace")
     return hashlib.sha256(raw).hexdigest()[:12]
 
 
@@ -65,6 +77,21 @@ def infer_category(source: str, signature: str, message: str = "") -> str:
     return "CRASH" if source == "logcat" else "INFRA"
 
 
+def infer_finding_class(source: str, category: str, message: str = "") -> str:
+    msg_up = message.upper()
+    if category == "INFRA" or source in ("qa_pipeline", "gradle_build"):
+        return "infra_failure"
+    if category in ("COMPILE", "LINT", "CRASH", "ANR", "STRICT_MODE", "CHAOS"):
+        return "app_defect"
+    if source in ("jvm_unit", "android_emulator") and category == "TEST_FAILURE":
+        if "TIMED OUT" in msg_up or "INCONCLUSIVE" in msg_up:
+            return "inconclusive"
+        if "MISSING REQUIRED" in msg_up or "EXPECTED ROLE.TAB" in msg_up:
+            return "app_defect"
+        return "app_defect"
+    return "inconclusive"
+
+
 def make_bug(
     *,
     severity: str,
@@ -73,12 +100,15 @@ def make_bug(
     location: str,
     message: str,
     category: str | None = None,
+    finding_class: str | None = None,
 ) -> dict[str, Any]:
     sig = signature[:120]
     cat = category or infer_category(source, sig, message)
+    fclass = finding_class or infer_finding_class(source, cat, message)
     return {
         "fingerprint": compute_fingerprint(source, sig),
         "category": cat,
+        "finding_class": fclass,
         "severity": severity,
         "source": source,
         "signature": sig,
@@ -87,9 +117,13 @@ def make_bug(
     }
 
 
-def parse_junit_dir(root: Path | None, source_label: str) -> tuple[list[dict[str, Any]], int, int]:
+def parse_junit_dir(
+    root: Path | None,
+    source_label: str,
+) -> tuple[list[dict[str, Any]], int, int, dict[str, int]]:
+    counts = {"passed": 0, "failed": 0, "skipped": 0}
     if not root or not root.is_dir():
-        return [], 0, 0
+        return [], 0, 0, counts
     bugs: list[dict[str, Any]] = []
     xml_count = 0
     case_count = 0
@@ -106,6 +140,7 @@ def parse_junit_dir(root: Path | None, source_label: str) -> tuple[list[dict[str
                     location=str(xml_path),
                     message=str(exc),
                     category="INFRA",
+                    finding_class="infra_failure",
                 )
             )
             continue
@@ -117,9 +152,15 @@ def parse_junit_dir(root: Path | None, source_label: str) -> tuple[list[dict[str
                 case_count += 1
                 cls = case.attrib.get("classname", suite_name)
                 meth = case.attrib.get("name", "unknown")
+                if case.find("skipped") is not None:
+                    counts["skipped"] += 1
+                    continue
+                had_failure = False
                 for kind in ("failure", "error"):
                     node = case.find(kind)
                     if node is not None:
+                        had_failure = True
+                        counts["failed"] += 1
                         err_type = node.attrib.get("type", "")
                         msg = (node.attrib.get("message") or node.text or kind).strip().replace("\n", " ")
                         is_crash = err_type == "ProcessCrash" or "process crashed" in msg.lower()
@@ -131,9 +172,13 @@ def parse_junit_dir(root: Path | None, source_label: str) -> tuple[list[dict[str
                                 location=xml_path.name,
                                 message=msg,
                                 category="CRASH" if is_crash else "TEST_FAILURE",
+                                finding_class="app_defect",
                             )
                         )
-    return bugs, xml_count, case_count
+                        break
+                if not had_failure:
+                    counts["passed"] += 1
+    return bugs, xml_count, case_count, counts
 
 
 def parse_lint_xml(path: Path | None) -> list[dict[str, Any]]:
@@ -521,7 +566,7 @@ def parse_gradle_log(path: Path | None, gradle_rc: int | None) -> list[dict[str,
                 )
                 bugs.append(
                     make_bug(
-                        severity="CRITICAL",
+                        severity="HIGH" if is_compile else "CRITICAL",
                         source="gradle_compile" if is_compile else "gradle_build",
                         signature=sig,
                         location=f"{path.name}:{line_no}",
@@ -529,6 +574,8 @@ def parse_gradle_log(path: Path | None, gradle_rc: int | None) -> list[dict[str,
                         category="COMPILE" if is_compile else "INFRA",
                     )
                 )
+    if bugs:
+        bugs = group_cascading_compile_errors(bugs)
     if gradle_rc is not None and gradle_rc != 0 and not bugs:
         bugs.append(
             make_bug(
@@ -541,6 +588,30 @@ def parse_gradle_log(path: Path | None, gradle_rc: int | None) -> list[dict[str,
             )
         )
     return bugs
+
+
+def group_cascading_compile_errors(bugs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Groups multiple compile errors in the same source file into one parent incident with child_evidence."""
+    grouped: dict[str, dict[str, Any]] = {}
+    passthrough: list[dict[str, Any]] = []
+    for bug in bugs:
+        if bug.get("source") != "gradle_compile":
+            passthrough.append(bug)
+            continue
+        m = re.search(r"(native/[^\s:]+\.kt|\b[\w.-]+\.kt)", bug.get("message", ""))
+        key = m.group(1).lower() if m else bug.get("signature", "").lower()
+        existing = grouped.get(key)
+        if existing is None:
+            parent = dict(bug)
+            parent["child_evidence"] = []
+            grouped[key] = parent
+        else:
+            existing["child_evidence"].append({
+                "signature": bug.get("signature", ""),
+                "location": bug.get("location", ""),
+                "message": bug.get("message", "")[:300],
+            })
+    return list(grouped.values()) + passthrough
 
 
 def load_timings(path: Path | None, slow_test_ms: float) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
@@ -561,12 +632,19 @@ def load_timings(path: Path | None, slow_test_ms: float) -> tuple[list[dict[str,
 
 def render_markdown(report: dict[str, Any]) -> str:
     bugs = report["bugs"]
+    counts = report.get("counts") or {}
+    meta = report.get("run_metadata") or {}
     lines = [
         "# Cairn Automated Bug Log",
         "",
         f"- **Generated (UTC):** `{report['generated_at_utc']}`",
         f"- **Status:** `{report['status']}`",
+        f"- **Verification Mode:** `{meta.get('mode', 'runtime')}`"
+        + (" (static signal only — NOT runtime proof)" if meta.get("static_only") else ""),
         f"- **JUnit XML Files Parsed:** `{report['junit_files_parsed']}` (`{report['junit_cases_found']}` test cases)",
+        f"- **Outcome Counts:** `passed={counts.get('passed', 0)}` · `failed={counts.get('failed', 0)}` · "
+        f"`skipped={counts.get('skipped', 0)}` · `blocked={counts.get('blocked', 0)}` · "
+        f"`not_run={counts.get('not_run', 0)}` · `inconclusive={counts.get('inconclusive', 0)}`",
         f"- **Total Unique Findings:** `{len(bugs)}`",
     ]
     timing_summary = report.get("timing_summary")
@@ -577,24 +655,38 @@ def render_markdown(report: dict[str, Any]) -> str:
         )
     if report.get("chaos_events_found") is not None:
         lines.append(f"- **Exploration Steps Executed:** `{report['chaos_events_found']}`")
+    coverage = report.get("coverage")
+    if coverage:
+        lines.append(
+            f"- **Route / Hub Coverage:** `apk_installed={coverage.get('apk_installed')}` · "
+            f"`routes={coverage.get('visited_routes', 0)}/{coverage.get('expected_routes', 0)}` "
+            f"(pass `{coverage.get('passed_routes', 0)}`) · "
+            f"`hubs={coverage.get('visited_hubs', 0)}/{coverage.get('expected_hubs', 0)}` "
+            f"(pass `{coverage.get('passed_hubs', 0)}`)"
+        )
     lines.append("")
 
     if not bugs:
         lines.append("No build failures, Lint errors, test failures, chaos/Monkey crashes, ANRs, or fatal Cairn exceptions were found.")
     else:
-        lines.append("| # | Severity | Category | Source | Signature | Location | Details |")
-        lines.append("|---:|---|---|---|---|---|---|")
+        lines.append("| # | Severity | Class | Category | Source | Signature | Location | Details |")
+        lines.append("|---:|---|---|---|---|---|---|---|")
         for idx, b in enumerate(bugs, start=1):
             msg = b["message"].replace("|", "\\|")
+            children = b.get("child_evidence") or []
+            if children:
+                msg = f"{msg} (+{len(children)} cascading in same file)"
             sig = b["signature"].replace("|", "\\|")
+            fclass = b.get("finding_class", "inconclusive")
             lines.append(
-                f"| {idx} | **{b['severity']}** | `{b['category']}` | `{b['source']}` | `{sig}` | `{b['location']}` | {msg} |"
+                f"| {idx} | **{b['severity']}** | `{fclass}` | `{b['category']}` | `{b['source']}` | `{sig}` | `{b['location']}` | {msg} |"
             )
         lines.append("")
         lines.append("## Fix-One-By-One Checklist")
         for idx, b in enumerate(bugs, start=1):
+            fclass = b.get("finding_class", "inconclusive")
             lines.append(
-                f"- [ ] **Bug #{idx} ({b['severity']} / {b['category']}):** `{b['signature']}` — `{b['location']}` (`{b['fingerprint']}`)"
+                f"- [ ] **Bug #{idx} ({b['severity']} / {fclass} / {b['category']}):** `{b['signature']}` — `{b['location']}` (`{b['fingerprint']}`)"
             )
 
     slow_tests = report.get("slow_tests") or []
@@ -647,10 +739,11 @@ def _run_self_test() -> int:
             encoding="utf-8",
         )
 
-        # Gradle log fixture
+        # Gradle log fixture (two cascading compile errors in same .kt file + task failure)
         gradle_log = tmp_path / "gradle.log"
         gradle_log.write_text(
             "e: file:///repo/native/app/src/main/java/X.kt:12:4 Unresolved reference 'foo'.\n"
+            "e: file:///repo/native/app/src/main/java/X.kt:19:8 Type mismatch: inferred type is String but Int was expected.\n"
             "> Task :app:compileDebugKotlin FAILED\n",
             encoding="utf-8",
         )
@@ -734,7 +827,19 @@ def _run_self_test() -> int:
         assert "Binder has been finalized!" not in all_msgs
         assert "UnusedResources" not in all_msgs
         assert "broken state" in all_msgs
-        # Verify deterministic fingerprints
+        # Verify deterministic & line-independent fingerprints + cascade grouping + non-CRITICAL compile severity
+        compile_bugs = [b for b in report["bugs"] if b["source"] == "gradle_compile"]
+        assert len(compile_bugs) == 1, compile_bugs
+        assert compile_bugs[0]["severity"] == "HIGH", compile_bugs[0]
+        assert len(compile_bugs[0].get("child_evidence") or []) == 1, compile_bugs[0]
+        assert (
+            compute_fingerprint("gradle_compile", "e: native/X.kt:12:4 Unresolved reference 'foo'.")
+            == compute_fingerprint("gradle_compile", "e: native/X.kt:99:18 Unresolved reference 'foo'.")
+        )
+        assert (
+            compute_fingerprint("logcat", "Crash 2026-12-23T04:00:00Z ptr=0x7f8a1b2c at Line 42")
+            == compute_fingerprint("logcat", "Crash 2026-12-24T05:10:00Z ptr=0xdeadbeef at Line 88")
+        )
         for b in report["bugs"]:
             assert re.fullmatch(r"[a-f0-9]{12}", b["fingerprint"]), b
             assert b["fingerprint"] == compute_fingerprint(b["source"], b["signature"])
@@ -766,7 +871,62 @@ def _run_self_test() -> int:
         assert any(b["signature"] == "ZERO_EXPLORATION_STEPS" for b in zero_exp_report["bugs"])
         assert any(b["signature"] == "EXPLORATION_EXIT_1" for b in zero_exp_report["bugs"])
 
-    print("[self-test] PASS: generate-bug-report.py (Bug Radar v3 checks passed)")
+        # Verify Bug Radar v4: finding_class, counts, and incomplete route-coverage / APK-not-installed refusal
+        cov_file = tmp_path / "exploration-coverage.json"
+        cov_file.write_text(
+            json.dumps({
+                "apk_installed": False,
+                "expected_routes": 16,
+                "visited_routes": 12,
+                "passed_routes": 12,
+                "failed_routes": 0,
+                "blocked_routes": 4,
+                "expected_hubs": 14,
+                "visited_hubs": 10,
+                "passed_hubs": 10,
+                "failed_hubs": 0,
+                "blocked_hubs": 4,
+            }),
+            encoding="utf-8",
+        )
+        cov_events = tmp_path / "cov-events.jsonl"
+        cov_events.write_text('{"seq":1}\n', encoding="utf-8")
+        cov_out = tmp_path / "cov_out"
+        main([
+            "--chaos-events", str(cov_events),
+            "--coverage-json", str(cov_file),
+            "--require-exploration-steps",
+            "--require-route-coverage",
+            "--require-apk-installed",
+            "--output-dir", str(cov_out),
+        ])
+        cov_report = json.loads((cov_out / "bug-log.json").read_text(encoding="utf-8"))
+        assert cov_report["status"] == "BUILD_OR_INFRA_FAILED", cov_report
+        assert cov_report["counts"]["blocked"] == 8, cov_report["counts"]
+        sigs = {b["signature"] for b in cov_report["bugs"]}
+        assert "APK_NOT_INSTALLED" in sigs, sigs
+        assert "INCOMPLETE_ROUTE_COVERAGE" in sigs, sigs
+        assert "INCOMPLETE_HUB_COVERAGE" in sigs, sigs
+        assert all("finding_class" in b for b in cov_report["bugs"])
+
+        # Verify skipped test count reported separately
+        skip_xml_dir = tmp_path / "skip_junit"
+        skip_xml_dir.mkdir()
+        (skip_xml_dir / "TEST-Skip.xml").write_text(
+            """<?xml version="1.0" encoding="utf-8"?>
+<testsuite name="com.selfcarehero.nativeapp.SkipTest" tests="2" failures="0" errors="0" skipped="1">
+  <testcase classname="com.selfcarehero.nativeapp.SkipTest" name="ok"/>
+  <testcase classname="com.selfcarehero.nativeapp.SkipTest" name="skippedCase"><skipped/></testcase>
+</testsuite>""",
+            encoding="utf-8",
+        )
+        skip_out = tmp_path / "skip_out"
+        main(["--jvm-xml-dir", str(skip_xml_dir), "--require-tests", "--static-only", "--output-dir", str(skip_out)])
+        skip_report = json.loads((skip_out / "bug-log.json").read_text(encoding="utf-8"))
+        assert skip_report["counts"]["passed"] == 1 and skip_report["counts"]["skipped"] == 1, skip_report["counts"]
+        assert skip_report["run_metadata"]["static_only"] is True
+
+    print("[self-test] PASS: generate-bug-report.py (Bug Radar v4 counts/class/coverage checks passed)")
     return 0
 
 
@@ -782,6 +942,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--chaos-events", default="", help="Path to chaos-events.jsonl")
     parser.add_argument("--chaos-rc", default="", help="Exit code or path to chaos.rc from exploration harness")
     parser.add_argument("--require-exploration-steps", action="store_true", help="Flag an error if 0 exploration events ran")
+    parser.add_argument("--coverage-json", default="", help="Path to exploration-coverage.json from chaos harness")
+    parser.add_argument("--require-route-coverage", action="store_true", help="Refuse CLEAN unless all expected routes & hubs were visited")
+    parser.add_argument("--require-apk-installed", action="store_true", help="Refuse CLEAN unless coverage JSON confirms apk_installed=true")
+    parser.add_argument("--static-only", action="store_true", help="Mark report explicitly as static signal only (not runtime proof)")
+    parser.add_argument("--run-label", default="", help="Optional human label for the QA run")
     parser.add_argument("--monkey-log", default="", help="Path to monkey.txt")
     parser.add_argument("--logcat-log", default="", help="Path to logcat.txt or crash-triage.txt")
     parser.add_argument("--timings-json", default="", help="Path to test-timings.json")
@@ -801,13 +966,27 @@ def main(argv: list[str] | None = None) -> int:
     bugs: list[dict[str, Any]] = []
     xml_total = 0
     cases_total = 0
+    counts = {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "blocked": 0,
+        "not_run": 0,
+        "inconclusive": 0,
+    }
 
     if args.jvm_xml_dir:
-        found, x_n, c_n = parse_junit_dir(Path(args.jvm_xml_dir), "jvm_unit")
+        found, x_n, c_n, j_counts = parse_junit_dir(Path(args.jvm_xml_dir), "jvm_unit")
         bugs.extend(found); xml_total += x_n; cases_total += c_n
+        counts["passed"] += j_counts["passed"]
+        counts["failed"] += j_counts["failed"]
+        counts["skipped"] += j_counts["skipped"]
     if args.android_xml_dir:
-        found, x_n, c_n = parse_junit_dir(Path(args.android_xml_dir), "android_emulator")
+        found, x_n, c_n, a_counts = parse_junit_dir(Path(args.android_xml_dir), "android_emulator")
         bugs.extend(found); xml_total += x_n; cases_total += c_n
+        counts["passed"] += a_counts["passed"]
+        counts["failed"] += a_counts["failed"]
+        counts["skipped"] += a_counts["skipped"]
     if args.lint_xml:
         bugs.extend(parse_lint_xml(Path(args.lint_xml)))
     if args.gradle_log or args.gradle_rc is not None:
@@ -819,6 +998,91 @@ def main(argv: list[str] | None = None) -> int:
     if args.logcat_log:
         bugs.extend(parse_logcat_crashes(Path(args.logcat_log)))
 
+    coverage: dict[str, Any] | None = None
+    coverage_failed = False
+    if args.coverage_json:
+        cov_path = Path(args.coverage_json)
+        if cov_path.is_file():
+            try:
+                coverage = json.loads(cov_path.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError) as exc:
+                coverage_failed = True
+                counts["blocked"] += 1
+                bugs.append(
+                    make_bug(
+                        severity="HIGH",
+                        source="qa_pipeline",
+                        signature="MALFORMED_COVERAGE_JSON",
+                        location=str(cov_path),
+                        message=f"Could not parse exploration coverage JSON: {exc}",
+                        category="INFRA",
+                        finding_class="infra_failure",
+                    )
+                )
+        elif args.require_route_coverage or args.require_apk_installed:
+            coverage_failed = True
+            counts["not_run"] += 1
+            bugs.append(
+                make_bug(
+                    severity="HIGH",
+                    source="qa_pipeline",
+                    signature="MISSING_COVERAGE_JSON",
+                    location=str(cov_path),
+                    message="exploration-coverage.json missing while route/APK coverage is required.",
+                    category="INFRA",
+                    finding_class="infra_failure",
+                )
+            )
+
+    if coverage is not None:
+        blocked_r = int(coverage.get("blocked_routes") or 0)
+        blocked_h = int(coverage.get("blocked_hubs") or 0)
+        counts["blocked"] += blocked_r + blocked_h
+        if args.require_apk_installed and not bool(coverage.get("apk_installed")):
+            coverage_failed = True
+            bugs.append(
+                make_bug(
+                    severity="CRITICAL",
+                    source="qa_pipeline",
+                    signature="APK_NOT_INSTALLED",
+                    location=args.coverage_json,
+                    message="Exploration harness did not confirm debug APK installation — refusing CLEAN.",
+                    category="INFRA",
+                    finding_class="infra_failure",
+                )
+            )
+        if args.require_route_coverage:
+            exp_r = int(coverage.get("expected_routes") or 0)
+            vis_r = int(coverage.get("visited_routes") or 0)
+            exp_h = int(coverage.get("expected_hubs") or 0)
+            vis_h = int(coverage.get("visited_hubs") or 0)
+            if exp_r == 0 or vis_r < exp_r:
+                coverage_failed = True
+                bugs.append(
+                    make_bug(
+                        severity="HIGH",
+                        source="qa_pipeline",
+                        signature="INCOMPLETE_ROUTE_COVERAGE",
+                        location=args.coverage_json,
+                        message=f"Visited {vis_r}/{exp_r} expected SanctuaryRoutes — refusing CLEAN.",
+                        category="INFRA",
+                        finding_class="infra_failure",
+                    )
+                )
+            if exp_h == 0 or vis_h < exp_h:
+                coverage_failed = True
+                bugs.append(
+                    make_bug(
+                        severity="HIGH",
+                        source="qa_pipeline",
+                        signature="INCOMPLETE_HUB_COVERAGE",
+                        location=args.coverage_json,
+                        message=f"Visited {vis_h}/{exp_h} expected GrowthHubs — refusing CLEAN.",
+                        category="INFRA",
+                        finding_class="infra_failure",
+                    )
+                )
+
     chaos_rc = parse_rc_arg(args.chaos_rc) if args.chaos_rc else None
     chaos_events_found = (
         count_jsonl_events(Path(args.chaos_events))
@@ -829,6 +1093,7 @@ def main(argv: list[str] | None = None) -> int:
         args.require_exploration_steps and (chaos_events_found or 0) == 0
     )
     if args.require_exploration_steps and (chaos_events_found or 0) == 0:
+        counts["not_run"] += 1
         bugs.append(
             make_bug(
                 severity="HIGH",
@@ -837,6 +1102,7 @@ def main(argv: list[str] | None = None) -> int:
                 location=args.chaos_events or "chaos-events.jsonl",
                 message="0 emulator exploration events were recorded — refusing to report CLEAN.",
                 category="INFRA",
+                finding_class="infra_failure",
             )
         )
     if chaos_rc is not None and chaos_rc != 0 and not any(b["source"] == "chaos_harness" for b in bugs):
@@ -848,6 +1114,7 @@ def main(argv: list[str] | None = None) -> int:
                 location=args.chaos_rc or "chaos.rc",
                 message=f"Emulator exploration harness exited with code {chaos_rc} without emitting parsed chaos failures.",
                 category="INFRA",
+                finding_class="infra_failure",
             )
         )
 
@@ -855,6 +1122,7 @@ def main(argv: list[str] | None = None) -> int:
         b["source"] in ("gradle_compile", "gradle_build") for b in bugs
     )
     if args.require_tests and cases_total == 0:
+        counts["not_run"] += 1
         bugs.append(
             make_bug(
                 severity="HIGH",
@@ -863,6 +1131,7 @@ def main(argv: list[str] | None = None) -> int:
                 location=args.android_xml_dir or args.jvm_xml_dir or "junit",
                 message="0 JUnit test cases were parsed — refusing to report CLEAN.",
                 category="INFRA",
+                finding_class="infra_failure",
             )
         )
 
@@ -875,10 +1144,11 @@ def main(argv: list[str] | None = None) -> int:
         if prev is None or order.get(b["severity"], 9) < order.get(prev["severity"], 9):
             deduped[fp] = b
     bugs = sorted(deduped.values(), key=lambda item: (order.get(item["severity"], 9), item["category"], item["signature"]))
+    counts["inconclusive"] += sum(1 for b in bugs if b.get("finding_class") == "inconclusive")
 
-    if not bugs:
+    if not bugs and counts["blocked"] == 0 and counts["not_run"] == 0 and counts["inconclusive"] == 0:
         status = "CLEAN"
-    elif build_failed or exploration_failed or (args.require_tests and cases_total == 0):
+    elif build_failed or exploration_failed or coverage_failed or (args.require_tests and cases_total == 0):
         status = "BUILD_OR_INFRA_FAILED"
     else:
         status = "BUGS_FOUND"
@@ -892,9 +1162,16 @@ def main(argv: list[str] | None = None) -> int:
         "schema_version": 3,
         "generated_at_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "status": status,
+        "run_metadata": {
+            "mode": "static_only" if args.static_only else "runtime",
+            "static_only": bool(args.static_only),
+            "label": args.run_label or "",
+        },
+        "counts": counts,
         "junit_files_parsed": xml_total,
         "junit_cases_found": cases_total,
         "chaos_events_found": chaos_events_found,
+        "coverage": coverage,
         "total_unique_bugs": len(bugs),
         "bugs": bugs,
         "slow_tests": slow_tests,

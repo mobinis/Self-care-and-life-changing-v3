@@ -586,7 +586,11 @@ jobs:
             --chaos-failures "$DIAG_DIR/chaos-failures.txt" \
             --chaos-events "$DIAG_DIR/chaos-events.jsonl" \
             --chaos-rc "$DIAG_DIR/chaos.rc" \
+            --coverage-json "$DIAG_DIR/exploration-coverage.json" \
             --require-exploration-steps \
+            --require-route-coverage \
+            --require-apk-installed \
+            --run-label "emulator-app-exploration-api-${{ inputs.api_level || '35' }}" \
             --monkey-log "$DIAG_DIR/monkey.txt" \
             --logcat-log "$DIAG_DIR/logcat.txt" \
             --output-dir "$DIAG_DIR"
@@ -600,6 +604,9 @@ jobs:
           fi
           if [ -f "$DIAG_DIR/BUG_LOG.md" ]; then
             cat "$DIAG_DIR/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f "$DIAG_DIR/LAYOUT_AND_A11Y.md" ]; then
+            cat "$DIAG_DIR/LAYOUT_AND_A11Y.md" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Auto-log unique App Exploration bugs to GitHub Issues

@@ -378,10 +378,10 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 CairnUiTestDriver.requireClickContentDesc(composeRule, "Today")
                 composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 6_000L)
             }
-            // Restore Low-Energy Mode off cleanly if still active
+            // Restore Low-Energy Mode off cleanly (fails loudly if toggle disappeared)
             composeRule.onNodeWithContentDescription("More Options").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 6_000L)
-            CairnUiTestDriver.clickTextIfPresent(composeRule, "Low-Energy On")
+            CairnUiTestDriver.requireClickText(composeRule, "Low-Energy On")
             CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
         }
     }

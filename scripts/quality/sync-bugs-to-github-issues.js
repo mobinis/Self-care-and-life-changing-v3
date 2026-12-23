@@ -121,6 +121,51 @@ function evaluateIssueCleanReconciliation({
   };
 }
 
+function extractHistoryMetadata(issueBody, comments, currentSha, nowIso) {
+  const texts = [String(issueBody || ''), ...(Array.isArray(comments) ? comments.map((c) => String((c && c.body) || '')) : [])];
+  let recurrence = 0;
+  let firstSeen = null;
+  let lastSeen = `${currentSha}|${nowIso}`;
+  const commits = [];
+  const seenCommits = new Set();
+
+  for (const txt of texts) {
+    const recMatches = txt.matchAll(/<!--\s*cairn-recurrence:(\d+)\s*-->/g);
+    for (const m of recMatches) {
+      const val = Number.parseInt(m[1], 10);
+      if (Number.isFinite(val) && val > recurrence) recurrence = val;
+    }
+    if (!firstSeen) {
+      const fsMatch = txt.match(/<!--\s*cairn-first-seen:([^>]+?)\s*-->/);
+      if (fsMatch) firstSeen = fsMatch[1].trim();
+    }
+    const acMatch = txt.match(/<!--\s*cairn-affected-commits:([^>]+?)\s*-->/g);
+    if (acMatch) {
+      for (const tag of acMatch) {
+        const inner = tag.replace(/<!--\s*cairn-affected-commits:|\s*-->/g, '').trim();
+        for (const c of inner.split(',').map((s) => s.trim()).filter(Boolean)) {
+          if (!seenCommits.has(c)) {
+            seenCommits.add(c);
+            commits.push(c);
+          }
+        }
+      }
+    }
+  }
+  if (!firstSeen) firstSeen = `${currentSha}|${nowIso}`;
+  if (recurrence <= 0) recurrence = 1;
+  if (currentSha && !seenCommits.has(currentSha)) {
+    seenCommits.add(currentSha);
+    commits.push(currentSha);
+  }
+  return {
+    nextRecurrence: recurrence + 1,
+    firstSeen,
+    lastSeen,
+    affectedCommits: commits.slice(-20),
+  };
+}
+
 async function syncBugsToGitHubIssues({
   github,
   context,
@@ -130,6 +175,10 @@ async function syncBugsToGitHubIssues({
   autoCloseResolved = false,
   requiredCleanLanes = null,
   minConsecutiveCleanRuns = 2,
+  requireVerifiedRegressionTest = false,
+  verifiedFixedSha = null,
+  regressionTestName = null,
+  regressionTestPassed = false,
 }) {
   if (!fs.existsSync(bugJsonPath)) {
     core.info(`No bug-log.json found at ${bugJsonPath}; skipping GitHub Issue sync.`);
@@ -152,7 +201,11 @@ async function syncBugsToGitHubIssues({
     per_page: 100,
   });
 
-  if (bugs.length === 0 && report.status === 'CLEAN') {
+  const counts = report && typeof report.counts === 'object' && report.counts ? report.counts : null;
+  const hasBlockedOrNotRun = Boolean(
+    counts && ((Number(counts.blocked) || 0) > 0 || (Number(counts.not_run) || 0) > 0 || (Number(counts.inconclusive) || 0) > 0)
+  );
+  if (bugs.length === 0 && report.status === 'CLEAN' && !hasBlockedOrNotRun) {
     let cleanNoted = 0;
     let closed = 0;
     const candidateClosures = [];
@@ -216,7 +269,12 @@ async function syncBugsToGitHubIssues({
           minConsecutiveCleanRuns: safeMinRuns,
         });
 
-        if (postEval.eligibleForClose) {
+        const verifiedFixSatisfied = !requireVerifiedRegressionTest || (
+          Boolean(verifiedFixedSha && String(verifiedFixedSha).trim()) &&
+          Boolean(regressionTestName && String(regressionTestName).trim()) &&
+          regressionTestPassed === true
+        );
+        if (postEval.eligibleForClose && verifiedFixSatisfied) {
           candidateClosures.push({
             issueNumber: issue.number,
             requiredLanes: postEval.requiredLanes,
@@ -231,6 +289,7 @@ async function syncBugsToGitHubIssues({
                 `<!-- cairn-auto-closed:${commitSha} -->`,
                 `Auto-closing verified resolved QA issue after >= ${safeMinRuns} consecutive \`CLEAN\` runs across all required lanes (\`${postEval.requiredLanes.join('`, `')}\`).`,
                 `- **Commit:** \`${commitSha}\``,
+                ...(verifiedFixedSha ? [`- **Verified Fixed SHA:** \`${verifiedFixedSha}\` (\`${regressionTestName || 'regression-test'}\`)`] : []),
                 `- **CI Run:** [#${context.runId}](${runUrl})`,
               ].join('\n'),
             });
@@ -278,24 +337,44 @@ async function syncBugsToGitHubIssues({
   const toProcess = bugs.slice(0, cap);
   const reproMarker = `<!-- cairn-job-repro:${jobSlug} -->`;
 
+  const nowIso = report.generated_at_utc || new Date().toISOString();
+
   for (const bug of toProcess) {
     const sigHash = getBugFingerprint(bug);
     const marker = `<!-- cairn-bug-sig:${sigHash} -->`;
     const shortSig = String(bug.signature || 'unknown').slice(0, 90);
     const severity = String(bug.severity || 'HIGH');
     const category = String(bug.category || 'GENERAL');
+    const findingClass = String(bug.finding_class || 'inconclusive');
+    const childEvidence = Array.isArray(bug.child_evidence) ? bug.child_evidence : [];
 
     if (existingByHash.has(sigHash)) {
       const existing = existingByHash.get(sigHash);
+      const existingComments = typeof github.rest.issues.listComments === 'function'
+        ? await github.paginate(github.rest.issues.listComments, {
+            owner,
+            repo,
+            issue_number: existing.number,
+            per_page: 100,
+          })
+        : [];
+      const history = extractHistoryMetadata(existing.body, existingComments, commitSha, nowIso);
       await github.rest.issues.createComment({
         owner,
         repo,
         issue_number: existing.number,
         body: [
           reproMarker,
+          `<!-- cairn-recurrence:${history.nextRecurrence} -->`,
+          `<!-- cairn-last-seen:${history.lastSeen} -->`,
+          `<!-- cairn-affected-commits:${history.affectedCommits.join(',')} -->`,
           `Still reproduced in **${jobLabel}** (commit \`${commitSha}\`, CI run [#${context.runId}](${runUrl})).`,
+          `- **Recurrence:** \`${history.nextRecurrence}\` | **First Seen:** \`${history.firstSeen}\` | **Last Seen:** \`${history.lastSeen}\``,
+          `- **Affected Commits:** \`${history.affectedCommits.join('`, `')}\``,
+          `- **Class:** \`${findingClass}\``,
           `- **Category:** \`${category}\``,
           `- **Location:** \`${bug.location || 'unknown'}\``,
+          ...(childEvidence.length > 0 ? [`- **Grouped Child Evidence:** \`${childEvidence.length}\` cascading error(s)`] : []),
           `- **Details:** ${String(bug.message || '').slice(0, 1500)}`,
         ].join('\n'),
       });
@@ -304,17 +383,33 @@ async function syncBugsToGitHubIssues({
     }
 
     const title = `[QA Bug][${severity}][${category}] ${shortSig}`.slice(0, 120);
+    const childSection = childEvidence.length > 0
+      ? [
+          '',
+          `### Grouped Child Evidence (${childEvidence.length})`,
+          ...childEvidence.slice(0, 10).map((c) => `- \`${c.location || 'unknown'}\`: ${String(c.message || c.signature || '').slice(0, 200)}`),
+        ]
+      : [];
     const body = [
       marker,
       reproMarker,
+      '<!-- cairn-recurrence:1 -->',
+      `<!-- cairn-first-seen:${commitSha}|${nowIso} -->`,
+      `<!-- cairn-last-seen:${commitSha}|${nowIso} -->`,
+      `<!-- cairn-affected-commits:${commitSha} -->`,
       `Automatically discovered by **${jobLabel}** (commit \`${commitSha}\`) in CI run [#${context.runId}](${runUrl}).`,
       '',
       '| Field | Value |',
       '|---|---|',
       `| **Severity** | \`${severity}\` |`,
+      `| **Class** | \`${findingClass}\` |`,
       `| **Category** | \`${category}\` |`,
       `| **Source** | \`${bug.source}\` |`,
       `| **Fingerprint** | \`${sigHash}\` |`,
+      `| **Recurrence** | \`1\` |`,
+      `| **First Seen** | \`${commitSha} (${nowIso})\` |`,
+      `| **Last Seen** | \`${commitSha} (${nowIso})\` |`,
+      `| **Affected Commits** | \`${commitSha}\` |`,
       `| **Signature** | \`${String(bug.signature || '').replace(/\|/g, '\\|')}\` |`,
       `| **Location** | \`${bug.location || 'unknown'}\` |`,
       '',
@@ -322,11 +417,12 @@ async function syncBugsToGitHubIssues({
       '```',
       String(bug.message || '').slice(0, 1500),
       '```',
+      ...childSection,
       '',
       '### Fix-One-By-One Checklist',
       '- [ ] Inspect artifact `BUG_LOG.md`, `test-timings.md`, `monkey.txt`, `logcat.txt`, and screenshots from the linked run',
       '- [ ] Fix root cause cleanly (no bypasses)',
-      '- [ ] Add a regression test',
+      '- [ ] Add a regression test (`verified_fixed` requires candidate SHA + passing regression test)',
       '- [ ] Re-run **Cairn Android Emulator QA Lab** and verify this fingerprint disappears',
     ].join('\n');
 
@@ -350,6 +446,7 @@ module.exports = {
   getBugFingerprint,
   slugifyJobLabel,
   extractReproLanes,
+  extractHistoryMetadata,
   computeLaneCleanStreaks,
   evaluateIssueCleanReconciliation,
 };
