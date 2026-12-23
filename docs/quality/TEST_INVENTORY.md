@@ -2,6 +2,12 @@
 
 Generated after the repository-wide QA & Verification Overhaul (`v3.6.0`, `io.github.mobinis.cairn`).
 
+> **Latest Verified Automated Counts (`validate-test-inventory.py`, 2026-12-22 / Implementation 11):**
+> - **Kotlin Unit & Robolectric Suites:** **`121` files · `1,215` `@Test` methods** (`CI_PENDING` — local JDK 17/SDK absent)
+> - **Android Instrumentation Suites (`androidTest`):** **`13` files · `87` `@Test` methods (`87` discovered)** (`CI_PENDING`)
+> - **TypeScript Web Engine Suites:** **`20` files · `114` test cases** (**`VERIFIED PASS` — `114/114` via `bun run test`**)
+> - **Grand Total Automated/Instrumented Cases:** **`1,416`** *(Detailed suite tables below reflect the earlier overhaul snapshot.)*
+
 ---
 
 ## 1. Executive Summary

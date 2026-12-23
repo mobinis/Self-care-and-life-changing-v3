@@ -972,6 +972,7 @@ class SanctuaryViewModel(
 
     fun lockSession() {
         _isUnlocked.value = false
+        closeGlobalSearch()
     }
 
     fun selectRemindersSubTab(tab: String) {

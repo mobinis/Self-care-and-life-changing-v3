@@ -307,10 +307,24 @@ fun GlobalSearchOverlay(
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Explicit privacy indicator whenever Journal lock is active (especially on Journal filter or matches)
-                    if (response.journalLocked && (selectedFilter == GlobalSearchFilterCategory.JOURNAL || debouncedQuery.isEmpty() || response.query.contains("journal", ignoreCase = true))) {
+                    // Explicit privacy indicator whenever Journal or Review lock is active
+                    val showJournalPrivacyBanner = response.journalLocked &&
+                        (selectedFilter == GlobalSearchFilterCategory.JOURNAL || debouncedQuery.isEmpty() || response.query.contains("journal", ignoreCase = true))
+                    val showReviewsOnlyBanner = !response.journalLocked && response.reviewsLocked &&
+                        (selectedFilter == GlobalSearchFilterCategory.JOURNAL || debouncedQuery.isEmpty() || response.query.contains("review", ignoreCase = true))
+                    if (showJournalPrivacyBanner || showReviewsOnlyBanner) {
                         item(key = "search_journal_privacy_banner") {
                             val restPal = style.categoryPalette("rest")
+                            val bannerTitle = if (showJournalPrivacyBanner) {
+                                "Private Journal Protected"
+                            } else {
+                                "Private Reviews Protected"
+                            }
+                            val bannerBody = if (showJournalPrivacyBanner) {
+                                response.journalAccessNote.orEmpty()
+                            } else {
+                                "Weekly and monthly reviews are excluded from search while App Lock is engaged. Unlock in Journal to include them."
+                            }
                             CairnCard(borderColor = restPal.border) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -325,13 +339,13 @@ fun GlobalSearchOverlay(
                                     )
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            text = "Private Journal Protected",
+                                            text = bannerTitle,
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = style.text
                                         )
                                         Text(
-                                            text = response.journalAccessNote.orEmpty(),
+                                            text = bannerBody,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = style.text2
                                         )

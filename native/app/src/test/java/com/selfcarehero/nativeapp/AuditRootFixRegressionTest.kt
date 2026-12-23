@@ -533,6 +533,25 @@ class AuditRootFixRegressionTest {
     }
 
     @Test
+    fun lockSessionClosesGlobalSearchOverlayAndClearsSavedFlag() = runBlocking {
+        val savedState = SavedStateHandle()
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, savedState))
+        AsyncTestAwait.awaitCondition(description = "VM initial load before search lock test") {
+            !vm.isStateLoading.value
+        }
+
+        vm.markUnlocked()
+        vm.openGlobalSearch()
+        assertTrue(vm.showGlobalSearch.value)
+        assertEquals(true, savedState.get<Boolean>("showGlobalSearch"))
+
+        vm.lockSession()
+        assertFalse(vm.isUnlocked.value)
+        assertFalse(vm.showGlobalSearch.value)
+        assertEquals(false, savedState.get<Boolean>("showGlobalSearch"))
+    }
+
+    @Test
     fun deviceProtectedAlarmStoreContextConstructorDefersDiskAccessUntilAccessed() {
         val deLookupCount = AtomicInteger(0)
         val countingContext = object : ContextWrapper(app) {
