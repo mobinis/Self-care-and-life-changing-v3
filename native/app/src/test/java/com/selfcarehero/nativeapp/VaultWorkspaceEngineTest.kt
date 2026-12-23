@@ -271,4 +271,47 @@ class VaultWorkspaceEngineTest {
         assertTrue(snap.structure.rootNodes.isEmpty())
         assertTrue(snap.resources.isEmpty())
     }
+
+    @Test
+    fun resourceDiscovery_filtersByQueryTopicTypeAndStatusOverCanonicalStore() {
+        val state = AppState(
+            bookResources = listOf(
+                BookResourceItem(id = "b1", title = "Atomic Systems", category = "Habits", status = "reading"),
+                BookResourceItem(id = "b2", title = "Deep Calm", category = "Mindset", status = "completed")
+            ),
+            courses = listOf(
+                CourseItem(id = "c1", title = "Systems Engineering", category = "Habits", status = "planned")
+            )
+        )
+
+        val snap = VaultWorkspaceEngine.buildSnapshot(
+            state = state,
+            journalHomeSummary = PrivacyRedactedHomeSummary(0, 0, 0, false),
+            isUnlocked = true,
+            todayStr = today
+        )
+
+        assertTrue(snap.availableResourceTopics.containsAll(listOf("Habits", "Mindset")))
+
+        val habitItems = VaultWorkspaceEngine.filterResources(
+            resources = snap.resources,
+            topic = "Habits"
+        )
+        assertEquals(2, habitItems.size)
+
+        val activeBooks = VaultWorkspaceEngine.filterResources(
+            resources = snap.resources,
+            type = VaultResourceType.BOOK,
+            status = com.selfcarehero.nativeapp.domain.VaultResourceStatusFilter.IN_PROGRESS,
+            query = "atomic"
+        )
+        assertEquals(1, activeBooks.size)
+        assertEquals("b1", activeBooks.first().canonicalId)
+
+        val completedOnly = VaultWorkspaceEngine.filterResources(
+            resources = snap.resources,
+            status = com.selfcarehero.nativeapp.domain.VaultResourceStatusFilter.COMPLETED
+        )
+        assertEquals(listOf("Deep Calm"), completedOnly.map { it.title })
+    }
 }

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.VaultResourceStatusFilter
 import com.selfcarehero.nativeapp.domain.VaultResourceType
 import com.selfcarehero.nativeapp.domain.VaultSection
 import com.selfcarehero.nativeapp.domain.VaultWorkspaceEngine
@@ -39,6 +40,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
 import com.selfcarehero.nativeapp.ui.openFieldbook
+import com.selfcarehero.nativeapp.ui.selectClxPackage
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
 /**
@@ -70,6 +72,9 @@ fun VaultHubScreen(
     var todayStr by rememberSaveable { mutableStateOf(DateTimeUtils.todayStr()) }
     var activeSectionId by rememberSaveable { mutableStateOf(VaultSection.OVERVIEW.id) }
     var resourceTypeId by rememberSaveable { mutableStateOf(VaultResourceType.ALL.id) }
+    var resourceQuery by rememberSaveable { mutableStateOf("") }
+    var resourceTopic by rememberSaveable { mutableStateOf<String?>(null) }
+    var resourceStatusId by rememberSaveable { mutableStateOf(VaultResourceStatusFilter.ALL.id) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val freshToday = DateTimeUtils.todayStr()
@@ -80,6 +85,8 @@ fun VaultHubScreen(
 
     val activeSection = VaultSection.entries.firstOrNull { it.id == activeSectionId } ?: VaultSection.OVERVIEW
     val resourceType = VaultResourceType.entries.firstOrNull { it.id == resourceTypeId } ?: VaultResourceType.ALL
+    val resourceStatus = VaultResourceStatusFilter.entries.firstOrNull { it.id == resourceStatusId }
+        ?: VaultResourceStatusFilter.ALL
 
     // Extra defense-in-depth: apply FLAG_SECURE when viewing the Journal privacy section while App Lock is on
     ScreenSecurityEffect(secure = appState.pinLockEnabled && activeSection == VaultSection.JOURNAL)
@@ -212,6 +219,13 @@ fun VaultHubScreen(
                 snapshot = snapshot,
                 selectedType = resourceType,
                 onSelectType = { resourceTypeId = it.id },
+                resourceQuery = resourceQuery,
+                onResourceQueryChange = { resourceQuery = it },
+                selectedTopic = resourceTopic,
+                onSelectTopic = { resourceTopic = it },
+                selectedStatus = resourceStatus,
+                onSelectStatus = { resourceStatusId = it.id },
+                onOpenClxPackage = { pkgId -> viewModel.selectClxPackage(pkgId) },
                 onNavigateGrowth = onNavigateGrowth
             )
         }

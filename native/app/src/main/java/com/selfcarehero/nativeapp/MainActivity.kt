@@ -64,6 +64,7 @@ import com.selfcarehero.nativeapp.domain.AgentHostEffect
 import com.selfcarehero.nativeapp.domain.CopilotBriefingTarget
 import com.selfcarehero.nativeapp.domain.CopilotRoutingEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.GlobalSearchActionKind
 import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
@@ -95,6 +96,7 @@ import com.selfcarehero.nativeapp.ui.components.WarmConnectionSheetDialog
 import com.selfcarehero.nativeapp.ui.screens.AiCommandCenterScreen
 import com.selfcarehero.nativeapp.ui.screens.EnglishPracticeStudioWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.FieldbookWorkspaceOverlay
+import com.selfcarehero.nativeapp.ui.screens.GlobalSearchOverlay
 import com.selfcarehero.nativeapp.ui.screens.MoneyPillarWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.PersonalDevelopmentEcosystemWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
@@ -240,6 +242,7 @@ internal fun SanctuaryAppRoot(
     val showEcosystemFeed by viewModel.showEcosystemFeed.collectAsState()
     val showActionSheet by viewModel.showActionSheet.collectAsState()
     val showQuickAdd by viewModel.showQuickAdd.collectAsState()
+    val showGlobalSearch by viewModel.showGlobalSearch.collectAsState()
     val showBreathPacer by viewModel.showBreathPacer.collectAsState()
     val showFocusSession by viewModel.showFocusSession.collectAsState()
     val focusLinkedBlockId by viewModel.focusLinkedBlockId.collectAsState()
@@ -403,6 +406,9 @@ internal fun SanctuaryAppRoot(
             growthHub: GrowthHub? = null,
             recordHistory: Boolean = true
         ): Boolean {
+            if (showGlobalSearch) {
+                viewModel.closeGlobalSearch()
+            }
             if (englishStudioOpen) {
                 viewModel.closeEnglishStudio()
             }
@@ -465,6 +471,10 @@ internal fun SanctuaryAppRoot(
         }
 
         fun handleBack() {
+            if (showGlobalSearch) {
+                viewModel.closeGlobalSearch()
+                return
+            }
             if (fieldbookStepSessionGuideId != null) {
                 viewModel.exitFieldbookStepMode()
                 return
@@ -500,7 +510,7 @@ internal fun SanctuaryAppRoot(
             navigateTo(route = targetRoute, growthHub = targetHub, recordHistory = false)
         }
 
-        BackHandler(enabled = englishStudioOpen || learningEcosystemOpen || moneyPillarOpen || fieldbookOpen || !backPreview.shouldExitApp) {
+        BackHandler(enabled = showGlobalSearch || englishStudioOpen || learningEcosystemOpen || moneyPillarOpen || fieldbookOpen || !backPreview.shouldExitApp) {
             handleBack()
         }
 
@@ -595,7 +605,8 @@ internal fun SanctuaryAppRoot(
                     onOpenThoughtReframe = { viewModel.openThoughtReframe() },
                     onOpenEveningShutdown = { viewModel.openEveningShutdown() },
                     onOpenInsights = { navigateTo(SanctuaryRoute.INSIGHTS) },
-                    onOpenQuickAdd = { viewModel.setActionSheetOpen(true) }
+                    onOpenQuickAdd = { viewModel.setActionSheetOpen(true) },
+                    onOpenGlobalSearch = { viewModel.openGlobalSearch() }
                 )
             },
             bottomBar = {
@@ -982,6 +993,81 @@ internal fun SanctuaryAppRoot(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 8.dp, start = 16.dp, end = 16.dp)
+                )
+            }
+        }
+
+        if (showGlobalSearch) {
+            ResolveScreenSanctuaryStyle(
+                screenKey = "today",
+                themeSettings = appState.themePersonalization,
+                presetOverride = prefs.stylePreset,
+                isDarkMode = isDarkMode,
+                tier4ThemePack = activeThemePack,
+                tier4FontPack = activeFontPack,
+                tier4FontScale = resolvedFontScale.toFloat(),
+                tier4ReducedMotion = tier4ReducedMotion
+            ) {
+                GlobalSearchOverlay(
+                    viewModel = viewModel,
+                    onDismiss = { viewModel.closeGlobalSearch() },
+                    onExecuteAction = { actionKind, targetId, secondaryId ->
+                        viewModel.closeGlobalSearch()
+                        when (actionKind) {
+                            GlobalSearchActionKind.OPEN_PLAN_TASKS,
+                            GlobalSearchActionKind.OPEN_PLAN_GOALS -> navigateTo(SanctuaryRoute.PLAN)
+                            GlobalSearchActionKind.OPEN_TIME_BLOCK -> navigateTo(SanctuaryRoute.TIME_BLOCK)
+                            GlobalSearchActionKind.OPEN_PLAN_INITIATIVES -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.ROADMAP)
+                            GlobalSearchActionKind.OPEN_SYSTEMS -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.SYSTEMS)
+                            GlobalSearchActionKind.OPEN_MINDMAP -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.MINDMAP)
+                            GlobalSearchActionKind.OPEN_PD_DOMAIN -> viewModel.openLearningEcosystem(
+                                mode = "path",
+                                domainId = targetId
+                            )
+                            GlobalSearchActionKind.OPEN_PD_LESSON -> viewModel.openLearningEcosystem(
+                                mode = "lesson",
+                                domainId = secondaryId,
+                                lessonId = targetId
+                            )
+                            GlobalSearchActionKind.OPEN_PD_SCENARIO -> viewModel.openLearningEcosystem(
+                                mode = "scenarios",
+                                domainId = secondaryId,
+                                scenarioId = targetId
+                            )
+                            GlobalSearchActionKind.OPEN_ENGLISH_LESSON -> viewModel.openEnglishStudio(
+                                mode = "lesson",
+                                lessonId = targetId
+                            )
+                            GlobalSearchActionKind.OPEN_WHOLE_LIFE_DOMAIN -> {
+                                targetId?.let { viewModel.selectWholeLifeDomain(it) }
+                                navigateTo(SanctuaryRoute.GROWTH, GrowthHub.DOMAINS)
+                            }
+                            GlobalSearchActionKind.OPEN_MONEY_TAB -> viewModel.openMoneyPillar(
+                                tab = targetId ?: "overview"
+                            )
+                            GlobalSearchActionKind.OPEN_MONEY_LESSON -> {
+                                if (!secondaryId.isNullOrBlank()) {
+                                    viewModel.selectMoneyTrackAndLesson(secondaryId, targetId)
+                                }
+                                viewModel.openMoneyPillar(tab = "learn")
+                            }
+                            GlobalSearchActionKind.OPEN_MONEY_VENTURE -> {
+                                targetId?.let { viewModel.selectMoneyVenture(it) }
+                                viewModel.openMoneyPillar(tab = "ventures")
+                            }
+                            GlobalSearchActionKind.OPEN_FIELDBOOK -> viewModel.openFieldbook(targetId)
+                            GlobalSearchActionKind.OPEN_THINGS_LEARNED -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.THINGS_LEARNED)
+                            GlobalSearchActionKind.OPEN_LIFE_ATLAS -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.LIFE_ATLAS)
+                            GlobalSearchActionKind.OPEN_LIBRARY -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.LIBRARY)
+                            GlobalSearchActionKind.OPEN_CLX_PACKAGE -> {
+                                targetId?.let { viewModel.selectClxPackage(it) }
+                                navigateTo(SanctuaryRoute.GROWTH, GrowthHub.LIBRARY)
+                            }
+                            GlobalSearchActionKind.OPEN_EXPLORATION -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.EXPLORATION)
+                            GlobalSearchActionKind.OPEN_REFLECT -> navigateTo(SanctuaryRoute.REFLECT)
+                            GlobalSearchActionKind.QUICK_ADD_TASK -> viewModel.setQuickAddOpen(true)
+                        }
+                    }
                 )
             }
         }

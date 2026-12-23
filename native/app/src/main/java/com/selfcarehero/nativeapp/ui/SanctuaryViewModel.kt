@@ -406,6 +406,9 @@ class SanctuaryViewModel(
     private val _showQuickAdd = MutableStateFlow(false)
     val showQuickAdd: StateFlow<Boolean> = _showQuickAdd.asStateFlow()
 
+    private val _showGlobalSearch = MutableStateFlow(savedStateHandle.get<Boolean>("showGlobalSearch") ?: false)
+    val showGlobalSearch: StateFlow<Boolean> = _showGlobalSearch.asStateFlow()
+
     private val _showBreathPacer = MutableStateFlow(false)
     val showBreathPacer: StateFlow<Boolean> = _showBreathPacer.asStateFlow()
 
@@ -1014,6 +1017,14 @@ class SanctuaryViewModel(
 
     fun setActionSheetOpen(open: Boolean) { _showActionSheet.value = open }
     fun setQuickAddOpen(open: Boolean) { _showQuickAdd.value = open }
+    fun openGlobalSearch() {
+        _showGlobalSearch.value = true
+        savedStateHandle["showGlobalSearch"] = true
+    }
+    fun closeGlobalSearch() {
+        _showGlobalSearch.value = false
+        savedStateHandle["showGlobalSearch"] = false
+    }
     fun setBreathPacerOpen(open: Boolean) { _showBreathPacer.value = open }
     fun setCopilotOpen(open: Boolean) { _showCopilot.value = open }
     fun setBackupHubOpen(open: Boolean) { _showBackupHub.value = open }

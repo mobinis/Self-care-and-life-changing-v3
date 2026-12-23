@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
+import com.selfcarehero.nativeapp.domain.VaultResourceStatusFilter
 import com.selfcarehero.nativeapp.domain.VaultResourceType
 import com.selfcarehero.nativeapp.domain.VaultSavedResourceItem
 import com.selfcarehero.nativeapp.domain.VaultSection
@@ -42,6 +43,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSearchField
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
@@ -641,19 +643,37 @@ fun LazyListScope.vaultResourcesSection(
     snapshot: VaultWorkspaceSnapshot,
     selectedType: VaultResourceType,
     onSelectType: (VaultResourceType) -> Unit,
+    resourceQuery: String = "",
+    onResourceQueryChange: (String) -> Unit = {},
+    selectedTopic: String? = null,
+    onSelectTopic: (String?) -> Unit = {},
+    selectedStatus: VaultResourceStatusFilter = VaultResourceStatusFilter.ALL,
+    onSelectStatus: (VaultResourceStatusFilter) -> Unit = {},
+    onOpenClxPackage: (String) -> Unit = {},
     onNavigateGrowth: (GrowthHub) -> Unit
 ) {
-    val filtered = VaultWorkspaceEngine.filterResourcesByType(snapshot.resources, selectedType)
+    val filtered = VaultWorkspaceEngine.filterResources(
+        resources = snapshot.resources,
+        type = selectedType,
+        topic = selectedTopic,
+        status = selectedStatus,
+        query = resourceQuery
+    )
 
     item(key = "vault_resources_header") {
         val style = LocalSanctuaryStyle.current
         CairnCard(borderColor = style.categoryPalette("joy").border) {
             CairnSectionTitle(
                 title = "Saved Resources",
-                subtitle = "Single canonical store shared with Learn — zero duplicate copies",
+                subtitle = "Single canonical store shared with Learn — search & filter by type, topic, or status",
                 categoryKey = "joy",
                 icon = CairnIcons.Globe,
-                badgeText = "${snapshot.resources.size} total"
+                badgeText = "${filtered.size}/${snapshot.resources.size}"
+            )
+            CairnSearchField(
+                query = resourceQuery,
+                onQueryChange = onResourceQueryChange,
+                placeholder = "Search saved books, courses, .clx, links…"
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -666,6 +686,39 @@ fun LazyListScope.vaultResourcesSection(
                         onClick = { onSelectType(type) },
                         isEmberHighlight = selectedType == type
                     )
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                VaultResourceStatusFilter.entries.forEach { status ->
+                    CairnSelectChip(
+                        label = status.label,
+                        selected = selectedStatus == status,
+                        onClick = { onSelectStatus(status) }
+                    )
+                }
+            }
+            if (snapshot.availableResourceTopics.size > 1) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CairnSelectChip(
+                        label = "All Topics",
+                        selected = selectedTopic == null,
+                        onClick = { onSelectTopic(null) }
+                    )
+                    snapshot.availableResourceTopics.take(8).forEach { topic ->
+                        CairnSelectChip(
+                            label = topic,
+                            selected = selectedTopic.equals(topic, ignoreCase = true),
+                            onClick = {
+                                onSelectTopic(if (selectedTopic.equals(topic, ignoreCase = true)) null else topic)
+                            }
+                        )
+                    }
                 }
             }
             FlowRow(
@@ -699,13 +752,20 @@ fun LazyListScope.vaultResourcesSection(
     } else if (filtered.isEmpty()) {
         item(key = "vault_resources_empty_filter") {
             CairnEmptyState(
-                title = "No ${selectedType.label.lowercase()} saved",
-                message = "Switch to All to see other canonical resources in your Library.",
+                title = "No matching resources",
+                message = "Clear your query or switch filters to see other canonical resources shared with Learn.",
                 icon = CairnIcons.Globe,
                 categoryKey = "rest",
                 action = {
-                    CairnSecondaryButton(onClick = { onSelectType(VaultResourceType.ALL) }) {
-                        Text("Show All")
+                    CairnSecondaryButton(
+                        onClick = {
+                            onResourceQueryChange("")
+                            onSelectType(VaultResourceType.ALL)
+                            onSelectTopic(null)
+                            onSelectStatus(VaultResourceStatusFilter.ALL)
+                        }
+                    ) {
+                        Text("Reset Filters")
                     }
                 }
             )
@@ -717,6 +777,12 @@ fun LazyListScope.vaultResourcesSection(
                 onOpen = {
                     when (res.type) {
                         VaultResourceType.EXPLORATION_LINK -> onNavigateGrowth(GrowthHub.EXPLORATION)
+                        VaultResourceType.CLX -> {
+                            if (res.canonicalId.isNotBlank()) {
+                                onOpenClxPackage(res.canonicalId)
+                            }
+                            onNavigateGrowth(GrowthHub.LIBRARY)
+                        }
                         else -> onNavigateGrowth(GrowthHub.LIBRARY)
                     }
                 }
@@ -899,6 +965,12 @@ private fun VaultResourceCard(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             CairnTagBadge(text = item.sourceOwnerLabel)
+            if (item.topic.isNotBlank()) {
+                CairnTagBadge(text = item.topic)
+            }
+            if (item.statusLabel.isNotBlank()) {
+                CairnTagBadge(text = item.statusLabel)
+            }
             if (item.isSeededSample) {
                 CairnTagBadge(text = "Sample", isEmber = true)
             }

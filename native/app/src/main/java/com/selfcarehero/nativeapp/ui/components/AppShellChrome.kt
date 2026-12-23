@@ -96,7 +96,8 @@ fun SanctuaryHeaderBar(
     onOpenThoughtReframe: () -> Unit = {},
     onOpenEveningShutdown: () -> Unit = {},
     onOpenInsights: () -> Unit = {},
-    onOpenQuickAdd: () -> Unit = {}
+    onOpenQuickAdd: () -> Unit = {},
+    onOpenGlobalSearch: () -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
@@ -299,6 +300,64 @@ fun SanctuaryHeaderBar(
                 }
             }
         }
+        val isPrimaryShellDestination = currentRoute in setOf(
+            SanctuaryRoute.TODAY,
+            SanctuaryRoute.PLAN,
+            SanctuaryRoute.LEARN,
+            SanctuaryRoute.VAULT,
+            SanctuaryRoute.YOU
+        )
+        if (isPrimaryShellDestination) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 900.dp)
+                    .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(style.controlCorner),
+                    color = style.surfaceSunken,
+                    border = BorderStroke(1.dp, style.line),
+                    tonalElevation = 0.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(style.controlCorner))
+                        .clickable(role = Role.Button) {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onOpenGlobalSearch()
+                        }
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "Global Search"
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = CairnIcons.Search,
+                            contentDescription = null,
+                            tint = style.text2,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Search tasks, goals, lessons, Vault…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CairnTagBadge(text = "Search")
+                    }
+                }
+            }
+        }
         CairnEditorialDivider()
     }
 
@@ -307,6 +366,10 @@ fun SanctuaryHeaderBar(
             lowEnergyOrMvdOn = lowEnergyOrMvdOn,
             pinLockEnabled = appState.pinLockEnabled,
             onDismiss = { moreExpanded = false },
+            onOpenGlobalSearch = {
+                moreExpanded = false
+                onOpenGlobalSearch()
+            },
             onToggleLowEnergyMvd = {
                 moreExpanded = false
                 onToggleLowEnergyMvd()
@@ -365,6 +428,7 @@ private fun SanctuaryMoreMenuSheet(
     lowEnergyOrMvdOn: Boolean,
     pinLockEnabled: Boolean,
     onDismiss: () -> Unit,
+    onOpenGlobalSearch: () -> Unit,
     onToggleLowEnergyMvd: () -> Unit,
     onOpenBreathPacer: () -> Unit,
     onOpenPocketWinsJar: () -> Unit,
@@ -585,6 +649,19 @@ private fun SanctuaryMoreMenuSheet(
 
             // Section 3: AI & Workspace
             MoreMenuGroupCard(title = "AI & workspace") {
+                MoreMenuRowItem(
+                    title = "Global Search",
+                    subtitle = "Find tasks, goals, lessons, notes & resources",
+                    icon = CairnIcons.Search,
+                    iconBg = mindPal.soft,
+                    iconBorder = mindPal.border,
+                    iconTint = mindPal.main,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onOpenGlobalSearch()
+                    }
+                )
+                HorizontalDivider(color = style.line, modifier = Modifier.padding(start = 60.dp))
                 MoreMenuRowItem(
                     title = "AI Hub & Agents",
                     subtitle = "Assistant, squads, MCP tools & connected accounts",

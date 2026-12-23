@@ -37,6 +37,13 @@ enum class VaultResourceType(val id: String, val label: String) {
     EXPLORATION_LINK("exploration_link", "Links")
 }
 
+enum class VaultResourceStatusFilter(val id: String, val label: String) {
+    ALL("all", "All Statuses"),
+    IN_PROGRESS("in_progress", "In Progress"),
+    SAVED("saved", "Saved / Queued"),
+    COMPLETED("completed", "Completed")
+}
+
 data class VaultPrivacySummary(
     val pinLockEnabled: Boolean,
     val isUnlocked: Boolean,
@@ -104,12 +111,16 @@ data class VaultStructureSummary(
 
 data class VaultSavedResourceItem(
     val id: String,
+    val canonicalId: String = "",
     val type: VaultResourceType,
     val title: String,
     val subtitle: String,
     val sourceOwnerLabel: String,
     val externalUrl: String?,
-    val isSeededSample: Boolean
+    val isSeededSample: Boolean,
+    val topic: String = "General",
+    val statusBucket: VaultResourceStatusFilter = VaultResourceStatusFilter.SAVED,
+    val statusLabel: String = "Saved"
 )
 
 data class VaultWorkspaceSnapshot(
@@ -119,6 +130,7 @@ data class VaultWorkspaceSnapshot(
     val records: VaultRecordsSummary,
     val structure: VaultStructureSummary,
     val resources: List<VaultSavedResourceItem>,
+    val availableResourceTopics: List<String> = emptyList(),
     val hasAnyKnowledgeContent: Boolean,
     val hasAnyRecordsContent: Boolean,
     val hasAnyStructureContent: Boolean,
@@ -158,6 +170,7 @@ object VaultWorkspaceEngine {
         val records = buildRecordsSummary(state, todayStr)
         val structure = buildStructureSummary(state, todayStr)
         val resources = buildSavedResources(state)
+        val topics = resources.map { it.topic }.filter { it.isNotBlank() }.distinct().sorted()
 
         return VaultWorkspaceSnapshot(
             todayStr = todayStr,
@@ -166,6 +179,7 @@ object VaultWorkspaceEngine {
             records = records,
             structure = structure,
             resources = resources,
+            availableResourceTopics = topics,
             hasAnyKnowledgeContent = (
                 knowledge.fieldbookActiveCount > 0 ||
                     knowledge.learnedTotalCount > 0 ||
@@ -184,6 +198,28 @@ object VaultWorkspaceEngine {
     ): List<VaultSavedResourceItem> {
         if (type == VaultResourceType.ALL) return resources
         return resources.filter { it.type == type }
+    }
+
+    fun filterResources(
+        resources: List<VaultSavedResourceItem>,
+        type: VaultResourceType = VaultResourceType.ALL,
+        topic: String? = null,
+        status: VaultResourceStatusFilter = VaultResourceStatusFilter.ALL,
+        query: String = ""
+    ): List<VaultSavedResourceItem> {
+        val q = query.trim().lowercase()
+        val topicFilter = topic?.trim()?.takeIf { it.isNotEmpty() && !it.equals("All", ignoreCase = true) }
+        return resources.filter { item ->
+            val typeOk = type == VaultResourceType.ALL || item.type == type
+            val topicOk = topicFilter == null || item.topic.equals(topicFilter, ignoreCase = true)
+            val statusOk = status == VaultResourceStatusFilter.ALL || item.statusBucket == status
+            val queryOk = q.isEmpty() ||
+                item.title.lowercase().contains(q) ||
+                item.subtitle.lowercase().contains(q) ||
+                item.topic.lowercase().contains(q) ||
+                item.sourceOwnerLabel.lowercase().contains(q)
+            typeOk && topicOk && statusOk && queryOk
+        }
     }
 
     private fun buildKnowledgeSummary(state: AppState): VaultKnowledgeSummary {
@@ -328,68 +364,120 @@ object VaultWorkspaceEngine {
 
         state.bookResources.forEach { book ->
             val safeUrl = SafeExternalLinkPolicy.normalizeSafeHttpUrl(book.externalUrl)
+            val (bucket, statusLabel) = when (book.status.trim().lowercase()) {
+                "reading", "in_progress" -> VaultResourceStatusFilter.IN_PROGRESS to "Reading"
+                "completed", "done" -> VaultResourceStatusFilter.COMPLETED to "Completed"
+                else -> VaultResourceStatusFilter.SAVED to if (book.inStudyQueue) "In Study Queue" else "Saved"
+            }
             out += VaultSavedResourceItem(
                 id = "vault_book_${book.id}",
+                canonicalId = book.id,
                 type = VaultResourceType.BOOK,
                 title = book.title.ifBlank { "Untitled book" },
                 subtitle = book.author.ifBlank { book.subtitle.ifBlank { "Book record" } },
                 sourceOwnerLabel = "Canonical Library",
                 externalUrl = safeUrl,
-                isSeededSample = LibraryResourceEngine.isSeededSampleBook(book)
+                isSeededSample = LibraryResourceEngine.isSeededSampleBook(book),
+                topic = book.category.ifBlank { "General" },
+                statusBucket = bucket,
+                statusLabel = statusLabel
             )
         }
 
         state.courses.orEmpty().forEach { course ->
             val safeUrl = SafeExternalLinkPolicy.normalizeSafeHttpUrl(course.externalUrl)
+            val allLessons = course.modules.flatMap { it.lessons }
+            val completedLessons = allLessons.count { it.completed }
+            val (bucket, statusLabel) = when {
+                course.status == "completed" || (allLessons.isNotEmpty() && completedLessons == allLessons.size) ->
+                    VaultResourceStatusFilter.COMPLETED to "Completed"
+                course.status == "active" || completedLessons > 0 ->
+                    VaultResourceStatusFilter.IN_PROGRESS to "In Progress"
+                else ->
+                    VaultResourceStatusFilter.SAVED to if (course.inStudyQueue) "In Study Queue" else "Saved"
+            }
             out += VaultSavedResourceItem(
                 id = "vault_course_${course.id}",
+                canonicalId = course.id,
                 type = VaultResourceType.COURSE,
                 title = course.title.ifBlank { "Untitled course" },
                 subtitle = course.providerOrInstructor.ifBlank { course.subtitle.ifBlank { "Course record" } },
                 sourceOwnerLabel = "Canonical Courses",
                 externalUrl = safeUrl,
-                isSeededSample = CourseAndLearningProgressionEngine.isSeededSampleCourse(course)
+                isSeededSample = CourseAndLearningProgressionEngine.isSeededSampleCourse(course),
+                topic = course.category.ifBlank { "General" },
+                statusBucket = bucket,
+                statusLabel = statusLabel
             )
         }
 
         val clxLib = state.clxLibrary
         clxLib?.packages?.values.orEmpty().forEach { pkg ->
             val unitCount = ClxLearningEngine.listUnits(pkg).size
+            val doneCount = clxLib?.progressByPackage?.get(pkg.manifest.packageId)?.completedUnitIds?.size ?: 0
+            val (bucket, statusLabel) = when {
+                unitCount > 0 && doneCount >= unitCount -> VaultResourceStatusFilter.COMPLETED to "Completed"
+                doneCount > 0 -> VaultResourceStatusFilter.IN_PROGRESS to "$doneCount/$unitCount units"
+                else -> VaultResourceStatusFilter.SAVED to "$unitCount units"
+            }
             out += VaultSavedResourceItem(
                 id = "vault_clx_${pkg.manifest.packageId}",
+                canonicalId = pkg.manifest.packageId,
                 type = VaultResourceType.CLX,
                 title = pkg.manifest.title,
                 subtitle = pkg.manifest.subtitle.ifBlank { "$unitCount unit(s) · .clx pack" },
                 sourceOwnerLabel = "Canonical .clx Library",
                 externalUrl = null,
-                isSeededSample = false
+                isSeededSample = false,
+                topic = pkg.manifest.domainTags.firstOrNull()?.takeIf { it.isNotBlank() } ?: ".clx Pack",
+                statusBucket = bucket,
+                statusLabel = statusLabel
             )
         }
 
         state.videoResources.forEach { vid ->
             val safeUrl = SafeExternalLinkPolicy.normalizeSafeHttpUrl(vid.url)
+            val (bucket, statusLabel) = when {
+                (vid.playCount ?: 0) > 0 -> VaultResourceStatusFilter.IN_PROGRESS to "Watched"
+                vid.inStudyQueue -> VaultResourceStatusFilter.SAVED to "In Study Queue"
+                vid.isFavorite -> VaultResourceStatusFilter.SAVED to "Favorite"
+                else -> VaultResourceStatusFilter.SAVED to "Saved"
+            }
             out += VaultSavedResourceItem(
                 id = "vault_vid_${vid.id}",
+                canonicalId = vid.id,
                 type = VaultResourceType.VIDEO,
                 title = vid.title.ifBlank { "Untitled video" },
                 subtitle = vid.durationLabel.ifBlank { if (safeUrl == null) "No safe link attached" else "External video" },
                 sourceOwnerLabel = "Canonical Library",
                 externalUrl = safeUrl,
-                isSeededSample = LibraryResourceEngine.isSeededSampleVideo(vid)
+                isSeededSample = LibraryResourceEngine.isSeededSampleVideo(vid),
+                topic = vid.category.ifBlank { "General" },
+                statusBucket = bucket,
+                statusLabel = statusLabel
             )
         }
 
         state.explorationItems.orEmpty().forEach { exp ->
+            val (bucket, statusLabel) = when (exp.status.trim().lowercase()) {
+                "completed", "done" -> VaultResourceStatusFilter.COMPLETED to "Completed"
+                "exploring", "active", "in_progress" -> VaultResourceStatusFilter.IN_PROGRESS to "Exploring"
+                else -> VaultResourceStatusFilter.SAVED to "Saved Link"
+            }
             exp.savedResources.forEachIndexed { idx, sr ->
                 val safeUrl = sr.url?.let { SafeExternalLinkPolicy.normalizeSafeHttpUrl(it) }
                 out += VaultSavedResourceItem(
                     id = "vault_exp_res_${exp.id}_$idx",
+                    canonicalId = exp.id,
                     type = VaultResourceType.EXPLORATION_LINK,
                     title = sr.title.ifBlank { exp.title.ifBlank { "Saved link" } },
                     subtitle = exp.title.ifBlank { "Exploration resource" },
                     sourceOwnerLabel = "Explorations",
                     externalUrl = safeUrl,
-                    isSeededSample = false
+                    isSeededSample = false,
+                    topic = exp.pillar?.takeIf { it.isNotBlank() } ?: "Explorations",
+                    statusBucket = bucket,
+                    statusLabel = statusLabel
                 )
             }
         }
