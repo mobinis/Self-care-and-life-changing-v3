@@ -82,7 +82,7 @@ class MoneyPillarUiRobolectricTest {
     }
 
     @Test
-    fun workspaceOverlaySwitchesTabsAndTogglesPrivacyMask() {
+    fun primaryAndSecondaryNavigationOpensAllSectionsAndTogglesPrivacyMask() {
         val vm = SanctuaryViewModel(app, SavedStateHandle())
         awaitLoaded(vm)
         vm.openMoneyPillar("overview")
@@ -94,17 +94,73 @@ class MoneyPillarUiRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
+        // Privacy mask toggles cleanly
         composeTestRule.onNodeWithText("Mask").performClick()
         composeTestRule.waitForIdle()
         assertTrue(vm.appState.value.moneyPillar?.privacyMasked == true)
+        composeTestRule.onNodeWithText("Show").assertIsDisplayed()
 
-        composeTestRule.onNodeWithText("Programs").performClick()
+        // Overview surfaces explicit Personal vs Business isolation first
+        composeTestRule.onNodeWithText("Personal vs Business", substring = true).assertIsDisplayed()
+
+        // Ledger opens with labeled subsections
+        composeTestRule.onNodeWithText("Ledger").performClick()
         composeTestRule.waitForIdle()
+        assertEquals("ledger", vm.appState.value.moneyPillar?.activeTab)
+        composeTestRule.onNodeWithText("Ledger Records").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Accounts (", substring = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Accounts & Wallets", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Budgets (", substring = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Monthly Budget Caps", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Commitments (", substring = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Recurring Commitments", substring = true).assertIsDisplayed()
+
+        // Ventures & Business Models secondary distinction
+        composeTestRule.onNodeWithText("Ventures").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals("ventures", vm.appState.value.moneyPillar?.activeTab)
+        composeTestRule.onNodeWithText("Ventures & Models").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Business Models").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals("models", vm.appState.value.moneyPillar?.activeTab)
+
+        // Learn & Tools -> Lessons, Programmes, Plan & Tools
+        composeTestRule.onNodeWithText("Learn & Tools").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals("learn", vm.appState.value.moneyPillar?.activeTab)
+        composeTestRule.onNodeWithText("Education & Planning", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Programmes").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals("programs", vm.appState.value.moneyPillar?.activeTab)
         composeTestRule.onNodeWithText("90-Day Short-Form Editing Path", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Plan & Tools").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals("tools", vm.appState.value.moneyPillar?.activeTab)
     }
 
     @Test
-    fun modelsTabShowsBusinessPlaybooksAndAddsVentureAsEvaluating() {
+    fun ledgerTransactionFormShowsInlineValidationErrorWhenAmountInvalid() {
+        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        awaitLoaded(vm)
+        vm.openMoneyPillar("ledger")
+
+        composeTestRule.setContent {
+            SelfCareHeroNativeTheme(isDarkMode = false) {
+                MoneyPillarWorkspaceOverlay(viewModel = vm, onClose = {})
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save Entry").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Enter a valid positive amount", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun modelsTabShowsBusinessPlaybooksAndAddsVentureAsEvaluatingWithValidationCard() {
         val vm = SanctuaryViewModel(app, SavedStateHandle())
         awaitLoaded(vm)
         vm.openMoneyPillar("models")
@@ -123,6 +179,11 @@ class MoneyPillarUiRobolectricTest {
         val ventures = vm.appState.value.moneyPillar?.ventures.orEmpty()
         assertEquals(1, ventures.size)
         assertEquals("ventures", vm.appState.value.moneyPillar?.activeTab)
+        composeTestRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("Validation & Evidence", substring = true))
+        composeTestRule.onAllNodesWithText("Validation & Evidence", substring = true)
+            .onFirst()
+            .assertIsDisplayed()
     }
 
     @Test
@@ -160,5 +221,50 @@ class MoneyPillarUiRobolectricTest {
         composeTestRule.onNode(hasScrollToNodeAction())
             .performScrollToNode(hasText("Unit Economics Calculator", substring = true))
         composeTestRule.onNodeWithText("Calculate Unit Economics").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp")
+    fun narrow320dpScreenDisplaysAllFourPrimaryDestinationsWithoutClipping() {
+        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        awaitLoaded(vm)
+        vm.openMoneyPillar("overview")
+
+        composeTestRule.setContent {
+            SelfCareHeroNativeTheme(isDarkMode = false) {
+                MoneyPillarWorkspaceOverlay(viewModel = vm, onClose = {})
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Overview").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Ledger").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Ventures").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Learn & Tools").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun compact360dpScreenDisplaysAllFourPrimaryDestinationsAndNavigates() {
+        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        awaitLoaded(vm)
+        vm.openMoneyPillar("overview")
+
+        composeTestRule.setContent {
+            SelfCareHeroNativeTheme(isDarkMode = false) {
+                MoneyPillarWorkspaceOverlay(viewModel = vm, onClose = {})
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Overview").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Ledger").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Ventures").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Learn & Tools").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Learn & Tools").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Lessons").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Programmes").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Plan & Tools").assertIsDisplayed()
     }
 }

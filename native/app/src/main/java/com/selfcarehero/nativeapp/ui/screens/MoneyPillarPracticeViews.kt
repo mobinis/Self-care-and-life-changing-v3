@@ -116,8 +116,11 @@ internal fun MoneyModelsTab(money: MoneyPillarState, viewModel: SanctuaryViewMod
             }
         }
         item(key = "models-filter") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(groups, key = { it }) { g ->
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                groups.forEach { g ->
                     CairnSelectChip(label = g, selected = selectedGroup == g, onClick = { selectedGroup = g })
                 }
             }
@@ -213,8 +216,11 @@ internal fun MoneyProgramsTab(money: MoneyPillarState, viewModel: SanctuaryViewM
         modifier = Modifier.fillMaxSize()
     ) {
         item(key = "prog-selector") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(MoneyPillarCurriculumCatalog.programmes, key = { it.id }) { p ->
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                MoneyPillarCurriculumCatalog.programmes.forEach { p ->
                     CairnSelectChip(
                         label = p.title.substringBefore(" ("),
                         selected = p.id == activeProg?.id,
@@ -923,10 +929,10 @@ internal fun MoneyPlanAndToolsTab(
         item(key = "tools-forecast") {
             CairnCard {
                 Text("Illustrative Cash Scenario Forecaster (12 mo)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                OutlinedTextField(value = fcStart, onValueChange = { fcStart = it }, label = { Text("Start Cash ($curr)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = fcStart, onValueChange = { fcStart = it }, label = { Text("Start Cash") }, singleLine = true, modifier = Modifier.weight(1f))
                     OutlinedTextField(value = fcInc, onValueChange = { fcInc = it }, label = { Text("Income/mo") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = fcExp, onValueChange = { fcExp = it }, label = { Text("Exp/mo") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = fcExp, onValueChange = { fcExp = it }, label = { Text("Expense/mo") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
                 CairnSecondaryButton(
                     onClick = {
@@ -1009,13 +1015,11 @@ internal fun MoneyPlanAndToolsTab(
                 MoneyPillarCurriculumCatalog.biasChecklist.forEach { b ->
                     val checked = b.id in money.selfAssessment.checkedBiases
                     CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(b.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
-                                Text("Sign: ${b.warningSign}", style = MaterialTheme.typography.labelSmall, color = style.text2)
-                                Text("Ask: ${b.counterQuestion}", style = MaterialTheme.typography.labelSmall, color = style.text)
-                            }
-                            CairnSelectChip(label = if (checked) "Audited" else b.label, selected = checked, onClick = { viewModel.toggleMoneyBiasCheck(b.id) })
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(b.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text("Sign: ${b.warningSign}", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                            Text("Ask: ${b.counterQuestion}", style = MaterialTheme.typography.labelSmall, color = style.text)
+                            CairnSelectChip(label = if (checked) "Audited" else "Mark Audited", selected = checked, onClick = { viewModel.toggleMoneyBiasCheck(b.id) })
                         }
                     }
                 }

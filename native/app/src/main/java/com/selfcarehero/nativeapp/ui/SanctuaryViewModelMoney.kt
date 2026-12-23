@@ -199,6 +199,50 @@ fun SanctuaryViewModel.addMoneyTransaction(
     showToast("${direction.label} logged (${status.label})")
 }
 
+fun SanctuaryViewModel.updateMoneyTransaction(
+    txId: String,
+    dateStr: String,
+    scope: MoneyFinanceScope,
+    direction: MoneyTxDirection,
+    status: MoneyTxStatus,
+    amountMinor: Long,
+    currencyCode: String,
+    category: String,
+    accountId: String?,
+    toAccountId: String? = null,
+    note: String = "",
+    isEssential: Boolean = false
+) {
+    if (amountMinor <= 0L) {
+        showToast("Enter a positive amount")
+        return
+    }
+    val curr = MoneyCurrencyHelper.normalizeCode(currencyCode)
+    mutateMoney { m, now ->
+        m.copy(
+            transactions = m.transactions.map { tx ->
+                if (tx.id == txId) {
+                    tx.copy(
+                        dateStr = dateStr.ifBlank { tx.dateStr },
+                        scope = scope,
+                        direction = direction,
+                        status = status,
+                        amountMinor = amountMinor,
+                        currencyCode = curr,
+                        category = category.trim().ifBlank { direction.label },
+                        accountId = accountId,
+                        toAccountId = toAccountId,
+                        note = note.trim(),
+                        isEssential = isEssential,
+                        updatedAtMs = now
+                    )
+                } else tx
+            }
+        )
+    }
+    showToast("Transaction updated")
+}
+
 fun SanctuaryViewModel.updateMoneyTransactionStatus(txId: String, nextStatus: MoneyTxStatus) {
     mutateMoney { m, now ->
         m.copy(

@@ -386,6 +386,19 @@ interface AppContextValue {
     note?: string;
     isEssential?: boolean;
   }) => void;
+  updateMoneyTransaction: (txId: string, patch: {
+    dateStr?: string;
+    scope: MoneyFinanceScope;
+    direction: MoneyTxDirection;
+    status: MoneyTxStatus;
+    amountMinor: number;
+    currencyCode: string;
+    category: string;
+    accountId: string | null;
+    toAccountId?: string | null;
+    note?: string;
+    isEssential?: boolean;
+  }) => void;
   updateMoneyTransactionStatus: (txId: string, status: MoneyTxStatus) => void;
   deleteMoneyTransaction: (txId: string) => void;
   addMoneyCommitment: (input: {
@@ -3145,6 +3158,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [mutateMoney, nextId, showToast]
   );
 
+  const updateMoneyTransaction: AppContextValue['updateMoneyTransaction'] = useCallback(
+    (txId, patch) => {
+      const amt = Math.max(0, Math.trunc(patch.amountMinor || 0));
+      if (amt <= 0) return;
+      const nowMs = Date.now();
+      mutateMoney((mp) => ({
+        ...mp,
+        transactions: mp.transactions.map((tx) =>
+          tx.id === txId
+            ? {
+                ...tx,
+                dateStr: patch.dateStr || tx.dateStr,
+                scope: patch.scope,
+                direction: patch.direction,
+                status: patch.status,
+                amountMinor: amt,
+                currencyCode: normalizeCurrencyCode(patch.currencyCode),
+                category: patch.category.trim() || 'General',
+                accountId: patch.accountId,
+                toAccountId: patch.toAccountId ?? null,
+                note: patch.note?.trim() ?? '',
+                isEssential: Boolean(patch.isEssential),
+                updatedAtMs: nowMs,
+              }
+            : tx
+        ),
+      }));
+      showToast('Transaction updated');
+    },
+    [mutateMoney, showToast]
+  );
+
   const updateMoneyTransactionStatus = useCallback(
     (txId: string, status: MoneyTxStatus) => {
       mutateMoney((mp) => ({
@@ -4358,6 +4403,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addMoneyAccount,
         archiveMoneyAccount,
         addMoneyTransaction,
+        updateMoneyTransaction,
         updateMoneyTransactionStatus,
         deleteMoneyTransaction,
         addMoneyCommitment,
