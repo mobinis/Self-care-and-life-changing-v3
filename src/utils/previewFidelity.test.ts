@@ -16,10 +16,15 @@ describe('previewFidelity', () => {
   it('never labels any browser-rendered route or growth hub as Native', () => {
     const routes: SanctuaryRouteId[] = [
       'today',
+      'plan',
+      'learn',
+      'vault',
+      'you',
       'timeblocking',
       'growth',
       'insights',
       'reflect',
+      'money',
       'urge',
       'ai_hub',
       'settings',

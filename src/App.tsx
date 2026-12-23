@@ -1,15 +1,15 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import {
   Activity,
-  BarChart3,
   Bell,
+  BookMarked,
   BookOpen,
   Bot,
   CalendarCheck,
   ChevronLeft,
-  Clock,
   Coins,
   Compass,
+  GraduationCap,
   Landmark,
   Lock,
   Moon,
@@ -19,17 +19,29 @@ import {
   Search,
   Settings,
   Shield,
-  Sprout,
   Sun,
+  User,
   Wind,
   X,
 } from 'lucide-react';
 import { CairnLogoMark } from './components/BrandMark';
 import { PreviewInspectorBar } from './components/PreviewInspectorBar';
 import type { ToolkitTabId } from './components/RealLifeToolkit';
+import {
+  PRIMARY_DESTINATIONS,
+  areSnapshotsEqual,
+  parseLocationHash,
+  resolveBackFallback,
+  resolveDestinationMeta,
+  resolveNavigationTarget,
+  serializeLocationHash,
+  type NavigationIntentOptions,
+  type NavigationSnapshot,
+} from './engines/navigationParityEngine';
 import { AppProvider, useAppStore } from './store/AppStore';
 import type {
   GrowthHubId,
+  PrimaryDestinationId,
   SanctuaryRouteId,
   ThemePresetId,
   TimeBlockingModeId,
@@ -67,17 +79,20 @@ const ecosystemFeedLazy = createRetryableLazy(() =>
 const rewardStoreLazy = createRetryableLazy(() =>
   import('./components/RewardAndFeedModals').then((m) => ({ default: m.RewardStoreModal }))
 );
-const growthViewLazy = createRetryableLazy(() =>
-  import('./views/GrowthView').then((m) => ({ default: m.GrowthView }))
+const planViewLazy = createRetryableLazy(() =>
+  import('./views/PlanView').then((m) => ({ default: m.PlanView }))
 );
-const insightsViewLazy = createRetryableLazy(() =>
-  import('./views/InsightsReflectSettings').then((m) => ({ default: m.InsightsView }))
+const learnViewLazy = createRetryableLazy(() =>
+  import('./views/LearnView').then((m) => ({ default: m.LearnView }))
+);
+const vaultViewLazy = createRetryableLazy(() =>
+  import('./views/VaultView').then((m) => ({ default: m.VaultView }))
+);
+const youViewLazy = createRetryableLazy(() =>
+  import('./views/YouView').then((m) => ({ default: m.YouView }))
 );
 const pluginsViewLazy = createRetryableLazy(() =>
   import('./views/InsightsReflectSettings').then((m) => ({ default: m.PluginsView }))
-);
-const reflectViewLazy = createRetryableLazy(() =>
-  import('./views/InsightsReflectSettings').then((m) => ({ default: m.ReflectView }))
 );
 const remindersViewLazy = createRetryableLazy(() =>
   import('./views/InsightsReflectSettings').then((m) => ({ default: m.RemindersView }))
@@ -98,48 +113,27 @@ const moneyViewLazy = createRetryableLazy(() =>
   import('./views/MoneyView').then((m) => ({ default: m.MoneyView }))
 );
 
-const GROWTH_META: Record<GrowthHubId, { title: string; subtitle: string }> = {
-  domains: { title: 'Domains', subtitle: '16 whole-life areas, scorecards, lessons & actions' },
-  systems: { title: 'Life Systems', subtitle: 'Repeatable methods & conditional contingencies' },
-  things_learned: { title: 'Things I Learned', subtitle: 'Principles & SM-2 retrieval deck' },
-  roadmap: { title: 'Roadmap', subtitle: '30d, 90d & yearly milestones' },
-  mindmap: { title: 'Mind Map', subtitle: 'Concept Architecture Studio & cross-links' },
-  body: { title: 'Calisthenics', subtitle: 'Movement readiness, PR vault & workout player' },
-  studio: { title: 'Transformation', subtitle: 'Focus cycles & whole-life domain balance' },
-  lab: { title: 'Progression Lab', subtitle: 'Targets, wellbeing ceilings & relationships' },
-  recall: { title: 'Feynman Recall', subtitle: '18 teach-back lenses & confidence calibration' },
-  library: { title: 'Library', subtitle: 'Books, chapters, quotes & video courses' },
-  exploration: { title: 'Explorations', subtitle: 'Experiments & 7-day micro-pilots' },
-  compounding: { title: 'Compounding', subtitle: 'Long-term habit slope' },
-  virtues: { title: 'Franklin Virtues', subtitle: 'Weekly focus & 13 daily character checks' },
+const MOBILE_DEST_ICONS: Record<PrimaryDestinationId, React.ComponentType<{ className?: string }>> = {
+  today: CalendarCheck,
+  plan: Compass,
+  learn: GraduationCap,
+  vault: BookMarked,
+  you: User,
 };
 
-function resolveScreenMeta(route: SanctuaryRouteId, growthHub: GrowthHubId) {
-  switch (route) {
-    case 'today':
-      return { title: 'Cairn', subtitle: 'Small stones, steady days.', navGroup: 'today' as const };
-    case 'timeblocking':
-      return { title: 'Time Blocking', subtitle: 'Sky Calendar & live timeline', navGroup: 'timeblocking' as const };
-    case 'growth':
-      return { ...GROWTH_META[growthHub], navGroup: 'growth' as const };
-    case 'insights':
-      return { title: 'Insights', subtitle: 'Progression, balance & adherence', navGroup: 'insights' as const };
-    case 'reflect':
-      return { title: 'Reflect & Journal', subtitle: 'Affect labeling, CBT & folders', navGroup: 'reflect' as const };
-    case 'urge':
-      return { title: 'Urge Surfing', subtitle: 'Wave timer & anti-goal protection', navGroup: 'insights' as const };
-    case 'ai_hub':
-      return { title: 'AI Hub V3', subtitle: 'MCP harness, squads & OAuth PKCE', navGroup: 'today' as const };
-    case 'reminders':
-      return { title: 'Alarms & Reminders', subtitle: 'Schedules, quiet hours & delivery', navGroup: 'today' as const };
-    case 'settings':
-      return { title: 'Settings', subtitle: 'Themes, pace limits & backups', navGroup: 'today' as const };
-    case 'plugins':
-    case 'plugin_editor':
-    case 'plugin_detail':
-      return { title: 'Plugins & Add-ons', subtitle: 'Offline declarative bundles', navGroup: 'today' as const };
-    case 'money':
-      return { title: 'Money & Ventures', subtitle: 'Cash flow, skills, programmes & ventures', navGroup: 'growth' as const };
+function pushBrowserHash(snapshot: NavigationSnapshot, replace = false): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const nextHash = serializeLocationHash(snapshot);
+    if (window.location.hash !== nextHash) {
+      if (replace) {
+        window.history.replaceState(snapshot, '', nextHash);
+      } else {
+        window.history.pushState(snapshot, '', nextHash);
+      }
+    }
+  } catch {
+    // Ignore restricted history/iframe environments
   }
 }
 
@@ -152,10 +146,12 @@ const SanctuaryShell: React.FC = () => {
     toggleMvdMode,
   } = useAppStore();
 
-  const [route, setRoute] = useState<SanctuaryRouteId>('today');
-  const [navStack, setNavStack] = useState<Array<{ route: SanctuaryRouteId; hub: GrowthHubId }>>([]);
-  const [growthHub, setGrowthHub] = useState<GrowthHubId>('systems');
-  const [tbMode, setTbMode] = useState<TimeBlockingModeId>('today');
+  const [nav, setNav] = useState<NavigationSnapshot>(() =>
+    typeof window !== 'undefined'
+      ? parseLocationHash(window.location.hash)
+      : parseLocationHash('')
+  );
+  const [navStack, setNavStack] = useState<NavigationSnapshot[]>([]);
 
   // Modals & Overflow Menu
   const [moreOpen, setMoreOpen] = useState(false);
@@ -202,6 +198,24 @@ const SanctuaryShell: React.FC = () => {
       // Ignore restricted storage
     }
   }, [isEmbedded, viewportId]);
+
+  // Sync browser hashchange / popstate so refresh and browser Back/Forward stay consistent
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!window.location.hash) {
+      pushBrowserHash(nav, true);
+    }
+    const syncFromHash = () => {
+      const parsed = parseLocationHash(window.location.hash);
+      setNav((curr) => (areSnapshotsEqual(curr, parsed) ? curr : parsed));
+    };
+    window.addEventListener('hashchange', syncFromHash);
+    window.addEventListener('popstate', syncFromHash);
+    return () => {
+      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener('popstate', syncFromHash);
+    };
+  }, []);
 
   // Apply preview font scale directly on root font-size (mirrors Android font_scale)
   useEffect(() => {
@@ -280,51 +294,75 @@ const SanctuaryShell: React.FC = () => {
     setMoreOpen(false);
   };
 
-  const navigateTo = (
-    nextRoute: SanctuaryRouteId,
-    nextHub?: GrowthHubId,
-    nextTbMode?: TimeBlockingModeId
-  ) => {
-    const resolvedHub = nextHub ?? growthHub;
-    if (nextRoute !== route || (nextRoute === 'growth' && resolvedHub !== growthHub)) {
-      setNavStack((prev) => [...prev.slice(-12), { route, hub: growthHub }]);
-    }
-    setRoute(nextRoute);
-    if (nextHub) setGrowthHub(nextHub);
-    if (nextTbMode) setTbMode(nextTbMode);
-    setMoreOpen(false);
-  };
+  const updateNavSubState = useCallback(
+    (patch: Partial<NavigationSnapshot>) => {
+      setNav((prev) => {
+        const next = { ...prev, ...patch };
+        if (areSnapshotsEqual(prev, next)) return prev;
+        pushBrowserHash(next, true);
+        return next;
+      });
+    },
+    []
+  );
 
-  const handleBack = () => {
+  const navigateTo = useCallback(
+    (
+      nextRoute: SanctuaryRouteId,
+      nextHub?: GrowthHubId,
+      nextTbMode?: TimeBlockingModeId,
+      nextSection?: string,
+      nextLibraryTab?: 'books' | 'videos' | 'clx' | 'voice'
+    ) => {
+      setMoreOpen(false);
+      const opts: NavigationIntentOptions = {
+        hub: nextHub,
+        tbMode: nextTbMode,
+        section: nextSection,
+        libraryTab: nextLibraryTab,
+      };
+      setNav((curr) => {
+        const resolved = resolveNavigationTarget(curr, nextRoute, opts);
+        if (!areSnapshotsEqual(curr, resolved)) {
+          setNavStack((prev) => [...prev.slice(-16), curr]);
+          pushBrowserHash(resolved, false);
+        }
+        return resolved;
+      });
+    },
+    []
+  );
+
+  const handleBack = useCallback(() => {
     setMoreOpen(false);
     if (navStack.length > 0) {
       const prev = navStack[navStack.length - 1];
       setNavStack((s) => s.slice(0, -1));
-      setRoute(prev.route);
-      setGrowthHub(prev.hub);
+      setNav(prev);
+      pushBrowserHash(prev, true);
       return;
     }
-    setRoute('today');
-  };
+    const fallback = resolveBackFallback(nav);
+    setNav(fallback);
+    pushBrowserHash(fallback, true);
+  }, [nav, navStack]);
 
-  const screenMeta = resolveScreenMeta(route, growthHub);
+  const screenMeta = resolveDestinationMeta(nav);
   const activeReminderCount = state.reminders.filter((r) => r.enabled).length;
   const lowEnergyOrMvdOn = state.mvdModeEnabled || state.lowEnergyMode;
 
-  const activePresetMeta = ANDROID_VIEWPORT_PRESETS.find((p) => p.id === viewportId) ?? ANDROID_VIEWPORT_PRESETS[0];
+  const activePresetMeta =
+    ANDROID_VIEWPORT_PRESETS.find((p) => p.id === viewportId) ?? ANDROID_VIEWPORT_PRESETS[0];
   const frameWidth = viewportId === 'custom' ? customWidth : activePresetMeta.width;
   const frameHeight = viewportId === 'custom' ? customHeight : activePresetMeta.height;
 
-  // When running outside embed mode and an Android phone viewport preset is selected,
-  // render the real app inside an exact-sized same-origin iframe so CSS media queries,
-  // mobile bottom navigation, and scrolling overflow behave identically to phone dimensions.
   if (!isEmbedded && viewportId !== 'full') {
-    const embedSrc = `${window.location.pathname}?embed=1`;
+    const embedSrc = `${window.location.pathname}?embed=1${serializeLocationHash(nav)}`;
     return (
       <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
         <PreviewInspectorBar
-          route={route}
-          growthHub={growthHub}
+          route={nav.route}
+          growthHub={nav.growthHub}
           viewportId={viewportId}
           customWidth={customWidth}
           customHeight={customHeight}
@@ -354,9 +392,12 @@ const SanctuaryShell: React.FC = () => {
             style={{ width: frameWidth + 12 }}
           >
             {showSystemBars && (
-              <div className="flex h-7 items-center justify-between bg-[var(--surface)] px-5 font-mono-num text-[11px] font-medium text-[var(--text)] border-b border-[var(--line)]/60">
+              <div className="flex h-7 items-center justify-between border-b border-[var(--line)]/60 bg-[var(--surface)] px-5 font-mono-num text-[11px] font-medium text-[var(--text)]">
                 <span>9:41</span>
-                <span className="h-3 w-16 rounded-full bg-[var(--surface-sunken)] border border-[var(--line)]" aria-hidden="true" />
+                <span
+                  className="h-3 w-16 rounded-full border border-[var(--line)] bg-[var(--surface-sunken)]"
+                  aria-hidden="true"
+                />
                 <span>5G · 92%</span>
               </div>
             )}
@@ -379,7 +420,7 @@ const SanctuaryShell: React.FC = () => {
               }}
             />
             {showSystemBars && (
-              <div className="flex h-5 items-center justify-center bg-[var(--surface)] border-t border-[var(--line)]/60">
+              <div className="flex h-5 items-center justify-center border-t border-[var(--line)]/60 bg-[var(--surface)]">
                 <span className="h-1 w-28 rounded-full bg-[var(--text-3)]/55" aria-hidden="true" />
               </div>
             )}
@@ -390,11 +431,11 @@ const SanctuaryShell: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] pb-24 md:pb-8">
+    <div className="min-h-screen bg-[var(--bg)] pb-24 text-[var(--text)] md:pb-8">
       {!isEmbedded && (
         <PreviewInspectorBar
-          route={route}
-          growthHub={growthHub}
+          route={nav.route}
+          growthHub={nav.growthHub}
           viewportId={viewportId}
           customWidth={customWidth}
           customHeight={customHeight}
@@ -415,17 +456,21 @@ const SanctuaryShell: React.FC = () => {
           onChangeThemePreset={(presetId) => setThemePersonalization({ presetId })}
         />
       )}
+
       {/* ==================== RESPONSIVE TOP NAVIGATION BAR (3-Zone Contract) ==================== */}
       <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 md:gap-8">
-          {/* Zone 1: Brand Wordmark / Mobile Back */}
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-5 lg:gap-6 lg:px-6">
+          {/* Zone 1: Brand Wordmark + Back button for child routes or active stack */}
           <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-initial md:shrink-0">
-            {route !== 'today' && (
+            {(nav.route !== 'today' || screenMeta.isChildRoute) && (
               <button
                 type="button"
                 onClick={handleBack}
                 aria-label="Go back"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] md:hidden"
+                title="Back"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)] ${
+                  screenMeta.isChildRoute ? 'flex' : 'md:hidden'
+                }`}
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -433,30 +478,27 @@ const SanctuaryShell: React.FC = () => {
             <button
               type="button"
               onClick={() => navigateTo('today')}
-              className="flex min-w-0 items-center gap-2 whitespace-nowrap font-display text-base sm:text-lg font-semibold tracking-tight text-[var(--text)]"
+              className="flex min-w-0 items-center gap-2 whitespace-nowrap font-display text-base font-semibold tracking-tight text-[var(--text)] sm:text-lg"
             >
               <CairnLogoMark className="h-6 w-6 shrink-0" />
-              {route === 'today' ? 'Cairn' : <span className="hidden md:inline">Cairn</span>}
-              {route !== 'today' && <span className="truncate md:hidden">{screenMeta.title}</span>}
+              {nav.route === 'today' ? 'Cairn' : <span className="hidden md:inline">Cairn</span>}
+              {nav.route !== 'today' && (
+                <span className="truncate md:hidden">{screenMeta.title}</span>
+              )}
             </button>
           </div>
 
-          {/* Zone 2: Desktop Single-Line Primary Nav Links */}
-          <nav className="hidden md:flex items-center gap-6" aria-label="Primary navigation">
-            {[
-              { id: 'today' as const, group: 'today' as const, label: 'Today' },
-              { id: 'timeblocking' as const, group: 'timeblocking' as const, label: 'Time Block' },
-              { id: 'growth' as const, group: 'growth' as const, label: 'Growth' },
-              { id: 'insights' as const, group: 'insights' as const, label: 'Insights' },
-              { id: 'reflect' as const, group: 'reflect' as const, label: 'Reflect' },
-            ].map((item) => {
-              const active = screenMeta.navGroup === item.group;
+          {/* Zone 2: Desktop Single-Line Primary 5-Destination Nav (Today · Plan · Learn · Vault · You) */}
+          <nav className="hidden items-center gap-4 md:flex lg:gap-6" aria-label="Primary navigation">
+            {PRIMARY_DESTINATIONS.map((item) => {
+              const active = screenMeta.navGroup === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => navigateTo(item.id)}
-                  className={`whitespace-nowrap shrink-0 border-b-2 py-4 text-sm font-medium transition-colors ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`shrink-0 whitespace-nowrap border-b-2 py-4 text-sm font-medium transition-colors ${
                     active
                       ? 'border-[var(--ember)] text-[var(--ember-text)]'
                       : 'border-transparent text-[var(--text-2)] hover:text-[var(--text)]'
@@ -468,7 +510,7 @@ const SanctuaryShell: React.FC = () => {
             })}
           </nav>
 
-          {/* Zone 3: Compact Action Controls */}
+          {/* Zone 3: Compact Action Controls (Search, Quick Add outside bottom tabs, Utility toggles) */}
           <div className="relative flex shrink-0 items-center gap-1.5">
             <button
               type="button"
@@ -479,7 +521,20 @@ const SanctuaryShell: React.FC = () => {
             >
               <Search className="h-3.5 w-3.5 text-[var(--ember-text)]" />
               <span className="hidden sm:inline">Search</span>
-              <span className="hidden lg:inline font-mono-num text-[10px] text-[var(--text-3)]">⌘K</span>
+              <span className="font-mono-num hidden text-[10px] text-[var(--text-3)] lg:inline">
+                ⌘K
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSpeedDialOpen(true)}
+              aria-label="Quick Capture"
+              title="Quick Add"
+              className="flex h-9 items-center gap-1 whitespace-nowrap rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-2.5 text-xs font-semibold text-[var(--on-ember)] lg:px-3"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Quick Add</span>
             </button>
 
             <button
@@ -487,7 +542,7 @@ const SanctuaryShell: React.FC = () => {
               onClick={() => setFeedOpen(true)}
               aria-label="Open Ecosystem Ripple Feed"
               title="Ecosystem Ripple Feed"
-              className="hidden sm:flex h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]"
+              className="hidden h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)] lg:flex"
             >
               <Activity className="h-4 w-4" />
             </button>
@@ -497,7 +552,7 @@ const SanctuaryShell: React.FC = () => {
               onClick={toggleMvdMode}
               aria-label="Toggle Low-Energy Mode"
               title="Minimum Viable Day / Low-Energy toggle"
-              className={`${route !== 'today' ? 'hidden sm:flex' : 'flex'} h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border ${
+              className={`hidden h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border lg:flex ${
                 lowEnergyOrMvdOn
                   ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
                   : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
@@ -512,22 +567,13 @@ const SanctuaryShell: React.FC = () => {
                 setThemePersonalization({ isDarkMode: !state.themePersonalization.isDarkMode })
               }
               aria-label="Toggle Dark or Light Mode"
-              className={`${route !== 'today' ? 'hidden sm:flex' : 'flex'} h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text)]`}
+              className="hidden h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text)] lg:flex"
             >
               {state.themePersonalization.isDarkMode ? (
                 <Sun className="h-4 w-4" />
               ) : (
                 <Moon className="h-4 w-4" />
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSpeedDialOpen(true)}
-              aria-label="Quick Capture"
-              className="hidden md:flex h-9 items-center gap-1 whitespace-nowrap rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-3 text-xs font-semibold text-[var(--on-ember)]"
-            >
-              <Plus className="h-3.5 w-3.5" /> Quick Add
             </button>
 
             <button
@@ -556,7 +602,7 @@ const SanctuaryShell: React.FC = () => {
                   {
                     icon: Bell,
                     title: `Alarms & Quiet Hours (${activeReminderCount})`,
-                    sub: 'Schedules & channel guardrails',
+                    sub: 'Browser schedule UI (no native OS wake)',
                     onClick: () => navigateTo('reminders'),
                   },
                   {
@@ -600,10 +646,14 @@ const SanctuaryShell: React.FC = () => {
                   },
                   {
                     icon: state.themePersonalization.isDarkMode ? Sun : Moon,
-                    title: state.themePersonalization.isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                    title: state.themePersonalization.isDarkMode
+                      ? 'Switch to Light Mode'
+                      : 'Switch to Dark Mode',
                     sub: 'Warm paper or low-glare night theme',
                     onClick: () => {
-                      setThemePersonalization({ isDarkMode: !state.themePersonalization.isDarkMode });
+                      setThemePersonalization({
+                        isDarkMode: !state.themePersonalization.isDarkMode,
+                      });
                       setMoreOpen(false);
                     },
                   },
@@ -625,13 +675,13 @@ const SanctuaryShell: React.FC = () => {
                   {
                     icon: Bot,
                     title: 'AI Hub & Harness V3',
-                    sub: 'Agent, squads, OpenRouter PKCE & MCP tools',
+                    sub: 'Offline prompt packager & proposal diffs',
                     onClick: () => navigateTo('ai_hub'),
                   },
                   {
                     icon: Bot,
                     title: 'Quick Offline Lookup',
-                    sub: 'Instant local schedule & note search',
+                    sub: 'Instant local schedule & note summary',
                     onClick: () => {
                       setMoreOpen(false);
                       setAssistantOpen(true);
@@ -640,13 +690,13 @@ const SanctuaryShell: React.FC = () => {
                   {
                     icon: Puzzle,
                     title: 'Plugins & Add-ons',
-                    sub: 'Offline declarative bundles',
+                    sub: 'Offline declarative bundles & .cxext',
                     onClick: () => navigateTo('plugins'),
                   },
                   {
                     icon: Lock,
                     title: 'Export & Backups',
-                    sub: 'JSON archive & state restore',
+                    sub: 'JSON archive & localStorage restore',
                     onClick: () => {
                       setMoreOpen(false);
                       setBackupOpen(true);
@@ -663,7 +713,9 @@ const SanctuaryShell: React.FC = () => {
                     >
                       <Icon className="h-4 w-4 shrink-0 text-[var(--text-2)]" />
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-medium text-[var(--text)]">{item.title}</p>
+                        <p className="truncate text-xs font-medium text-[var(--text)]">
+                          {item.title}
+                        </p>
                         <p className="truncate text-[10px] text-[var(--text-2)]">{item.sub}</p>
                       </div>
                     </button>
@@ -681,7 +733,7 @@ const SanctuaryShell: React.FC = () => {
         onClick={() => moreOpen && setMoreOpen(false)}
       >
         <LazyBoundary
-          resetKey={`${route}:${growthHub}:${lazyRetryNonce}`}
+          resetKey={`${nav.route}:${nav.planSection}:${nav.learnSection}:${nav.vaultSection}:${nav.youSection}:${lazyRetryNonce}`}
           label={screenMeta.title}
           onRetry={() => setLazyRetryNonce((n) => n + 1)}
         >
@@ -694,18 +746,20 @@ const SanctuaryShell: React.FC = () => {
           >
             {(() => {
               const TimeBlockingView = timeBlockingViewLazy.getComponent();
-              const GrowthView = growthViewLazy.getComponent();
-              const InsightsView = insightsViewLazy.getComponent();
-              const ReflectView = reflectViewLazy.getComponent();
+              const PlanView = planViewLazy.getComponent();
+              const LearnView = learnViewLazy.getComponent();
+              const VaultView = vaultViewLazy.getComponent();
+              const YouView = youViewLazy.getComponent();
               const UrgeView = urgeViewLazy.getComponent();
               const AiHubView = aiHubViewLazy.getComponent();
               const RemindersView = remindersViewLazy.getComponent();
               const SettingsView = settingsViewLazy.getComponent();
               const PluginsView = pluginsViewLazy.getComponent();
               const MoneyView = moneyViewLazy.getComponent();
+
               return (
                 <>
-                  {route === 'today' && (
+                  {nav.route === 'today' && (
                     <TodayView
                       onNavigate={(r, h, m) => navigateTo(r, h, m)}
                       onOpenBreathPacer={() => setBreathOpen(true)}
@@ -713,43 +767,72 @@ const SanctuaryShell: React.FC = () => {
                       onOpenToolkit={openToolkit}
                     />
                   )}
-                  {route === 'timeblocking' && (
-                    <TimeBlockingView mode={tbMode} onChangeMode={setTbMode} />
-                  )}
-                  {route === 'growth' && (
-                    <GrowthView
-                      hub={growthHub}
-                      onChangeHub={setGrowthHub}
-                      onJumpToSkyCalendar={() => navigateTo('timeblocking', undefined, 'plan')}
-                      onNavigateRoute={(r) => navigateTo(r)}
+                  {nav.route === 'plan' && (
+                    <PlanView
+                      section={nav.planSection}
+                      onChangeSection={(planSection) => updateNavSubState({ planSection })}
+                      activeGrowthHub={nav.growthHub}
+                      onChangeGrowthHub={(growthHub) => updateNavSubState({ growthHub })}
+                      onNavigate={(r, h, m) => navigateTo(r, h, m)}
+                      onOpenQuickCapture={() => setSpeedDialOpen(true)}
                     />
                   )}
-                  {route === 'insights' && (
-                    <InsightsView
-                      onNavigate={(r) => navigateTo(r)}
+                  {nav.route === 'timeblocking' && (
+                    <TimeBlockingView
+                      mode={nav.tbMode}
+                      onChangeMode={(tbMode) => updateNavSubState({ tbMode })}
+                    />
+                  )}
+                  {nav.route === 'learn' && (
+                    <LearnView
+                      section={nav.learnSection}
+                      onChangeSection={(learnSection) => updateNavSubState({ learnSection })}
+                      libraryTab={nav.libraryTab}
+                      onChangeLibraryTab={(libraryTab) => updateNavSubState({ libraryTab })}
+                      resourceMode={nav.learnResourceMode}
+                      onChangeResourceMode={(learnResourceMode) =>
+                        updateNavSubState({ learnResourceMode })
+                      }
+                      onChangeGrowthHub={(growthHub) => updateNavSubState({ growthHub })}
+                      onNavigate={(r, h, m) => navigateTo(r, h, m)}
+                    />
+                  )}
+                  {nav.route === 'vault' && (
+                    <VaultView
+                      section={nav.vaultSection}
+                      onChangeSection={(vaultSection) => updateNavSubState({ vaultSection })}
+                      onChangeGrowthHub={(growthHub) => updateNavSubState({ growthHub })}
+                      onNavigate={(r, h, m) => navigateTo(r, h, m)}
+                      onOpenBreathPacer={() => setBreathOpen(true)}
+                    />
+                  )}
+                  {nav.route === 'you' && (
+                    <YouView
+                      section={nav.youSection}
+                      onChangeSection={(youSection) => updateNavSubState({ youSection })}
+                      bodyMode={nav.youBodyMode}
+                      onChangeBodyMode={(youBodyMode) => updateNavSubState({ youBodyMode })}
+                      onChangeGrowthHub={(growthHub) => updateNavSubState({ growthHub })}
+                      onNavigate={(r, h, m) => navigateTo(r, h, m)}
                       onOpenBackupHub={() => setBackupOpen(true)}
                       onOpenRewardStore={() => setRewardOpen(true)}
                     />
                   )}
-                  {route === 'reflect' && (
-                    <ReflectView
-                      onNavigate={(r) => navigateTo(r)}
-                      onOpenBreathPacer={() => setBreathOpen(true)}
-                    />
+                  {nav.route === 'urge' && (
+                    <UrgeView onOpenBreathPacer={() => setBreathOpen(true)} />
                   )}
-                  {route === 'urge' && <UrgeView onOpenBreathPacer={() => setBreathOpen(true)} />}
-                  {route === 'ai_hub' && <AiHubView />}
-                  {route === 'reminders' && <RemindersView />}
-                  {route === 'settings' && (
+                  {nav.route === 'ai_hub' && <AiHubView />}
+                  {nav.route === 'reminders' && <RemindersView />}
+                  {nav.route === 'settings' && (
                     <SettingsView
                       onNavigate={(r) => navigateTo(r)}
                       onOpenBackupHub={() => setBackupOpen(true)}
                     />
                   )}
-                  {(route === 'plugins' || route === 'plugin_editor' || route === 'plugin_detail') && (
-                    <PluginsView />
-                  )}
-                  {route === 'money' && <MoneyView />}
+                  {(nav.route === 'plugins' ||
+                    nav.route === 'plugin_editor' ||
+                    nav.route === 'plugin_detail') && <PluginsView />}
+                  {nav.route === 'money' && <MoneyView />}
                 </>
               );
             })()}
@@ -772,48 +855,27 @@ const SanctuaryShell: React.FC = () => {
         </div>
       )}
 
-      {/* ==================== COMPACT MOBILE BOTTOM BAR (< 768px) — Matched to Native AppShellChrome.kt ==================== */}
-      <footer className="fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--line)] bg-[var(--surface)]/95 px-2 pb-1.5 pt-1 backdrop-blur-md md:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-5 items-center">
-          {[
-            { id: 'today' as const, group: 'today' as const, label: 'Home', icon: CalendarCheck },
-            { id: 'timeblocking' as const, group: 'timeblocking' as const, label: 'Plan', icon: Clock },
-            null,
-            { id: 'growth' as const, group: 'growth' as const, label: 'Growth', icon: Sprout },
-            { id: 'insights' as const, group: 'insights' as const, label: 'Insights', icon: BarChart3 },
-          ].map((item) => {
-            if (!item) {
-              return (
-                <div key="fab" className="relative -mt-3 flex justify-center">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[var(--surface)] bg-[var(--surface)]">
-                    <button
-                      type="button"
-                      onClick={() => setSpeedDialOpen(true)}
-                      aria-label="Quick Add"
-                      className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--ember)] text-[var(--on-ember)] active:scale-95"
-                    >
-                      <Plus className="h-5 w-5" />
-                    </button>
-                  </div>
-                </div>
-              );
-            }
-            const Icon = item.icon;
-            const selected = screenMeta.navGroup === item.group;
+      {/* ==================== COMPACT MOBILE BOTTOM BAR (< 768px) — Full 5-Destination Parity ==================== */}
+      <footer className="fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--line)] bg-[var(--surface)]/95 px-1 pb-1.5 pt-1 backdrop-blur-md md:hidden">
+        <nav className="mx-auto grid max-w-md grid-cols-5 items-center" aria-label="Mobile primary navigation">
+          {PRIMARY_DESTINATIONS.map((item) => {
+            const Icon = MOBILE_DEST_ICONS[item.id];
+            const selected = screenMeta.navGroup === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => navigateTo(item.id)}
-                className="relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[var(--radius-ctrl)] py-1"
+                aria-current={selected ? 'page' : undefined}
+                className="relative flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-ctrl)] px-1 py-1"
               >
                 <Icon
-                  className={`h-[18px] w-[18px] ${
+                  className={`h-[18px] w-[18px] shrink-0 ${
                     selected ? 'text-[var(--ember)]' : 'text-[var(--text-2)]'
                   }`}
                 />
                 <span
-                  className={`text-[10px] ${
+                  className={`truncate whitespace-nowrap text-[10px] ${
                     selected
                       ? 'font-semibold text-[var(--ember-text)]'
                       : 'font-normal text-[var(--text-2)]'
@@ -824,7 +886,7 @@ const SanctuaryShell: React.FC = () => {
               </button>
             );
           })}
-        </div>
+        </nav>
       </footer>
 
       {/* Shared App Modals (lazy-loaded and mounted only when opened) */}
@@ -853,7 +915,9 @@ const SanctuaryShell: React.FC = () => {
                     onOpenBreathPacer={() => setBreathOpen(true)}
                   />
                 )}
-                {breathOpen && <BreathPacerModal open={breathOpen} onClose={() => setBreathOpen(false)} />}
+                {breathOpen && (
+                  <BreathPacerModal open={breathOpen} onClose={() => setBreathOpen(false)} />
+                )}
                 {assistantOpen && (
                   <OfflineAssistantModal
                     open={assistantOpen}
@@ -861,9 +925,15 @@ const SanctuaryShell: React.FC = () => {
                     onNavigate={(r, h) => navigateTo(r, h)}
                   />
                 )}
-                {backupOpen && <BackupHubModal open={backupOpen} onClose={() => setBackupOpen(false)} />}
-                {rewardOpen && <RewardStoreModal open={rewardOpen} onClose={() => setRewardOpen(false)} />}
-                {feedOpen && <EcosystemFeedModal open={feedOpen} onClose={() => setFeedOpen(false)} />}
+                {backupOpen && (
+                  <BackupHubModal open={backupOpen} onClose={() => setBackupOpen(false)} />
+                )}
+                {rewardOpen && (
+                  <RewardStoreModal open={rewardOpen} onClose={() => setRewardOpen(false)} />
+                )}
+                {feedOpen && (
+                  <EcosystemFeedModal open={feedOpen} onClose={() => setFeedOpen(false)} />
+                )}
                 {toolkitOpen && (
                   <RealLifeToolkitModal
                     open={toolkitOpen}
@@ -877,7 +947,7 @@ const SanctuaryShell: React.FC = () => {
                   <CommandPaletteModal
                     open={paletteOpen}
                     onClose={() => setPaletteOpen(false)}
-                    onNavigate={(r, h, m) => navigateTo(r, h, m)}
+                    onNavigate={(r, h, m, sec, lib) => navigateTo(r, h, m, sec, lib)}
                     onOpenToolkit={openToolkit}
                     onOpenBreathPacer={() => setBreathOpen(true)}
                     onOpenBackupHub={() => setBackupOpen(true)}

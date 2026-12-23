@@ -39,10 +39,38 @@ export interface FidelityEntry {
 export const ROUTE_FIDELITY_MAP: Record<SanctuaryRouteId, FidelityEntry> = {
   today: {
     key: 'today',
-    label: 'Today / Home',
+    label: 'Today',
     tier: 'simulated',
     summary: 'React UI mirroring Android Today tabs (Now / Agenda / Pulse / Hubs) with exact Color.kt tokens.',
     androidDifference: 'Android uses Jetpack Compose LazyColumn, WindowInsets, and Room v5 StateFlow.',
+  },
+  plan: {
+    key: 'plan',
+    label: 'Plan',
+    tier: 'simulated',
+    summary: 'Unified Web planning workspace coordinating goals, roadmaps, horizons, systems, habits & time blocks.',
+    androidDifference: 'Android includes standalone ConnectedGoal/ConnectedTask tables and native routine queues.',
+  },
+  learn: {
+    key: 'learn',
+    label: 'Learn',
+    tier: 'simulated',
+    summary: 'Structured Web learning hub unifying 16 Whole-Life domains, courses, .clx packs, voice practice, finance literacy & recall.',
+    androidDifference: 'Android adds native MediaPlayer speech pipelines and Room-backed offline media caching.',
+  },
+  vault: {
+    key: 'vault',
+    label: 'Vault',
+    tier: 'simulated',
+    summary: 'Personal records space for journal reflections, Things Learned, saved resources & Mind Map in browser localStorage.',
+    androidDifference: 'Android encrypts journal records with Keystore AES-256-GCM and adds Fieldbook & Life Atlas databases.',
+  },
+  you: {
+    key: 'you',
+    label: 'You',
+    tier: 'simulated',
+    summary: 'Personal profile, whole-life overview, Insights, Money, Body & Virtues, plus Web Settings, AI Hub, Plugins & Backups.',
+    androidDifference: 'Android enforces Biometric/PIN locks, WorkManager alarms, and SAF DocumentsUI backups.',
   },
   timeblocking: {
     key: 'timeblocking',
@@ -53,23 +81,23 @@ export const ROUTE_FIDELITY_MAP: Record<SanctuaryRouteId, FidelityEntry> = {
   },
   growth: {
     key: 'growth',
-    label: 'Growth Hubs',
+    label: 'Legacy Growth Alias',
     tier: 'simulated',
-    summary: 'Interactive React equivalents for all 13 Growth sub-hubs using synthetic sample data.',
-    androidDifference: 'Android uses Jetpack Compose screens, Room v5 tables, and native audio/media APIs.',
+    summary: 'Redirects cleanly into canonical Plan, Learn, Vault, or You sub-sections.',
+    androidDifference: 'Retained on Web only as a backward-compatible route alias.',
   },
   insights: {
     key: 'insights',
     label: 'Insights & Analytics',
     tier: 'simulated',
-    summary: 'Interactive charts and adherence views computed from local companion state.',
+    summary: 'Interactive charts and adherence views inside You.',
     androidDifference: 'Android reads mirrored Room v5 entities and renders native Compose Canvas charts.',
   },
   reflect: {
     key: 'reflect',
     label: 'Reflect & Journal',
     tier: 'simulated',
-    summary: 'Interactive journaling, CBT reframe, and folders stored in browser localStorage only.',
+    summary: 'Interactive journaling, CBT reframe, and folders inside Vault (browser localStorage only).',
     androidDifference: 'Android encrypts journal state inside Room v5 + AES-256-GCM Keystore backups.',
   },
   urge: {
@@ -156,9 +184,9 @@ export const PLATFORM_CAPABILITY_MATRIX: FidelityEntry[] = [
   },
   {
     key: 'nav_shell',
-    label: 'Navigation Structure & Mobile Bottom Bar',
+    label: '5-Destination Navigation (Today · Plan · Learn · Vault · You)',
     tier: 'shared-code',
-    summary: 'Matches Android routes and bottom bar tabs (Home, Plan, +, Growth, Insights) inside phone viewport iframe.',
+    summary: 'Matches Android 5-destination architecture (Today, Plan, Learn, Vault, You) with Quick Add kept outside primary nav tabs.',
     androidDifference: 'Android uses Navigation Compose back stack, edge-to-edge WindowInsets, and predictive back gestures.',
   },
   {

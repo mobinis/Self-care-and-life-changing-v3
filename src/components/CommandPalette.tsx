@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { LIFE_SKILL_PLAYBOOKS } from '../data/lifeSkillsPlaybook';
+import { sanitizeClxLibraryState } from '../engines/clxLearningEngine';
 import {
   searchCommandItems,
   type CommandGroupId,
@@ -24,7 +25,13 @@ const GROUP_ORDER: CommandGroupId[] = ['Actions', 'Playbook', 'Navigate', 'Your 
 export const CommandPaletteModal: React.FC<{
   open: boolean;
   onClose: () => void;
-  onNavigate: (route: SanctuaryRouteId, hub?: GrowthHubId, tbMode?: TimeBlockingModeId) => void;
+  onNavigate: (
+    route: SanctuaryRouteId,
+    hub?: GrowthHubId,
+    tbMode?: TimeBlockingModeId,
+    section?: string,
+    libraryTab?: 'books' | 'videos' | 'clx' | 'voice'
+  ) => void;
   onOpenToolkit: (tab: ToolkitTabId, playbookId?: string) => void;
   onOpenBreathPacer: () => void;
   onOpenBackupHub: () => void;
@@ -70,8 +77,31 @@ export const CommandPaletteModal: React.FC<{
           name: v.name,
           status: v.status,
         })),
+        roadmapGoals: state.roadmapGoals,
+        measurableTargets: state.measurableTargets,
+        explorations: state.explorationItems,
+        videoCourses: state.videoResources,
+        clxPackages: Object.values(sanitizeClxLibraryState(state.clxLibrary).packages).map((pkg) => ({
+          id: pkg.manifest.packageId,
+          title: pkg.manifest.title,
+          subtitle: pkg.manifest.subtitle,
+        })),
       }),
-    [query, state.nodes, state.timeBlocks, state.systems, state.learnedItems, state.bookResources, state.jr, state.moneyPillar?.ventures]
+    [
+      query,
+      state.nodes,
+      state.timeBlocks,
+      state.systems,
+      state.learnedItems,
+      state.bookResources,
+      state.jr,
+      state.moneyPillar?.ventures,
+      state.roadmapGoals,
+      state.measurableTargets,
+      state.explorationItems,
+      state.videoResources,
+      state.clxLibrary?.packages,
+    ]
   );
 
   useEffect(() => {
@@ -84,7 +114,13 @@ export const CommandPaletteModal: React.FC<{
     onClose();
     switch (item.action.kind) {
       case 'route':
-        onNavigate(item.action.route, item.action.hub, item.action.tbMode);
+        onNavigate(
+          item.action.route,
+          item.action.hub,
+          item.action.tbMode,
+          item.action.section,
+          item.action.libraryTab
+        );
         break;
       case 'toolkit':
         onOpenToolkit(item.action.tab, item.action.playbookId);
@@ -166,7 +202,7 @@ export const CommandPaletteModal: React.FC<{
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Jump to a tool, playbook script, habit, note, or hub..."
+            placeholder="Search Today, Plan, Learn, Vault, You, habits, goals, books, notes..."
             className="min-w-0 flex-1 bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-3)] focus:outline-none"
           />
           <button
@@ -186,7 +222,7 @@ export const CommandPaletteModal: React.FC<{
                 Nothing matched &ldquo;{query}&rdquo;
               </p>
               <p className="mt-1 text-xs text-[var(--text-2)]">
-                Try searching for sleep, boundary, brain dump, journal, or recall.
+                Try searching for sleep, boundary, brain dump, roadmap, journal, or recall.
               </p>
             </div>
           ) : (
@@ -242,9 +278,14 @@ export const CommandPaletteModal: React.FC<{
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[var(--line)] bg-[var(--surface-sunken)]/55 px-4 py-2 text-[11px] text-[var(--text-3)]">
-          <span>Use arrow keys &amp; Enter to jump</span>
-          <span className="font-mono-num">Esc to close</span>
+        <div className="space-y-1 border-t border-[var(--line)] bg-[var(--surface-sunken)]/55 px-4 py-2 text-[11px] text-[var(--text-3)]">
+          <div className="flex items-center justify-between">
+            <span>Use arrow keys &amp; Enter to jump</span>
+            <span className="font-mono-num">Esc to close</span>
+          </div>
+          <p className="text-[10px]">
+            Indexes local Web state only (Fieldbook, Life Atlas &amp; encrypted Android vault stay native-only).
+          </p>
         </div>
       </div>
     </div>

@@ -169,7 +169,7 @@ export const InsightsView: React.FC<{
               <div className="flex flex-wrap gap-2 border-t border-[var(--line)] pt-3">
                 <button
                   type="button"
-                  onClick={() => onNavigate('reflect')}
+                  onClick={() => onNavigate('vault')}
                   className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
                 >
                   <BookMarked className="h-3.5 w-3.5 text-[var(--ember-text)]" />
@@ -329,7 +329,7 @@ export const InsightsView: React.FC<{
                 </div>
                 <button
                   type="button"
-                  onClick={() => onNavigate('growth')}
+                  onClick={() => onNavigate('learn')}
                   className="min-h-[34px] shrink-0 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)]"
                 >
                   Explore 16 Domains

@@ -66,22 +66,61 @@ test('searchCommandItems finds all dynamic user entities and excludes non-active
 
   const systemRes = searchCommandItems(buildFixtureInput({ query: 'Quiet Shutdown Protocol' }));
   assert.equal(systemRes[0]?.id, 'sys-sys1');
+  assert.deepEqual(systemRes[0]?.action, {
+    kind: 'route',
+    route: 'plan',
+    section: 'systems',
+    hub: 'systems',
+  });
+
+  const goalRes = searchCommandItems(
+    buildFixtureInput({
+      query: 'Ship v2 Launch',
+      roadmapGoals: [{ id: 'g1', title: 'Ship v2 Launch', horizon: '90d', status: 'active' }],
+    })
+  );
+  assert.equal(goalRes[0]?.id, 'goal-g1');
+  assert.equal(goalRes[0]?.action.kind === 'route' ? goalRes[0].action.route : '', 'plan');
 
   const recallRes = searchCommandItems(buildFixtureInput({ query: 'Spaced Retrieval Curve' }));
   assert.equal(recallRes[0]?.id, 'lrn-lr1');
+  assert.equal(recallRes[0]?.action.kind === 'route' ? recallRes[0].action.route : '', 'vault');
 
   const bookRes = searchCommandItems(buildFixtureInput({ query: 'Make It Stick' }));
   assert.equal(bookRes[0]?.id, 'bk-bk1');
+  assert.equal(bookRes[0]?.action.kind === 'route' ? bookRes[0].action.route : '', 'learn');
+
+  const clxRes = searchCommandItems(
+    buildFixtureInput({
+      query: 'Cognitive Hygiene Pack',
+      clxPackages: [{ id: 'pkg1', title: 'Cognitive Hygiene Pack', subtitle: '4 core units' }],
+    })
+  );
+  assert.equal(clxRes[0]?.id, 'clx-pkg1');
+  assert.equal(clxRes[0]?.action.kind === 'route' ? clxRes[0].action.libraryTab : '', 'clx');
 
   const activeJournalRes = searchCommandItems(buildFixtureInput({ query: 'writing flow' }));
   assert.equal(activeJournalRes[0]?.id, 'jr-jr1');
+  assert.equal(activeJournalRes[0]?.action.kind === 'route' ? activeJournalRes[0].action.route : '', 'vault');
 
   const archivedJournalRes = searchCommandItems(buildFixtureInput({ query: 'Archived secret draft' }));
   assert.equal(archivedJournalRes.length, 0);
 });
 
+test('searchCommandItems exposes all 5 primary destinations and aligns static targets', () => {
+  const defaults = searchCommandItems(buildFixtureInput({ query: '' }));
+  const ids = new Set(defaults.map((i) => i.id));
+  for (const id of ['nav-today', 'nav-plan', 'nav-learn', 'nav-vault', 'nav-you']) {
+    assert.ok(ids.has(id), `Expected default palette to include ${id}`);
+  }
+  const hasLegacyGrowthTarget = STATIC_COMMAND_ITEMS.some(
+    (item) => item.action.kind === 'route' && item.action.route === 'growth'
+  );
+  assert.equal(hasLegacyGrowthTarget, false);
+});
+
 test('searchCommandItems enforces limit parameter and supports multi-token AND filtering', () => {
-  const multiToken = searchCommandItems(buildFixtureInput({ query: 'backup offline' }));
+  const multiToken = searchCommandItems(buildFixtureInput({ query: 'backup localstorage' }));
   assert.ok(multiToken.some((i) => i.id === 'act-backup'));
 
   const noMatch = searchCommandItems(buildFixtureInput({ query: 'backup nonexistenttokenxyz' }));

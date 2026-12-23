@@ -7,8 +7,19 @@ export type ThemePresetId =
 
 export type LayoutDensityId = 'compact' | 'comfortable' | 'spacious';
 
+export type PrimaryDestinationId = 'today' | 'plan' | 'learn' | 'vault' | 'you';
+
+export type PlanSectionId = 'overview' | 'timeblocking' | 'roadmap' | 'systems' | 'targets';
+export type LearnSectionId = 'continue' | 'domains' | 'courses' | 'finance' | 'resources';
+export type VaultSectionId = 'journal' | 'knowledge' | 'resources' | 'records' | 'mindmap';
+export type YouSectionId = 'overview' | 'insights' | 'money' | 'body' | 'settings';
+
 export type SanctuaryRouteId =
   | 'today'
+  | 'plan'
+  | 'learn'
+  | 'vault'
+  | 'you'
   | 'timeblocking'
   | 'growth'
   | 'insights'

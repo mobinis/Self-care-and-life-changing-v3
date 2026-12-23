@@ -569,7 +569,7 @@ export const TodayView: React.FC<{
                   </div>
                   <button
                     type="button"
-                    onClick={() => onNavigate('growth', 'systems')}
+                    onClick={() => onNavigate('plan', 'systems')}
                     className="whitespace-nowrap text-xs font-semibold text-[var(--ember-text)]"
                   >
                     All Systems →
@@ -1064,10 +1064,10 @@ export const TodayView: React.FC<{
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate('reflect')}
+                  onClick={() => onNavigate('vault')}
                   className="flex h-9 items-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-2.5 text-xs font-semibold"
                 >
-                  <BookMarked className="h-3.5 w-3.5" /> Reflect
+                  <BookMarked className="h-3.5 w-3.5" /> Vault
                 </button>
               </div>
             </section>
@@ -1130,7 +1130,7 @@ export const TodayView: React.FC<{
               </div>
               <button
                 type="button"
-                onClick={() => onNavigate('growth', 'lab')}
+                onClick={() => onNavigate('plan', 'lab')}
                 className="text-xs font-semibold text-[var(--ember-text)]"
               >
                 Open →
@@ -1166,7 +1166,7 @@ export const TodayView: React.FC<{
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => onNavigate('growth', 'recall')}
+                onClick={() => onNavigate('vault', 'recall')}
                 className="cairn-sunken p-2.5 text-left hover:border-[var(--ember)]"
               >
                 <p className="text-xs font-semibold text-[var(--text)]">Feynman Review</p>
@@ -1229,11 +1229,11 @@ export const TodayView: React.FC<{
               {[
                 { label: 'Money & Ventures', sub: 'Cash flow, skills & ventures', icon: Landmark, onClick: () => onNavigate('money') },
                 { label: 'AI Hub V3', sub: 'Harness, squads & MCP', icon: Bot, onClick: () => onNavigate('ai_hub') },
-                { label: 'Feynman Recall', sub: `${dueRecallCount} due today`, icon: Brain, onClick: () => onNavigate('growth', 'recall') },
-                { label: 'Transformation', sub: `${activeCycles} active cycle(s)`, icon: Sparkles, onClick: () => onNavigate('growth', 'studio') },
-                { label: 'Life Domains', sub: '16 whole-life areas & lessons', icon: Compass, onClick: () => onNavigate('growth', 'domains') },
-                { label: 'Calisthenics', sub: 'Movement & PR vault', icon: Dumbbell, onClick: () => onNavigate('growth', 'body') },
-                { label: 'Reflections', sub: `${state.jr.length} journal note(s)`, icon: BookMarked, onClick: () => onNavigate('reflect') },
+                { label: 'Feynman Recall', sub: `${dueRecallCount} due today`, icon: Brain, onClick: () => onNavigate('vault', 'recall') },
+                { label: 'Transformation', sub: `${activeCycles} active cycle(s)`, icon: Sparkles, onClick: () => onNavigate('plan', 'studio') },
+                { label: 'Life Domains', sub: '16 whole-life areas & lessons', icon: Compass, onClick: () => onNavigate('learn', 'domains') },
+                { label: 'Calisthenics', sub: 'Movement & PR vault', icon: Dumbbell, onClick: () => onNavigate('you', 'body') },
+                { label: 'Reflections', sub: `${state.jr.length} journal note(s)`, icon: BookMarked, onClick: () => onNavigate('vault') },
               ].map((tile) => {
                 const Icon = tile.icon;
                 return (
@@ -1267,7 +1267,7 @@ export const TodayView: React.FC<{
                   </div>
                   <button
                     type="button"
-                    onClick={() => onNavigate('growth', 'domains')}
+                    onClick={() => onNavigate('learn', 'domains')}
                     className="shrink-0 rounded-[var(--radius-small)] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ember-text)]"
                   >
                     Open Domains →

@@ -90,7 +90,18 @@ export const GrowthView: React.FC<{
   onChangeHub: (h: GrowthHubId) => void;
   onJumpToSkyCalendar: () => void;
   onNavigateRoute?: (route: SanctuaryRouteId) => void;
-}> = ({ hub, onChangeHub, onJumpToSkyCalendar, onNavigateRoute }) => {
+  embeddedHeader?: boolean;
+  initialLibraryTab?: 'books' | 'videos' | 'clx' | 'voice';
+  initialLabTab?: 'targets' | 'skills' | 'digital' | 'impact';
+}> = ({
+  hub,
+  onChangeHub,
+  onJumpToSkyCalendar,
+  onNavigateRoute,
+  embeddedHeader = true,
+  initialLibraryTab,
+  initialLabTab,
+}) => {
   const {
     state,
     logHabit,
@@ -143,7 +154,12 @@ export const GrowthView: React.FC<{
   const [showAllAreas, setShowAllAreas] = useState(false);
 
   // Progression Lab sub-tab (matching Native ProgressionLabOverhaul.kt)
-  const [labTab, setLabTab] = useState<'targets' | 'skills' | 'digital' | 'impact'>('targets');
+  const [labTab, setLabTab] = useState<'targets' | 'skills' | 'digital' | 'impact'>(
+    initialLabTab ?? 'targets'
+  );
+  React.useEffect(() => {
+    if (initialLabTab) setLabTab(initialLabTab);
+  }, [initialLabTab]);
 
   // Domains & Transformation state
   const [selectedDomainId, setSelectedDomainId] = useState<string>(
@@ -198,7 +214,12 @@ export const GrowthView: React.FC<{
   const [deedRecipient, setDeedRecipient] = useState('');
 
   // Library (Books, Video Courses, .clx Packs & Local Voice Practice)
-  const [libraryTab, setLibraryTab] = useState<'books' | 'videos' | 'clx' | 'voice'>('books');
+  const [libraryTab, setLibraryTab] = useState<'books' | 'videos' | 'clx' | 'voice'>(
+    initialLibraryTab ?? 'books'
+  );
+  React.useEffect(() => {
+    if (initialLibraryTab) setLibraryTab(initialLibraryTab);
+  }, [initialLibraryTab]);
   const [bookTitle, setBookTitle] = useState('');
   const [bookAuthor, setBookAuthor] = useState('');
   const [bookPages, setBookPages] = useState(240);
@@ -302,6 +323,7 @@ export const GrowthView: React.FC<{
         onClose={() => setWorkoutOpen(false)}
       />
       {/* 1. Native Life Systems Header + 6 Quick Tabs + Collapsible "All Areas (13)" Drawer */}
+      {embeddedHeader && (
       <section className="cairn-card space-y-2.5 !p-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -437,6 +459,7 @@ export const GrowthView: React.FC<{
           </div>
         )}
       </section>
+      )}
 
       {/* ==================== HUB: TRANSFORMATION STUDIO (INTENTIONAL LIFE ARCHITECT) ==================== */}
       {hub === 'studio' && (() => {

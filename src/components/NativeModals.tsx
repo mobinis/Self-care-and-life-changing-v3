@@ -117,7 +117,7 @@ export const SpeedDialAndCaptureModal: React.FC<{
             type="button"
             onClick={() => {
               onClose();
-              onNavigate('reflect');
+              onNavigate('vault');
             }}
             className="flex min-h-[46px] flex-col items-center justify-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 py-1.5 text-[11px] font-semibold text-[var(--text)]"
           >
@@ -474,7 +474,7 @@ export const OfflineAssistantModal: React.FC<{
               type="button"
               onClick={() => {
                 onClose();
-                onNavigate('growth', 'studio');
+                onNavigate('plan', 'studio');
               }}
               className="flex min-h-[36px] items-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] px-3 text-xs font-semibold"
             >
@@ -488,7 +488,7 @@ export const OfflineAssistantModal: React.FC<{
             type="button"
             onClick={() => {
               onClose();
-              onNavigate('growth', 'recall');
+              onNavigate('vault', 'recall');
             }}
             className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-xs font-semibold"
           >

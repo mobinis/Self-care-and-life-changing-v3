@@ -11,7 +11,14 @@ export interface CommandPaletteItem {
   subtitle: string;
   keywords?: string;
   action:
-    | { kind: 'route'; route: SanctuaryRouteId; hub?: GrowthHubId; tbMode?: TimeBlockingModeId }
+    | {
+        kind: 'route';
+        route: SanctuaryRouteId;
+        hub?: GrowthHubId;
+        tbMode?: TimeBlockingModeId;
+        section?: string;
+        libraryTab?: 'books' | 'videos' | 'clx' | 'voice';
+      }
     | { kind: 'toolkit'; tab: 'dump' | 'matrix' | 'reset' | 'decide' | 'playbook'; playbookId?: string }
     | { kind: 'breath' }
     | { kind: 'mvd' }
@@ -31,6 +38,11 @@ export interface CommandSearchInput {
   journals: Array<{ id: string; t: string; d: string; folder?: string }>;
   playbooks: LifeSkillPlaybook[];
   ventures?: Array<{ id: string; name: string; status: string }>;
+  roadmapGoals?: Array<{ id: string; title: string; horizon: string; status: string }>;
+  measurableTargets?: Array<{ id: string; title: string; unit: string; currentValue: number; targetValue: number }>;
+  explorations?: Array<{ id: string; title: string; status: string }>;
+  videoCourses?: Array<{ id: string; title: string; instructor: string }>;
+  clxPackages?: Array<{ id: string; title: string; subtitle: string }>;
 }
 
 export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
@@ -87,8 +99,8 @@ export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
     id: 'act-capture',
     group: 'Actions',
     title: 'Quick Capture',
-    subtitle: 'Add a habit, block, note, or recall card',
-    keywords: 'new create add',
+    subtitle: 'Add a habit, block, horizon, or note',
+    keywords: 'new create add quick add',
     action: { kind: 'quick_capture' },
   },
   {
@@ -111,7 +123,7 @@ export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
     id: 'act-backup',
     group: 'Actions',
     title: 'Export & Backups',
-    subtitle: 'Save or restore your offline archive',
+    subtitle: 'Save or restore your localStorage archive',
     keywords: 'json data export import privacy',
     action: { kind: 'backup' },
   },
@@ -124,37 +136,86 @@ export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
     action: { kind: 'rewards' },
   },
 
-  // Navigation Hubs
-  { id: 'nav-today', group: 'Navigate', title: 'Today', subtitle: 'Daily anchors, rhythm & calm focus', action: { kind: 'route', route: 'today' } },
+  // 5 Primary Destinations + Child Routes
+  {
+    id: 'nav-today',
+    group: 'Navigate',
+    title: 'Today',
+    subtitle: 'Daily anchors, rhythm & calm focus',
+    keywords: 'home now agenda pulse',
+    action: { kind: 'route', route: 'today' },
+  },
+  {
+    id: 'nav-plan',
+    group: 'Navigate',
+    title: 'Plan Workspace',
+    subtitle: 'Goals, roadmaps, horizons, systems & time blocks',
+    keywords: 'plan roadmap horizons systems targets priorities',
+    action: { kind: 'route', route: 'plan', section: 'overview' },
+  },
+  {
+    id: 'nav-learn',
+    group: 'Navigate',
+    title: 'Learn Workspace',
+    subtitle: 'Whole-life domains, .clx packs, courses, finance & recall',
+    keywords: 'learn study curriculum voice practice courses',
+    action: { kind: 'route', route: 'learn', section: 'continue' },
+  },
+  {
+    id: 'nav-vault',
+    group: 'Navigate',
+    title: 'Vault Workspace',
+    subtitle: 'Journal, Things Learned, saved resources & Mind Map',
+    keywords: 'vault reflect notes archive mind map records',
+    action: { kind: 'route', route: 'vault', section: 'journal' },
+  },
+  {
+    id: 'nav-you',
+    group: 'Navigate',
+    title: 'You Workspace',
+    subtitle: 'Profile, domains, insights, money, body, settings & tools',
+    keywords: 'you profile account preferences configuration',
+    action: { kind: 'route', route: 'you', section: 'overview' },
+  },
+
+  // Plan Child Tools
   { id: 'nav-tb-today', group: 'Navigate', title: 'Time Block — Day Canvas', subtitle: 'Sky Calendar & live timeline', action: { kind: 'route', route: 'timeblocking', tbMode: 'today' } },
   { id: 'nav-tb-plan', group: 'Navigate', title: 'Time Block — Horizon Plan', subtitle: 'Week & month planning canvas', action: { kind: 'route', route: 'timeblocking', tbMode: 'plan' } },
   { id: 'nav-tb-now', group: 'Navigate', title: 'Time Block — Focus Timer', subtitle: 'Single-task active session view', action: { kind: 'route', route: 'timeblocking', tbMode: 'now' } },
-  { id: 'nav-reflect', group: 'Navigate', title: 'Reflect & Journal', subtitle: 'Quiet writing desk & CBT reframing', action: { kind: 'route', route: 'reflect' } },
-  { id: 'nav-insights', group: 'Navigate', title: 'Insights', subtitle: '14-week heatmap, radar & follow-through', action: { kind: 'route', route: 'insights' } },
-  { id: 'nav-ai-hub', group: 'Navigate', title: 'AI Hub & Harness V3', subtitle: 'Agent, squads, OpenRouter PKCE, MCP tools & queue', keywords: 'ai bot mcp oauth openrouter squad harness opencode', action: { kind: 'route', route: 'ai_hub' } },
-  { id: 'nav-urge', group: 'Navigate', title: 'Urge Surfing & Anti-Goals', subtitle: 'Wave timer & protective boundaries', action: { kind: 'route', route: 'urge' } },
-  { id: 'nav-reminders', group: 'Navigate', title: 'Alarms & Quiet Hours', subtitle: 'Schedules, exact alarms & wind-down rules', action: { kind: 'route', route: 'reminders' } },
-  { id: 'nav-settings', group: 'Navigate', title: 'Settings', subtitle: 'Themes, pace limits & privacy defaults', action: { kind: 'route', route: 'settings' } },
-  { id: 'nav-plugins', group: 'Navigate', title: 'Plugins & Add-ons', subtitle: 'Offline declarative workflows', action: { kind: 'route', route: 'plugins' } },
+  { id: 'hub-systems', group: 'Navigate', title: 'Life Systems (Plan)', subtitle: 'Repeatable methods & contingencies', action: { kind: 'route', route: 'plan', section: 'systems', hub: 'systems' } },
+  { id: 'hub-roadmap', group: 'Navigate', title: 'Roadmap (Plan)', subtitle: '30d, 90d & yearly milestones', action: { kind: 'route', route: 'plan', section: 'roadmap', hub: 'roadmap' } },
+  { id: 'hub-studio', group: 'Navigate', title: 'Transformation Cycles (Plan)', subtitle: 'Focus cycles & whole-life domain balance', action: { kind: 'route', route: 'plan', section: 'roadmap', hub: 'studio' } },
+  { id: 'hub-lab', group: 'Navigate', title: 'Targets & Progression Lab (Plan)', subtitle: 'Targets, wellbeing & planning reviews', action: { kind: 'route', route: 'plan', section: 'targets', hub: 'lab' } },
 
-  // Growth Sub-Hubs
-  { id: 'hub-systems', group: 'Navigate', title: 'Life Systems', subtitle: 'Repeatable methods & contingencies', action: { kind: 'route', route: 'growth', hub: 'systems' } },
-  { id: 'hub-domains', group: 'Navigate', title: '16 Whole-Life Domains', subtitle: 'Scorecards, curriculum, checks & IF-THEN cues', action: { kind: 'route', route: 'growth', hub: 'domains' } },
-  { id: 'hub-roadmap', group: 'Navigate', title: 'Roadmap', subtitle: '30d, 90d & yearly milestones', action: { kind: 'route', route: 'growth', hub: 'roadmap' } },
-  { id: 'hub-recall', group: 'Navigate', title: 'Feynman Recall', subtitle: 'Teach-back lenses & confidence check', action: { kind: 'route', route: 'growth', hub: 'recall' } },
-  { id: 'hub-learned', group: 'Navigate', title: 'Things I Learned', subtitle: 'Spaced repetition retrieval deck', action: { kind: 'route', route: 'growth', hub: 'things_learned' } },
-  { id: 'hub-library', group: 'Navigate', title: 'Library', subtitle: 'Books, chapters, quotes & courses', action: { kind: 'route', route: 'growth', hub: 'library' } },
-  { id: 'hub-body', group: 'Navigate', title: 'Calisthenics & Body', subtitle: 'Movement readiness & workout player', action: { kind: 'route', route: 'growth', hub: 'body' } },
-  { id: 'hub-mindmap', group: 'Navigate', title: 'Mind Map Studio', subtitle: 'Visual concept links & systems map', action: { kind: 'route', route: 'growth', hub: 'mindmap' } },
-  { id: 'hub-studio', group: 'Navigate', title: 'Transformation Studio', subtitle: 'Focus cycles & whole-life balance radar', action: { kind: 'route', route: 'growth', hub: 'studio' } },
-  { id: 'hub-lab', group: 'Navigate', title: 'Progression Lab', subtitle: 'Targets, wellbeing & relationships', action: { kind: 'route', route: 'growth', hub: 'lab' } },
-  { id: 'hub-exploration', group: 'Navigate', title: 'Explorations', subtitle: '7-day micro-pilots & curiosity', action: { kind: 'route', route: 'growth', hub: 'exploration' } },
-  { id: 'hub-compounding', group: 'Navigate', title: 'Compounding', subtitle: 'Long-horizon habit slope', action: { kind: 'route', route: 'growth', hub: 'compounding' } },
-  { id: 'hub-virtues', group: 'Navigate', title: 'Franklin Virtues', subtitle: 'Weekly focus & 13 character checks', action: { kind: 'route', route: 'growth', hub: 'virtues' } },
+  // Learn Sub-Sections
+  { id: 'hub-domains', group: 'Navigate', title: '16 Whole-Life Domains (Learn)', subtitle: 'Scorecards, curriculum, checks & IF-THEN cues', action: { kind: 'route', route: 'learn', section: 'domains', hub: 'domains' } },
+  { id: 'hub-clx', group: 'Navigate', title: '.clx Learning Studio (Learn)', subtitle: 'Modular offline courses & timestamp notes', keywords: 'clx packages modules courses', action: { kind: 'route', route: 'learn', section: 'courses', libraryTab: 'clx' } },
+  { id: 'hub-voice', group: 'Navigate', title: 'English Voice Practice Studio (Learn)', subtitle: 'Speaking prompts, shadowing & fluency practice', keywords: 'english speech speaking pronunciation', action: { kind: 'route', route: 'learn', section: 'courses', libraryTab: 'voice' } },
+  { id: 'hub-library', group: 'Navigate', title: 'Library — Books & Notes (Learn)', subtitle: 'Books, chapters, quotes & courses', action: { kind: 'route', route: 'learn', section: 'resources', libraryTab: 'books', hub: 'library' } },
+  { id: 'hub-exploration', group: 'Navigate', title: 'Explorations & Micro-Pilots (Learn)', subtitle: '7-day micro-pilots & curiosity', action: { kind: 'route', route: 'learn', section: 'resources', hub: 'exploration' } },
+  { id: 'nav-money-learn', group: 'Navigate', title: 'Financial Literacy Curriculum (Learn)', subtitle: '7 practical money tracks & self-checks', keywords: 'money literacy tracks budget curriculum', action: { kind: 'route', route: 'learn', section: 'finance' } },
+
+  // Vault Sub-Sections
+  { id: 'nav-reflect', group: 'Navigate', title: 'Reflect & Journal (Vault)', subtitle: 'Quiet writing desk & CBT reframing', action: { kind: 'route', route: 'vault', section: 'journal' } },
+  { id: 'hub-learned', group: 'Navigate', title: 'Things I Learned (Vault)', subtitle: 'Spaced repetition retrieval deck & quotes', action: { kind: 'route', route: 'vault', section: 'knowledge', hub: 'things_learned' } },
+  { id: 'nav-vault-resources', group: 'Navigate', title: 'Saved Resources (Vault)', subtitle: 'Books, courses & .clx resource index', action: { kind: 'route', route: 'vault', section: 'resources' } },
+  { id: 'hub-recall', group: 'Navigate', title: 'Feynman Recall (Vault)', subtitle: 'Teach-back lenses & confidence check', action: { kind: 'route', route: 'vault', section: 'records', hub: 'recall' } },
+  { id: 'hub-mindmap', group: 'Navigate', title: 'Mind Map Studio (Vault)', subtitle: 'Visual concept links & systems map', action: { kind: 'route', route: 'vault', section: 'mindmap', hub: 'mindmap' } },
+
+  // You Sub-Sections & Tools
+  { id: 'nav-insights', group: 'Navigate', title: 'Insights (You)', subtitle: '14-week heatmap, radar & follow-through', action: { kind: 'route', route: 'you', section: 'insights' } },
+  { id: 'hub-compounding', group: 'Navigate', title: 'Compounding (You)', subtitle: 'Long-horizon habit slope & trends', action: { kind: 'route', route: 'you', section: 'insights' } },
+  { id: 'hub-body', group: 'Navigate', title: 'Calisthenics & Body (You)', subtitle: 'Movement readiness & workout player', action: { kind: 'route', route: 'you', section: 'body', hub: 'body' } },
+  { id: 'hub-virtues', group: 'Navigate', title: 'Franklin Virtues (You)', subtitle: 'Weekly focus & 13 character checks', action: { kind: 'route', route: 'you', section: 'body', hub: 'virtues' } },
+  { id: 'nav-ai-hub', group: 'Navigate', title: 'AI Hub & Harness V3 (You)', subtitle: 'Agent, squads, OpenRouter PKCE, MCP tools & queue', keywords: 'ai bot mcp oauth openrouter squad harness opencode', action: { kind: 'route', route: 'ai_hub' } },
+  { id: 'nav-urge', group: 'Navigate', title: 'Urge Surfing & Anti-Goals (You)', subtitle: 'Wave timer & protective boundaries', action: { kind: 'route', route: 'urge' } },
+  { id: 'nav-reminders', group: 'Navigate', title: 'Alarms & Quiet Hours (You)', subtitle: 'Schedules & wind-down preview (OS alarms are Android-only)', action: { kind: 'route', route: 'reminders' } },
+  { id: 'nav-settings', group: 'Navigate', title: 'Settings (You)', subtitle: 'Themes, pace limits & privacy defaults', action: { kind: 'route', route: 'settings' } },
+  { id: 'nav-plugins', group: 'Navigate', title: 'Plugins & Add-ons (You)', subtitle: 'Offline declarative workflows & .cxext studio', action: { kind: 'route', route: 'plugins' } },
   {
     id: 'nav-money',
     group: 'Navigate',
-    title: 'Money & Venture Pillar',
+    title: 'Money & Venture Pillar (You)',
     subtitle: 'Cash flow, runway, skills, earning paths & ventures',
     keywords: 'money finance budget runway freelance agency saas affiliate ecommerce investing unit economics',
     action: { kind: 'route', route: 'money' },
@@ -175,7 +236,7 @@ export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
     keywords: `${dom.shortTitle} ${dom.pillarGroup} whole-life domain ${dom.microChallengeTitle}`,
     action: dom.linkedRoute
       ? ({ kind: 'route', route: dom.linkedRoute } as const)
-      : ({ kind: 'route', route: 'growth', hub: 'domains' } as const),
+      : ({ kind: 'route', route: 'learn', section: 'domains', hub: 'domains' } as const),
   })),
 ];
 
@@ -212,11 +273,12 @@ export function searchCommandItems(input: CommandSearchInput, limit = 24): Comma
   }));
 
   if (!q) {
-    // Calm default view: top actions + core hubs + featured playbooks
+    // Calm default view: top actions + 5 destinations + featured playbooks
+    const primaryDestIds = new Set(['nav-today', 'nav-plan', 'nav-learn', 'nav-vault', 'nav-you', 'nav-tb-today']);
     return [
       ...STATIC_COMMAND_ITEMS.slice(0, 7),
       ...playbookItems.slice(0, 4),
-      ...STATIC_COMMAND_ITEMS.filter((i) => i.group === 'Navigate').slice(0, 6),
+      ...STATIC_COMMAND_ITEMS.filter((i) => primaryDestIds.has(i.id)),
     ];
   }
 
@@ -227,7 +289,7 @@ export function searchCommandItems(input: CommandSearchInput, limit = 24): Comma
       group: 'Your Life' as const,
       title: b.title,
       subtitle: `${b.completed ? 'Completed block' : 'Time block'} · ${b.date}${b.scheduledTime ? ` at ${b.scheduledTime}` : ''}`,
-      keywords: 'schedule calendar task block',
+      keywords: 'schedule calendar task block plan',
       action: { kind: 'route' as const, route: 'timeblocking' as const, tbMode: 'today' as const },
     })),
     ...input.habits.slice(0, 40).map((h) => ({
@@ -243,31 +305,71 @@ export function searchCommandItems(input: CommandSearchInput, limit = 24): Comma
       group: 'Your Life' as const,
       title: s.name,
       subtitle: `Life system · ${s.anchorCue}`,
-      keywords: 'system method routine',
-      action: { kind: 'route' as const, route: 'growth' as const, hub: 'systems' as const },
+      keywords: 'system method routine plan',
+      action: { kind: 'route' as const, route: 'plan' as const, section: 'systems', hub: 'systems' as const },
+    })),
+    ...(input.roadmapGoals ?? []).slice(0, 30).map((g) => ({
+      id: `goal-${g.id}`,
+      group: 'Your Life' as const,
+      title: g.title,
+      subtitle: `Roadmap goal (${g.horizon.toUpperCase()}) · ${g.status}`,
+      keywords: 'goal roadmap milestone plan',
+      action: { kind: 'route' as const, route: 'plan' as const, section: 'roadmap', hub: 'roadmap' as const },
+    })),
+    ...(input.measurableTargets ?? []).slice(0, 30).map((t) => ({
+      id: `tgt-${t.id}`,
+      group: 'Your Life' as const,
+      title: t.title,
+      subtitle: `Target · ${t.currentValue}/${t.targetValue} ${t.unit}`,
+      keywords: 'target metric goal plan',
+      action: { kind: 'route' as const, route: 'plan' as const, section: 'targets', hub: 'lab' as const },
+    })),
+    ...(input.explorations ?? []).slice(0, 20).map((e) => ({
+      id: `exp-${e.id}`,
+      group: 'Your Life' as const,
+      title: e.title,
+      subtitle: `Exploration · ${e.status}`,
+      keywords: 'exploration pilot experiment learn',
+      action: { kind: 'route' as const, route: 'learn' as const, section: 'resources', hub: 'exploration' as const },
     })),
     ...input.learnedItems.slice(0, 40).map((l) => ({
       id: `lrn-${l.id}`,
       group: 'Your Life' as const,
       title: l.title,
       subtitle: `Recall card · ${l.takeaway}`,
-      keywords: 'feynman memory study sm2',
-      action: { kind: 'route' as const, route: 'growth' as const, hub: 'recall' as const },
+      keywords: 'feynman memory study sm2 vault',
+      action: { kind: 'route' as const, route: 'vault' as const, section: 'records', hub: 'recall' as const },
     })),
     ...input.books.slice(0, 30).map((b) => ({
       id: `bk-${b.id}`,
       group: 'Your Life' as const,
       title: b.title,
       subtitle: `Book · ${b.author}`,
-      keywords: 'library reading book',
-      action: { kind: 'route' as const, route: 'growth' as const, hub: 'library' as const },
+      keywords: 'library reading book learn vault',
+      action: { kind: 'route' as const, route: 'learn' as const, section: 'resources', libraryTab: 'books' as const, hub: 'library' as const },
+    })),
+    ...(input.videoCourses ?? []).slice(0, 30).map((v) => ({
+      id: `vid-${v.id}`,
+      group: 'Your Life' as const,
+      title: v.title,
+      subtitle: `Video course · ${v.instructor}`,
+      keywords: 'video course lesson learn',
+      action: { kind: 'route' as const, route: 'learn' as const, section: 'courses', libraryTab: 'videos' as const, hub: 'library' as const },
+    })),
+    ...(input.clxPackages ?? []).slice(0, 20).map((p) => ({
+      id: `clx-${p.id}`,
+      group: 'Your Life' as const,
+      title: p.title,
+      subtitle: `.clx study pack · ${p.subtitle}`,
+      keywords: 'clx course curriculum learn',
+      action: { kind: 'route' as const, route: 'learn' as const, section: 'courses', libraryTab: 'clx' as const, hub: 'library' as const },
     })),
     ...(input.ventures ?? []).slice(0, 20).map((v) => ({
       id: `ven-${v.id}`,
       group: 'Your Life' as const,
       title: v.name,
       subtitle: `Venture · ${v.status}`,
-      keywords: 'venture business money income',
+      keywords: 'venture business money income you',
       action: { kind: 'route' as const, route: 'money' as const },
     })),
     ...input.journals
@@ -278,8 +380,8 @@ export function searchCommandItems(input: CommandSearchInput, limit = 24): Comma
         group: 'Your Life' as const,
         title: j.t.length > 62 ? `${j.t.slice(0, 62)}…` : j.t,
         subtitle: `Journal note · ${j.d}`,
-        keywords: 'reflect note journal',
-        action: { kind: 'route' as const, route: 'reflect' as const },
+        keywords: 'reflect note journal vault',
+        action: { kind: 'route' as const, route: 'vault' as const, section: 'journal' },
       })),
   ];
 
