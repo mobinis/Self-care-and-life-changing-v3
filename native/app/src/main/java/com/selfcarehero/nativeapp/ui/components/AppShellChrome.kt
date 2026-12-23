@@ -938,13 +938,15 @@ private fun HeaderSquareButton(
 @Composable
 fun SanctuaryBottomBar(
     currentRoute: SanctuaryRoute,
+    selectedGrowthHub: GrowthHub? = null,
     onSelectRoute: (SanctuaryRoute) -> Unit,
     onOpenSpeedDial: () -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
-    val activeNavGroup = remember(currentRoute) {
-        TodayNavigationEngine.resolveBottomNavGroup(currentRoute.route)
+    val activeNavGroup = remember(currentRoute, selectedGrowthHub) {
+        val hubId = if (currentRoute == SanctuaryRoute.GROWTH) selectedGrowthHub?.id else null
+        TodayNavigationEngine.resolveBottomNavGroup(currentRoute.route, hubId)
     }
 
     Surface(

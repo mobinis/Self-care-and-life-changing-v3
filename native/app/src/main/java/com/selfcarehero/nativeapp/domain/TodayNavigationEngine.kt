@@ -337,6 +337,82 @@ object TodayNavigationEngine {
         val navGroup: BottomNavGroupId
     )
 
+    data class GrowthHubOwnerAction(
+        val navGroup: BottomNavGroupId,
+        val routeId: String,
+        val ownerLabel: String,
+        val actionLabel: String,
+        val sectionHint: String
+    )
+
+    private val growthHubOwnerOrder = listOf(
+        BottomNavGroupId.PLAN,
+        BottomNavGroupId.LEARN,
+        BottomNavGroupId.VAULT,
+        BottomNavGroupId.YOU
+    )
+
+    fun resolveGrowthHubOwnerAction(growthHubId: String?): GrowthHubOwnerAction {
+        val meta = resolveGrowthHubMeta(growthHubId)
+        return when (meta.navGroup) {
+            BottomNavGroupId.PLAN -> GrowthHubOwnerAction(
+                navGroup = BottomNavGroupId.PLAN,
+                routeId = "plan",
+                ownerLabel = "Plan",
+                actionLabel = "Open in Plan",
+                sectionHint = when (growthHubId) {
+                    "systems" -> "Systems & routines"
+                    "roadmap" -> "Goals & roadmaps"
+                    else -> "Planning workspace"
+                }
+            )
+            BottomNavGroupId.VAULT -> GrowthHubOwnerAction(
+                navGroup = BottomNavGroupId.VAULT,
+                routeId = "vault",
+                ownerLabel = "Vault",
+                actionLabel = "Open in Vault",
+                sectionHint = when (growthHubId) {
+                    "things_learned" -> "Knowledge archive"
+                    "mindmap" -> "Knowledge structure"
+                    "life_atlas" -> "Personal records"
+                    else -> "Personal archive"
+                }
+            )
+            BottomNavGroupId.YOU -> GrowthHubOwnerAction(
+                navGroup = BottomNavGroupId.YOU,
+                routeId = "you",
+                ownerLabel = "You",
+                actionLabel = "Open in You",
+                sectionHint = when (growthHubId) {
+                    "domains" -> "Development"
+                    "body", "virtues" -> "Body & practices"
+                    else -> "Personal profile & direction"
+                }
+            )
+            BottomNavGroupId.LEARN, BottomNavGroupId.TODAY -> GrowthHubOwnerAction(
+                navGroup = BottomNavGroupId.LEARN,
+                routeId = "learn",
+                ownerLabel = "Learn",
+                actionLabel = "Open in Learn",
+                sectionHint = when (growthHubId) {
+                    "recall" -> "Practice & recall"
+                    "library", "exploration" -> "Library & discovery"
+                    else -> "Learning workspace"
+                }
+            )
+        }
+    }
+
+    fun listGrowthHubIdsByOwner(): Map<BottomNavGroupId, List<String>> {
+        val grouped = linkedMapOf<BottomNavGroupId, MutableList<String>>()
+        growthHubOwnerOrder.forEach { grouped[it] = mutableListOf() }
+        supportedGrowthHubIds.forEach { hubId ->
+            val group = resolveGrowthHubMeta(hubId).navGroup
+            grouped.getOrPut(group) { mutableListOf() }.add(hubId)
+        }
+        return grouped.mapValues { it.value.toList() }
+    }
+
     /**
      * Settings, Reminders, AI Hub, and Plugins sit outside the 5 primary bottom-nav groups
      * so no primary tab falsely stays highlighted while browsing utility screens.
@@ -345,6 +421,21 @@ object TodayNavigationEngine {
         val canonicalRoute = normalizeDestination(routeId).routeId
         if (canonicalRoute in setOf("settings", "reminders", "ai_hub", "plugins", "plugin_editor", "plugin_detail")) {
             return null
+        }
+        return resolveRouteMeta(canonicalRoute, null).navGroup
+    }
+
+    /**
+     * Hub-aware overload so legacy GrowthHub destinations highlight their canonical primary
+     * owner tab (Plan, Learn, Vault, or You) in the bottom navigation bar.
+     */
+    fun resolveBottomNavGroup(routeId: String, growthHubId: String?): BottomNavGroupId? {
+        val canonicalRoute = normalizeDestination(routeId).routeId
+        if (canonicalRoute in setOf("settings", "reminders", "ai_hub", "plugins", "plugin_editor", "plugin_detail")) {
+            return null
+        }
+        if (canonicalRoute == "growth" && !growthHubId.isNullOrBlank()) {
+            return resolveGrowthHubMeta(growthHubId).navGroup
         }
         return resolveRouteMeta(canonicalRoute, null).navGroup
     }

@@ -82,6 +82,34 @@ export interface NavigationIntentOptions {
   libraryTab?: 'books' | 'videos' | 'clx' | 'voice';
 }
 
+export interface GrowthHubOwnerSpec {
+  hub: GrowthHubId;
+  label: string;
+  owner: Exclude<PrimaryDestinationId, 'today'>;
+  ownerLabel: string;
+  sectionHint: string;
+}
+
+export const GROWTH_HUB_OWNERS: Readonly<Record<GrowthHubId, GrowthHubOwnerSpec>> = {
+  systems: { hub: 'systems', label: 'Life Systems', owner: 'plan', ownerLabel: 'Plan', sectionHint: 'Systems & routines' },
+  roadmap: { hub: 'roadmap', label: 'Roadmap', owner: 'plan', ownerLabel: 'Plan', sectionHint: 'Goals & roadmaps' },
+  studio: { hub: 'studio', label: 'Transformation', owner: 'plan', ownerLabel: 'Plan', sectionHint: 'Transformation cycles' },
+  lab: { hub: 'lab', label: 'Progression Lab', owner: 'plan', ownerLabel: 'Plan', sectionHint: 'Targets & reviews' },
+  domains: { hub: 'domains', label: 'Domains (16)', owner: 'learn', ownerLabel: 'Learn', sectionHint: 'Whole-life curriculum' },
+  library: { hub: 'library', label: 'Library', owner: 'learn', ownerLabel: 'Learn', sectionHint: 'Books, courses & .clx' },
+  exploration: { hub: 'exploration', label: 'Explorations', owner: 'learn', ownerLabel: 'Learn', sectionHint: 'Micro-pilots & questions' },
+  recall: { hub: 'recall', label: 'Feynman Recall', owner: 'learn', ownerLabel: 'Learn', sectionHint: 'Practice & active recall' },
+  things_learned: { hub: 'things_learned', label: 'Things I Learned', owner: 'vault', ownerLabel: 'Vault', sectionHint: 'Knowledge archive' },
+  mindmap: { hub: 'mindmap', label: 'Mind Map', owner: 'vault', ownerLabel: 'Vault', sectionHint: 'Knowledge structure' },
+  body: { hub: 'body', label: 'Calisthenics', owner: 'you', ownerLabel: 'You', sectionHint: 'Body & movement' },
+  virtues: { hub: 'virtues', label: 'Franklin Virtues', owner: 'you', ownerLabel: 'You', sectionHint: 'Character & virtues' },
+  compounding: { hub: 'compounding', label: 'Compounding', owner: 'you', ownerLabel: 'You', sectionHint: 'Insights & trends' },
+};
+
+export function resolveGrowthHubOwner(hub: GrowthHubId): GrowthHubOwnerSpec {
+  return GROWTH_HUB_OWNERS[hub] ?? GROWTH_HUB_OWNERS.systems;
+}
+
 /**
  * Maps any incoming route (including legacy Web routes like `growth`, `insights`, `reflect`)
  * onto the canonical 5-destination Web information architecture (Today · Plan · Learn · Vault · You)
@@ -156,8 +184,9 @@ export function resolveNavigationTarget(
         next.vaultSection = 'knowledge';
         return next;
       case 'recall':
-        next.route = 'vault';
-        next.vaultSection = 'records';
+        next.route = 'learn';
+        next.learnSection = 'resources';
+        next.learnResourceMode = 'recall';
         return next;
       case 'mindmap':
         next.route = 'vault';

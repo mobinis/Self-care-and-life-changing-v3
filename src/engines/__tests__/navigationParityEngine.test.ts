@@ -3,13 +3,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   DEFAULT_NAVIGATION_SNAPSHOT,
+  GROWTH_HUB_OWNERS,
   PRIMARY_DESTINATIONS,
   parseLocationHash,
   resolveBackFallback,
   resolveDestinationMeta,
+  resolveGrowthHubOwner,
   resolveNavigationTarget,
   serializeLocationHash,
 } from '../navigationParityEngine';
+import type { GrowthHubId } from '../../types';
 
 test('PRIMARY_DESTINATIONS exposes the exact 5 native destinations without Quick Add', () => {
   assert.deepEqual(
@@ -49,6 +52,16 @@ test('resolveNavigationTarget maps legacy growth, insights, and reflect routes c
   assert.equal(learnVoice.learnSection, 'courses');
   assert.equal(learnVoice.libraryTab, 'voice');
 
+  const learnRecall = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'growth', { hub: 'recall' });
+  assert.equal(learnRecall.route, 'learn');
+  assert.equal(learnRecall.learnSection, 'resources');
+  assert.equal(learnRecall.learnResourceMode, 'recall');
+
+  // Explicit Vault recall link still opens Vault Records
+  const vaultRecall = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'vault', { hub: 'recall' });
+  assert.equal(vaultRecall.route, 'vault');
+  assert.equal(vaultRecall.vaultSection, 'records');
+
   const vaultJournal = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'reflect');
   assert.equal(vaultJournal.route, 'vault');
   assert.equal(vaultJournal.vaultSection, 'journal');
@@ -65,6 +78,36 @@ test('resolveNavigationTarget maps legacy growth, insights, and reflect routes c
   assert.equal(youVirtues.route, 'you');
   assert.equal(youVirtues.youSection, 'body');
   assert.equal(youVirtues.youBodyMode, 'virtues');
+});
+
+test('GROWTH_HUB_OWNERS covers all 13 legacy Web Growth hubs with consistent primary destination routing', () => {
+  const expectedHubs: GrowthHubId[] = [
+    'systems',
+    'roadmap',
+    'studio',
+    'lab',
+    'domains',
+    'library',
+    'exploration',
+    'recall',
+    'things_learned',
+    'mindmap',
+    'body',
+    'virtues',
+    'compounding',
+  ];
+  assert.equal(Object.keys(GROWTH_HUB_OWNERS).length, 13);
+  for (const hub of expectedHubs) {
+    const spec = resolveGrowthHubOwner(hub);
+    assert.equal(spec.hub, hub);
+    const resolved = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'growth', { hub });
+    assert.equal(
+      resolved.route,
+      spec.owner,
+      `Legacy growth?hub=${hub} should route to canonical owner ${spec.owner}`
+    );
+    assert.equal(resolveDestinationMeta(resolved).navGroup, spec.owner);
+  }
 });
 
 test('URL hash serialization and parsing restores route and sub-sections across reload', () => {
@@ -88,10 +131,20 @@ test('URL hash serialization and parsing restores route and sub-sections across 
   assert.equal(tbRestored.route, 'timeblocking');
   assert.equal(tbRestored.tbMode, 'plan');
 
-  // Legacy hash URL gracefully redirects to canonical Vault Mind Map
-  const legacyParsed = parseLocationHash('#/growth?hub=mindmap');
-  assert.equal(legacyParsed.route, 'vault');
-  assert.equal(legacyParsed.vaultSection, 'mindmap');
+  // Legacy hash URL gracefully redirects to canonical Vault Mind Map & Learn Recall
+  const legacyMindmap = parseLocationHash('#/growth?hub=mindmap');
+  assert.equal(legacyMindmap.route, 'vault');
+  assert.equal(legacyMindmap.vaultSection, 'mindmap');
+
+  const legacyRecall = parseLocationHash('#/growth?hub=recall');
+  assert.equal(legacyRecall.route, 'learn');
+  assert.equal(legacyRecall.learnSection, 'resources');
+  assert.equal(legacyRecall.learnResourceMode, 'recall');
+
+  const legacyVoice = parseLocationHash('#/growth?hub=library&libTab=voice');
+  assert.equal(legacyVoice.route, 'learn');
+  assert.equal(legacyVoice.learnSection, 'courses');
+  assert.equal(legacyVoice.libraryTab, 'voice');
 
   // Malformed hash safely falls back to Today
   const badParsed = parseLocationHash('#/nonexistent_route?x=1');

@@ -100,6 +100,51 @@ fun LazyListScope.learnOverviewSection(
         }
     }
 
+    // Direct 1-tap destinations inside Learn (removes nested Growth -> Library hopping)
+    item(key = "learn_direct_destinations") {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            CairnSelectChip(
+                label = "Psychology & Dev",
+                selected = false,
+                onClick = { onOpenPersonalDev("domains", null, null, null) },
+                categoryKey = "learning"
+            )
+            CairnSelectChip(
+                label = "English Studio",
+                selected = false,
+                onClick = { onOpenEnglish(null, null, null) },
+                categoryKey = "learning"
+            )
+            CairnSelectChip(
+                label = "Financial Literacy",
+                selected = false,
+                onClick = onOpenMoneyLearn,
+                categoryKey = "systems"
+            )
+            CairnSelectChip(
+                label = "Books & Courses",
+                selected = false,
+                onClick = { onNavigateGrowth(GrowthHub.LIBRARY) },
+                categoryKey = "deep-work"
+            )
+            CairnSelectChip(
+                label = "Feynman Recall",
+                selected = false,
+                onClick = { onNavigateGrowth(GrowthHub.RECALL) },
+                categoryKey = "learning"
+            )
+            CairnSelectChip(
+                label = "Explorations",
+                selected = false,
+                onClick = { onNavigateGrowth(GrowthHub.EXPLORATION) },
+                categoryKey = "rest"
+            )
+        }
+    }
+
     // 1. Continue Learning
     item(key = "learn_continue_heading") {
         LearnAreaHeading(

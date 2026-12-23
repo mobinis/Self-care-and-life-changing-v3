@@ -93,16 +93,12 @@ import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.ResearchQuestion
 import com.selfcarehero.nativeapp.domain.SavedResource
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
-import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
-import com.selfcarehero.nativeapp.domain.TransformationCycle
-import com.selfcarehero.nativeapp.domain.TransformationDomain
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
-import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
 import com.selfcarehero.nativeapp.ui.components.CairnEditorialDivider
 import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -128,65 +124,6 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private enum class GrowthPillar(
-    val label: String,
-    val categoryKey: String,
-    val icon: ImageVector,
-    val hubs: List<GrowthHub>
-) {
-    ATLAS_SYSTEMS(
-        label = "Atlas & Systems",
-        categoryKey = "systems",
-        icon = CairnIcons.SlidersHorizontal,
-        hubs = listOf(
-            GrowthHub.LIFE_ATLAS,
-            GrowthHub.SYSTEMS,
-            GrowthHub.DOMAINS,
-            GrowthHub.MINDMAP,
-            GrowthHub.COMPOUNDING
-        )
-    ),
-    GOALS_STUDIO(
-        label = "Goals & Studio",
-        categoryKey = "deep-work",
-        icon = CairnIcons.Compass,
-        hubs = listOf(
-            GrowthHub.ROADMAP,
-            GrowthHub.LAB,
-            GrowthHub.STUDIO,
-            GrowthHub.EXPLORATION
-        )
-    ),
-    LEARN_LIBRARY(
-        label = "Learn & Library",
-        categoryKey = "learning",
-        icon = CairnIcons.BookOpen,
-        hubs = listOf(
-            GrowthHub.LIBRARY,
-            GrowthHub.RECALL,
-            GrowthHub.THINGS_LEARNED
-        )
-    ),
-    BODY_MOVEMENT(
-        label = "Body & Care",
-        categoryKey = "health",
-        icon = CairnIcons.Dumbbell,
-        hubs = listOf(
-            GrowthHub.BODY,
-            GrowthHub.VIRTUES
-        )
-    )
-}
-
-private fun categoryKeyForGrowthHub(hub: GrowthHub): String = when (hub) {
-    GrowthHub.BODY -> "health"
-    GrowthHub.LIBRARY, GrowthHub.THINGS_LEARNED, GrowthHub.RECALL, GrowthHub.MINDMAP, GrowthHub.EXPLORATION -> "learning"
-    GrowthHub.VIRTUES -> "relationships"
-    GrowthHub.STUDIO -> "rest"
-    GrowthHub.LAB, GrowthHub.ROADMAP, GrowthHub.COMPOUNDING -> "deep-work"
-    GrowthHub.LIFE_ATLAS, GrowthHub.DOMAINS, GrowthHub.SYSTEMS -> "systems"
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GrowthScreen(
@@ -206,34 +143,9 @@ fun GrowthScreen(
     val radar = remember(appState) { AnalyticsAndReviewEngine.computeMultiAxisPillarRadar(appState, days = 30) }
 
     var skillEditorTarget by remember { mutableStateOf<Pair<NodeItem?, String>?>(null) }
+    var showSystemsRelatedLinks by rememberSaveable { mutableStateOf(false) }
 
-    val activePillar = remember(selectedHub) {
-        GrowthPillar.entries.firstOrNull { selectedHub in it.hubs } ?: GrowthPillar.ATLAS_SYSTEMS
-    }
-    val hubMeta = remember(selectedHub) { TodayNavigationEngine.resolveGrowthHubMeta(selectedHub.id) }
-    val hubCategoryKey = remember(selectedHub) { categoryKeyForGrowthHub(selectedHub) }
     val activeFieldbookCount = appState.fieldbookGuides.orEmpty().count { !it.archived }
-
-    val pillarTabs = remember {
-        GrowthPillar.entries.map { pillar ->
-            CairnDomainTabItem(
-                value = pillar,
-                label = pillar.label,
-                categoryKey = pillar.categoryKey,
-                icon = pillar.icon
-            )
-        }
-    }
-    val subTabs = remember(activePillar) {
-        activePillar.hubs.map { hub ->
-            CairnDomainTabItem(
-                value = hub,
-                label = hub.label,
-                categoryKey = categoryKeyForGrowthHub(hub),
-                icon = iconForGrowthHub(hub)
-            )
-        }
-    }
 
     LazyColumn(
         modifier = modifier
@@ -242,99 +154,20 @@ fun GrowthScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // 1. Clean 2-Level Domain Pillar + Sub-Tab Navigation Header
+        // 1. Low-density canonical owner header with progressive-disclosure 14-hub directory
         item(key = "growth_navigation_header") {
-            CairnCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        CategoryIconTile(category = hubCategoryKey, size = CategoryTileSize.MD)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = hubMeta.title,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = style.displayFontFamily
-                                ),
-                                fontWeight = FontWeight.SemiBold,
-                                color = style.text,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.semantics { heading() }
-                            )
-                            Text(
-                                text = hubMeta.subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = style.text2,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    CairnSelectChip(
-                        label = if (activeFieldbookCount > 0) "Fieldbook ($activeFieldbookCount)" else "Fieldbook",
-                        selected = false,
-                        onClick = { viewModel.openFieldbook() },
-                        categoryKey = "joy"
-                    )
-                }
-
-                // Level-1 Color-Coded Domain Pillars
-                CairnDomainTabStrip(
-                    items = pillarTabs,
-                    selectedValue = activePillar,
-                    onSelect = { pillar ->
-                        if (selectedHub !in pillar.hubs) {
-                            pillar.hubs.firstOrNull()?.let { viewModel.selectGrowthHub(it) }
-                        }
-                    }
-                )
-
-                // Level-2 Color-Coded Hub Sub-Tabs inside the active pillar
-                CairnSubTabBar(
-                    items = subTabs,
-                    selectedValue = selectedHub,
-                    onSelect = { hub -> viewModel.selectGrowthHub(hub) }
-                )
-
-                // Compact quick jumps to Digital Wellbeing & Relationships Impact
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item(key = "wellbeing_shortcut") {
-                        CairnSelectChip(
-                            label = "Wellbeing (${appState.screenTimeSessions.size})",
-                            selected = false,
-                            onClick = { viewModel.openProgressionLabTab("digital") },
-                            categoryKey = "rest"
-                        )
-                    }
-                    item(key = "impact_shortcut") {
-                        CairnSelectChip(
-                            label = "Relationships & Impact (${appState.relationshipContacts.size})",
-                            selected = false,
-                            onClick = { viewModel.openProgressionLabTab("impact") },
-                            categoryKey = "relationships"
-                        )
-                    }
-                    item(key = "level_shortcut") {
-                        CairnSelectChip(
-                            label = "Lv.${prog.level} · ${radar.dimensions.size} pillars",
-                            selected = false,
-                            onClick = { viewModel.openProgressionLabTab("milestones") },
-                            categoryKey = "deep-work"
-                        )
-                    }
-                }
-            }
+            GrowthNavigationHeaderCard(
+                selectedHub = selectedHub,
+                activeFieldbookCount = activeFieldbookCount,
+                screenTimeCount = appState.screenTimeSessions.size,
+                relationshipsCount = appState.relationshipContacts.size,
+                playerLevel = prog.level,
+                radarDimensionsCount = radar.dimensions.size,
+                onSelectHub = { viewModel.selectGrowthHub(it) },
+                onNavigate = onNavigate,
+                onOpenFieldbook = { viewModel.openFieldbook() },
+                onOpenLabTab = { viewModel.openProgressionLabTab(it) }
+            )
         }
 
         // 3. Active Hub Body
@@ -354,7 +187,7 @@ fun GrowthScreen(
                     CairnCard {
                         CairnSectionTitle(
                             title = "Ecosystem Synergy",
-                            subtitle = "Daily cross-hub harmony across habits, learning, and virtues",
+                            subtitle = "Journal ${synergy.journalCountToday} today · Recall ${synergy.dueRecallCount} due · ${synergy.activeCyclesCount} active cycle(s)",
                             categoryKey = "systems",
                             icon = CairnIcons.Sparkles,
                             badgeText = "${synergy.synergyScorePct}%"
@@ -385,29 +218,29 @@ fun GrowthScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        Text(
-                            text = "Journal ${synergy.journalCountToday} today · Due recall ${synergy.dueRecallCount} · Active cycles ${synergy.activeCyclesCount}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = style.text2
+                        CairnSelectChip(
+                            label = if (showSystemsRelatedLinks) "Hide related hubs" else "Related hubs",
+                            selected = showSystemsRelatedLinks,
+                            onClick = { showSystemsRelatedLinks = !showSystemsRelatedLinks },
+                            categoryKey = "systems"
                         )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item {
+                        if (showSystemsRelatedLinks) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 CairnSelectChip(
                                     label = "Franklin Virtues",
                                     selected = false,
                                     onClick = { viewModel.selectGrowthHub(GrowthHub.VIRTUES) },
                                     categoryKey = "relationships"
                                 )
-                            }
-                            item {
                                 CairnSelectChip(
                                     label = "Compounding",
                                     selected = false,
                                     onClick = { viewModel.selectGrowthHub(GrowthHub.COMPOUNDING) },
                                     categoryKey = "deep-work"
                                 )
-                            }
-                            item {
                                 CairnSelectChip(
                                     label = "Journal Hub",
                                     selected = false,
@@ -5594,23 +5427,3 @@ private fun CompoundingHubSection(
         }
     }
 }
-
-
-
-private fun iconForGrowthHub(hub: GrowthHub): ImageVector = when (hub) {
-    GrowthHub.DOMAINS -> CairnIcons.Globe
-    GrowthHub.SYSTEMS -> CairnIcons.SlidersHorizontal
-    GrowthHub.THINGS_LEARNED -> CairnIcons.Sparkles
-    GrowthHub.ROADMAP -> CairnIcons.Compass
-    GrowthHub.MINDMAP -> CairnIcons.Sprout
-    GrowthHub.BODY -> CairnIcons.Dumbbell
-    GrowthHub.STUDIO -> CairnIcons.Flame
-    GrowthHub.LAB -> CairnIcons.Target
-    GrowthHub.RECALL -> CairnIcons.Brain
-    GrowthHub.LIBRARY -> CairnIcons.BookOpen
-    GrowthHub.EXPLORATION -> CairnIcons.Lightbulb
-    GrowthHub.COMPOUNDING -> CairnIcons.TrendingUp
-    GrowthHub.VIRTUES -> CairnIcons.Scale
-    GrowthHub.LIFE_ATLAS -> CairnIcons.LayoutGrid
-}
-

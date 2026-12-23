@@ -212,8 +212,8 @@ export const PlanView: React.FC<{
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate sm:hidden lg:inline">{item.label}</span>
-                <span className="hidden truncate sm:inline lg:hidden">{item.shortLabel}</span>
+                <span className="truncate lg:hidden">{item.shortLabel}</span>
+                <span className="hidden truncate lg:inline">{item.label}</span>
               </button>
             );
           })}

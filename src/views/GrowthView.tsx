@@ -30,6 +30,10 @@ import { computeMovementReadinessSummary } from '../engines/ecosystemCascadeEngi
 import { getWeeklyFocusedVirtueKey } from '../engines/gamificationEngine';
 import { computeMindMapStats } from '../engines/mindMapEngine';
 import {
+  GROWTH_HUB_OWNERS,
+  resolveGrowthHubOwner,
+} from '../engines/navigationParityEngine';
+import {
   FRANKLIN_VIRTUES,
   computeCompoundingAnalytics,
   computeExplorationAmbidexterity,
@@ -49,41 +53,24 @@ import type {
   WorkoutRoutineTemplate,
 } from '../types';
 
-const HUB_GROUPS: Array<{ title: string; hubs: Array<{ id: GrowthHubId; label: string }> }> = [
-  {
-    title: 'Core Practice',
-    hubs: [
-      { id: 'systems', label: 'Life Systems' },
-      { id: 'domains', label: 'Domains' },
-      { id: 'mindmap', label: 'Mind Map' },
-      { id: 'compounding', label: 'Compounding' },
-    ],
-  },
-  {
-    title: 'Goals & Plans',
-    hubs: [
-      { id: 'roadmap', label: 'Roadmap' },
-      { id: 'lab', label: 'Progression Lab' },
-      { id: 'studio', label: 'Transformation' },
-      { id: 'exploration', label: 'Explorations' },
-    ],
-  },
-  {
-    title: 'Learning & Memory',
-    hubs: [
-      { id: 'things_learned', label: 'Things I Learned' },
-      { id: 'recall', label: 'Feynman Recall' },
-      { id: 'library', label: 'Library' },
-    ],
-  },
-  {
-    title: 'Body & Character',
-    hubs: [
-      { id: 'body', label: 'Calisthenics' },
-      { id: 'virtues', label: 'Franklin Virtues' },
-    ],
-  },
+const OWNER_ORDER: Array<{ owner: 'plan' | 'learn' | 'vault' | 'you'; title: string }> = [
+  { owner: 'plan', title: 'Owned by Plan' },
+  { owner: 'learn', title: 'Owned by Learn' },
+  { owner: 'vault', title: 'Owned by Vault' },
+  { owner: 'you', title: 'Owned by You' },
 ];
+
+const HUB_GROUPS: Array<{
+  owner: 'plan' | 'learn' | 'vault' | 'you';
+  title: string;
+  hubs: Array<{ id: GrowthHubId; label: string }>;
+}> = OWNER_ORDER.map(({ owner, title }) => ({
+  owner,
+  title,
+  hubs: Object.values(GROWTH_HUB_OWNERS)
+    .filter((spec) => spec.owner === owner)
+    .map((spec) => ({ id: spec.hub, label: spec.label })),
+}));
 
 export const GrowthView: React.FC<{
   hub: GrowthHubId;
@@ -312,8 +299,8 @@ export const GrowthView: React.FC<{
   const dueRecall = state.learnedItems.filter((l) => l.nextReviewDate <= today);
   const habits = state.nodes.filter((n) => n.nature === 'habit' && !n.archived && !n.isArchived);
 
-  const activeHubLabel =
-    HUB_GROUPS.flatMap((g) => g.hubs).find((h) => h.id === hub)?.label ?? 'Life Systems';
+  const ownerSpec = resolveGrowthHubOwner(hub);
+  const activeHubLabel = ownerSpec.label;
 
   return (
     <div className="space-y-3">
@@ -322,10 +309,10 @@ export const GrowthView: React.FC<{
         initialRoutine={activeRoutine}
         onClose={() => setWorkoutOpen(false)}
       />
-      {/* 1. Native Life Systems Header + 6 Quick Tabs + Collapsible "All Areas (13)" Drawer */}
+      {/* 1. Compact Canonical Owner Header + Collapsed "All 13 areas" Progressive Disclosure Drawer */}
       {embeddedHeader && (
       <section className="cairn-card space-y-2.5 !p-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)]">
               <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" />
@@ -333,71 +320,32 @@ export const GrowthView: React.FC<{
             <div className="min-w-0">
               <h2 className="font-display truncate text-base font-semibold text-[var(--text)]">{activeHubLabel}</h2>
               <p className="truncate text-[11px] text-[var(--text-2)]">
-                Connected systems, domains, goals, memory & character
+                {ownerSpec.ownerLabel} · {ownerSpec.sectionHint}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowAllAreas((s) => !s)}
-            className="min-h-[36px] shrink-0 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
-          >
-            {showAllAreas ? 'Hide Menu' : 'All Areas (13)'}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onNavigateRoute && (
+              <button
+                type="button"
+                onClick={() => onNavigateRoute(ownerSpec.owner)}
+                className="min-h-[36px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
+              >
+                Open in {ownerSpec.ownerLabel}
+              </button>
+            )}
+            <button
+              type="button"
+              aria-expanded={showAllAreas}
+              onClick={() => setShowAllAreas((s) => !s)}
+              className="min-h-[36px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
+            >
+              {showAllAreas ? 'Hide areas' : 'All 13 areas'}
+            </button>
+          </div>
         </div>
 
-        {/* 4-Chapter Segmented Selector + Focused Chapter Sub-Tabs */}
-        {(() => {
-          const activeGroup =
-            HUB_GROUPS.find((g) => g.hubs.some((h) => h.id === hub)) ?? HUB_GROUPS[0];
-          return (
-            <div className="space-y-2 pt-0.5">
-              <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] p-1 sm:grid-cols-4">
-                {HUB_GROUPS.map((grp) => {
-                  const selected = grp.title === activeGroup.title;
-                  return (
-                    <button
-                      key={grp.title}
-                      type="button"
-                      onClick={() => {
-                        if (!selected && grp.hubs[0]) onChangeHub(grp.hubs[0].id);
-                      }}
-                      className={`min-h-[34px] rounded-[calc(var(--radius-ctrl)-3px)] px-2 text-xs font-semibold transition-all ${
-                        selected
-                          ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
-                          : 'text-[var(--text-2)] hover:text-[var(--text)]'
-                      }`}
-                    >
-                      {grp.title}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {activeGroup.hubs.map((p) => {
-                  const active = hub === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => onChangeHub(p.id)}
-                      className={`min-h-[34px] shrink-0 rounded-[var(--radius-ctrl)] border px-3 text-xs font-medium transition-colors ${
-                        active
-                          ? 'border-[var(--ember)]/55 bg-[var(--ember-soft)] font-semibold text-[var(--ember-text)]'
-                          : 'border-[var(--line)] bg-[var(--surface)] text-[var(--text-2)] hover:border-[var(--line-strong)] hover:text-[var(--text)]'
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* Categorized All Areas (13) Grid matching Native GrowthScreen.kt */}
+        {/* Categorized All 13 Areas Directory grouped by Canonical Primary Owner */}
         {showAllAreas && (
           <div className="space-y-3 border-t border-[var(--line)] pt-2.5">
             {HUB_GROUPS.map((grp) => (

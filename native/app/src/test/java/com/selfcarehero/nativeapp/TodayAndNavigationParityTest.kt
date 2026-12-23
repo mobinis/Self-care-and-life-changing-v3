@@ -530,4 +530,74 @@ class TodayAndNavigationParityTest {
         assertEquals("plan", cmdDone.nextBestStep.actionType)
         assertTrue(cmdDone.nextBestStep.reason.isNotBlank())
     }
+
+    @Test
+    fun growthHubOwnerActionsAndBottomNavOverloadCoverAll14Hubs() {
+        val grouped = TodayNavigationEngine.listGrowthHubIdsByOwner()
+        val allGroupedIds = grouped.values.flatten()
+        assertEquals(14, allGroupedIds.size)
+        assertEquals(14, allGroupedIds.toSet().size)
+
+        val expectedOwners = mapOf(
+            "systems" to BottomNavGroupId.PLAN,
+            "roadmap" to BottomNavGroupId.PLAN,
+            "recall" to BottomNavGroupId.LEARN,
+            "library" to BottomNavGroupId.LEARN,
+            "exploration" to BottomNavGroupId.LEARN,
+            "things_learned" to BottomNavGroupId.VAULT,
+            "mindmap" to BottomNavGroupId.VAULT,
+            "life_atlas" to BottomNavGroupId.VAULT,
+            "domains" to BottomNavGroupId.YOU,
+            "body" to BottomNavGroupId.YOU,
+            "studio" to BottomNavGroupId.YOU,
+            "lab" to BottomNavGroupId.YOU,
+            "compounding" to BottomNavGroupId.YOU,
+            "virtues" to BottomNavGroupId.YOU
+        )
+        assertEquals(expectedOwners.keys, allGroupedIds.toSet())
+
+        expectedOwners.forEach { (hubId, expectedOwner) ->
+            val ownerAction = TodayNavigationEngine.resolveGrowthHubOwnerAction(hubId)
+            assertEquals("Owner group mismatch for $hubId", expectedOwner, ownerAction.navGroup)
+            assertTrue("Owner label missing for $hubId", ownerAction.ownerLabel.isNotBlank())
+            assertTrue("Action label missing for $hubId", ownerAction.actionLabel.startsWith("Open in "))
+
+            assertEquals(
+                "2-arg bottom nav group mismatch for $hubId",
+                expectedOwner,
+                TodayNavigationEngine.resolveBottomNavGroup("growth", hubId)
+            )
+
+            // Back navigation with empty history must land on the canonical owner primary destination
+            val back = TodayNavigationEngine.resolveBackDestination(
+                history = emptyList(),
+                current = NavDestinationRecord("growth", hubId)
+            )
+            assertFalse(back.shouldExitApp)
+            assertEquals(ownerAction.routeId, back.target?.routeId)
+        }
+
+        // 1-arg legacy overload stays compatible (returns LEARN for generic growth route)
+        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("growth"))
+        assertNull(TodayNavigationEngine.resolveBottomNavGroup("settings", "systems"))
+
+        // Legacy serialized history round-trips intact across process death / state restoration
+        val raw = TodayNavigationEngine.serializeNavHistory(
+            listOf(
+                NavDestinationRecord("learn", null),
+                NavDestinationRecord("growth", "library"),
+                NavDestinationRecord("vault", null),
+                NavDestinationRecord("growth", "life_atlas")
+            )
+        )
+        assertEquals(
+            listOf(
+                NavDestinationRecord("learn", null),
+                NavDestinationRecord("growth", "library"),
+                NavDestinationRecord("vault", null),
+                NavDestinationRecord("growth", "life_atlas")
+            ),
+            TodayNavigationEngine.deserializeNavHistory(raw)
+        )
+    }
 }

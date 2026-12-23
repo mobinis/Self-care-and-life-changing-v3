@@ -612,6 +612,7 @@ internal fun SanctuaryAppRoot(
             bottomBar = {
                 SanctuaryBottomBar(
                     currentRoute = currentRoute,
+                    selectedGrowthHub = selectedGrowthHub,
                     onSelectRoute = { route -> navigateTo(route) },
                     onOpenSpeedDial = { viewModel.setActionSheetOpen(true) }
                 )
