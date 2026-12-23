@@ -1320,7 +1320,7 @@ object MoneyPillarEngine {
      */
     fun bridgeLifeAtlasMoneySnapshots(appState: AppState, todayStr: String): List<MoneyLifeAtlasBridgeSnapshot> {
         val items = appState.lifeAtlasItems.orEmpty().filter {
-            !it.archived && it.realm == LifeRealm.MONEY_ASSETS
+            !it.archived && LifeAtlasEngine.resolveRealm(it.realm) == LifeRealm.MONEY_ASSETS
         }
         if (items.isEmpty()) return emptyList()
         val summary = LifeAtlasEngine.buildSummary(appState = appState, todayStr = todayStr, realmFilter = LifeRealm.MONEY_ASSETS)

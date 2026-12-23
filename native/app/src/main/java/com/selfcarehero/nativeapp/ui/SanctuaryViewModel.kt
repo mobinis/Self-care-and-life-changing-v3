@@ -42,11 +42,13 @@ import com.selfcarehero.nativeapp.domain.BreathSessionEngine
 import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
 import com.selfcarehero.nativeapp.domain.CloudAiHubSessionState
 import com.selfcarehero.nativeapp.domain.CloudProvidersCatalog
+import com.selfcarehero.nativeapp.domain.CommitImportResult
 import com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge
 import com.selfcarehero.nativeapp.domain.CompanionStorageContract
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.EcosystemCascadeAndUndoEngine
 import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
+import com.selfcarehero.nativeapp.domain.ImportStagePreview
 import com.selfcarehero.nativeapp.domain.EntityRelationEngine
 import com.selfcarehero.nativeapp.domain.ExplorationItem
 import com.selfcarehero.nativeapp.domain.GoodDeedEntry
@@ -471,6 +473,21 @@ class SanctuaryViewModel(
 
     internal val _activeWarmContactId = MutableStateFlow<String?>(null)
     val activeWarmContactId: StateFlow<String?> = _activeWarmContactId.asStateFlow()
+
+    internal val _showResourceCapture = MutableStateFlow(false)
+    val showResourceCapture: StateFlow<Boolean> = _showResourceCapture.asStateFlow()
+
+    internal val _stagedResourcePreview = MutableStateFlow<ImportStagePreview?>(null)
+    val stagedResourcePreview: StateFlow<ImportStagePreview?> = _stagedResourcePreview.asStateFlow()
+
+    internal val _resourceLookupBusy = MutableStateFlow(false)
+    val resourceLookupBusy: StateFlow<Boolean> = _resourceLookupBusy.asStateFlow()
+
+    internal val _resourceLookupStatus = MutableStateFlow<String?>(null)
+    val resourceLookupStatus: StateFlow<String?> = _resourceLookupStatus.asStateFlow()
+
+    internal val _lastImportCommitResult = MutableStateFlow<CommitImportResult?>(null)
+    val lastImportCommitResult: StateFlow<CommitImportResult?> = _lastImportCommitResult.asStateFlow()
 
     data class ActiveRippleToastState(
         val message: String,

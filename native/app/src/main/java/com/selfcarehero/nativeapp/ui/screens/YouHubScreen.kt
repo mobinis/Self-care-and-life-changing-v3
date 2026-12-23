@@ -2,15 +2,14 @@ package com.selfcarehero.nativeapp.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,8 +33,10 @@ import com.selfcarehero.nativeapp.domain.YouWorkspaceEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
-import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnBannerTone
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnStatusBanner
 import com.selfcarehero.nativeapp.ui.openLearningEcosystem
 import com.selfcarehero.nativeapp.ui.openMoneyPillar
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -45,7 +46,6 @@ import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
  * separated Money & Venture Pillar entry points, body/personal practices, and clearly
  * separated Application Settings — without duplicating data owners or inferring traits.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun YouHubScreen(
     viewModel: SanctuaryViewModel,
@@ -98,16 +98,13 @@ fun YouHubScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(16.dp),
+            verticalArrangement = Arrangement.Center
         ) {
-            CircularProgressIndicator(color = style.ember)
-            Text(
-                text = "Loading your profile…",
-                style = MaterialTheme.typography.bodyMedium,
-                color = style.text2,
-                modifier = Modifier.padding(top = 12.dp)
+            CairnStatusBanner(
+                title = "Loading your profile",
+                message = "Reading preferences, domains, body practices, and money summaries…",
+                tone = CairnBannerTone.LOADING
             )
         }
         return
@@ -120,19 +117,16 @@ fun YouHubScreen(
     ) {
         if (!stateLoadError.isNullOrBlank()) {
             item(key = "you_load_error") {
-                CairnCard(borderColor = style.danger.copy(alpha = 0.55f)) {
-                    Text(
-                        text = "State load warning",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.danger
-                    )
-                    Text(
-                        text = stateLoadError.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text2
-                    )
-                }
+                CairnStatusBanner(
+                    title = "Couldn't finish loading state",
+                    message = stateLoadError.orEmpty(),
+                    tone = CairnBannerTone.DANGER,
+                    action = {
+                        CairnSecondaryButton(onClick = { viewModel.retryLoadState() }) {
+                            Text("Retry Load")
+                        }
+                    }
+                )
             }
         }
 
@@ -144,10 +138,10 @@ fun YouHubScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "You",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
+                        text = "Profile, domains & money",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = style.text2,
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
@@ -156,11 +150,11 @@ fun YouHubScreen(
                         color = style.text3
                     )
                 }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    YouSection.entries.forEach { section ->
+                    items(YouSection.entries, key = { it.id }) { section ->
                         CairnSelectChip(
                             label = section.label,
                             selected = activeSection == section,

@@ -3,6 +3,8 @@ package com.selfcarehero.nativeapp
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.CompetenceRhythmEngine
 import com.selfcarehero.nativeapp.domain.CompetenceStage
+import com.selfcarehero.nativeapp.domain.JournalEntry
+import com.selfcarehero.nativeapp.domain.JournalHubMetadata
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -62,5 +64,28 @@ class CompetenceRhythmEngineTest {
         assertTrue(summary.items.size >= 17)
         val total = summary.countsByStage.values.sum()
         assertEquals(summary.items.size, total)
+    }
+
+    @Test
+    fun weeklyRhythmExcludesSoftDeletedJournalEntriesWhenMetadataProvided() {
+        val activeEntry = JournalEntry(id = "j_active", d = "2026-12-22", m = 4, t = "Steady day")
+        val deletedEntry = JournalEntry(id = "j_deleted", d = "2026-12-21", m = 2, t = "Removed note")
+        val state = AppState(
+            ev = emptyList(),
+            jr = listOf(activeEntry, deletedEntry),
+            timeBlocks = emptyList()
+        )
+        val metadata = mapOf(
+            "j_active" to JournalHubMetadata(entryId = "j_active", deletedAtMs = null),
+            "j_deleted" to JournalHubMetadata(entryId = "j_deleted", deletedAtMs = 1_700_000_000_000L)
+        )
+        val rhythm = CompetenceRhythmEngine.computeWeeklyRhythm(state, "2026-12-22", metadata)
+        val dayActive = rhythm.days.first { it.date == "2026-12-22" }
+        val dayDeleted = rhythm.days.first { it.date == "2026-12-21" }
+        assertEquals(1, dayActive.journalCount)
+        assertTrue(dayActive.isActive)
+        assertEquals(0, dayDeleted.journalCount)
+        assertFalse(dayDeleted.isActive)
+        assertEquals(1, rhythm.activeDaysCount)
     }
 }

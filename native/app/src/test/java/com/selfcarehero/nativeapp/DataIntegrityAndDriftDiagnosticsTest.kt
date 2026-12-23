@@ -17,7 +17,7 @@ import com.selfcarehero.nativeapp.domain.BreathTechniqueId
 import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
 import com.selfcarehero.nativeapp.domain.JournalEntry
 import com.selfcarehero.nativeapp.domain.JournalTextCipher
-import com.selfcarehero.nativeapp.domain.OemBatteryGuide
+import com.selfcarehero.nativeapp.domain.OemBatteryGuideCatalog
 import com.selfcarehero.nativeapp.domain.OemBrandId
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.SelfTestStatus
@@ -312,7 +312,7 @@ class DataIntegrityAndDriftDiagnosticsTest {
     @Test
     fun sweptFirstAndLastHelpersHandleMissingOrBoundaryInputsWithoutThrowing() {
         OemBrandId.entries.forEach { brandId ->
-            assertNotNull(OemBatteryGuide.findById(brandId))
+            assertNotNull(OemBatteryGuideCatalog.findById(brandId))
         }
         assertEquals("warm_editorial", resolveFontPresetMeta(null).id)
         assertEquals("warm_editorial", resolveFontPresetMeta("nonexistent_preset").id)

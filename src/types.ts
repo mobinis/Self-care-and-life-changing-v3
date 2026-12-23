@@ -740,6 +740,7 @@ export interface AppState {
   wholeLifeProgress?: WholeLifeProgressState;
   clxLibrary?: ClxLibraryState;
   cxextState?: CxextPlatformState;
+  curatedLibrary?: CuratedLibraryState;
 }
 
 // ============================================================================
@@ -1576,5 +1577,224 @@ export interface AiActionProposal {
   status: 'pending' | 'applied' | 'dismissed';
   createdAtMs: number;
 }
+
+// ============================================================================
+// Curated Resources & Research Packs (Prompt 6 — Canonical Additive Model)
+// Zero-fabrication: unknown metadata remains null/undefined.
+// Extensible resource kind: known constants + unknown custom strings preserved.
+// ============================================================================
+
+export type KnownCuratedResourceKind =
+  | 'web_article'
+  | 'official_docs'
+  | 'academic_paper'
+  | 'book'
+  | 'book_chapter'
+  | 'course'
+  | 'tutorial'
+  | 'video'
+  | 'podcast'
+  | 'dataset'
+  | 'tool'
+  | 'report'
+  | 'pdf'
+  | 'ebook'
+  | 'research_note'
+  | 'curated_collection';
+
+export type CuratedResourceKind = KnownCuratedResourceKind | (string & {});
+
+export type ResourceStudyStatus = 'queued' | 'reading' | 'paused' | 'completed' | 'archived';
+
+export type ResourceDifficulty = 'foundations' | 'intermediate' | 'advanced';
+
+export type ResourceProvenanceKind =
+  | 'manual'
+  | 'android_share'
+  | 'browser_share'
+  | 'deep_research_pack'
+  | 'file_import'
+  | 'ai_suggestion'
+  | 'legacy_adapter';
+
+export type ResourceVerificationStatus =
+  | 'unverified'
+  | 'verified_by_user'
+  | 'metadata_fetched'
+  | 'broken_link';
+
+export type ResearchSourceRole =
+  | 'primary'
+  | 'secondary'
+  | 'review'
+  | 'opinion'
+  | 'documentation'
+  | 'data';
+
+export type ResearchEvidenceStrength =
+  | 'unknown'
+  | 'preliminary'
+  | 'moderate'
+  | 'strong'
+  | 'conflicting';
+
+export type ResearchClaimStatus =
+  | 'supported'
+  | 'uncertain'
+  | 'contradictory'
+  | 'open_question';
+
+export interface ResourceIdentifiers {
+  doi?: string | null;
+  isbn?: string | null;
+  arxivId?: string | null;
+  pmid?: string | null;
+  other?: Record<string, string>;
+}
+
+export interface ResourceEntityLink {
+  type: string;
+  id: string;
+  label?: string;
+}
+
+export interface ResourceHighlight {
+  id: string;
+  text: string;
+  locator?: string | null;
+  createdAtMs: number;
+}
+
+export interface ResourceGeneratedSummary {
+  text: string;
+  isGenerated: true;
+  modelOrOrigin: string;
+  sourceReferenceIds: string[];
+  createdAtMs: number;
+}
+
+export interface ResourceCitationMetadata {
+  formatted?: string | null;
+  bibtexKey?: string | null;
+  attributionNote?: string | null;
+}
+
+export interface LegacyResourceRef {
+  store: 'book' | 'video' | 'course' | 'clx' | 'exploration' | 'saved_link';
+  sourceId: string;
+}
+
+export interface CuratedResourceRecord {
+  id: string;
+  kind: CuratedResourceKind;
+  title: string;
+  subtitle?: string | null;
+  description?: string | null;
+  canonicalUrl?: string | null;
+  sourceUrl?: string | null;
+  author?: string | null;
+  publisher?: string | null;
+  publishedDate?: string | null;
+  accessedDate?: string | null;
+  language?: string | null;
+  durationSeconds?: number | null;
+  pageCount?: number | null;
+  format?: string | null;
+  sourceIdentity?: string | null;
+  thumbnailUrl?: string | null;
+  identifiers: ResourceIdentifiers;
+  tags: string[];
+  domainId?: string | null;
+  skillId?: string | null;
+  difficulty?: ResourceDifficulty | null;
+  intendedAudience?: string | null;
+  prerequisites: string[];
+  linkedEntities: ResourceEntityLink[];
+  userNotes: string;
+  highlights: ResourceHighlight[];
+  status: ResourceStudyStatus;
+  progressPercent?: number | null;
+  favorite: boolean;
+  inStudyQueue: boolean;
+  archived: boolean;
+  provenance: ResourceProvenanceKind;
+  verificationStatus: ResourceVerificationStatus;
+  mergedFromIds: string[];
+  duplicateOfId?: string | null;
+  generatedSummary?: ResourceGeneratedSummary | null;
+  citation?: ResourceCitationMetadata | null;
+  legacyRef?: LegacyResourceRef | null;
+  extraMetadata?: Record<string, string>;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface ResearchPackReference {
+  id: string;
+  resourceId: string;
+  role: ResearchSourceRole;
+  citationText?: string | null;
+  sourceType?: CuratedResourceKind | null;
+  author?: string | null;
+  publisher?: string | null;
+  publishedDate?: string | null;
+  url?: string | null;
+  identifier?: string | null;
+  evidenceNotes: string;
+  userAnnotation: string;
+}
+
+export interface ResearchClaim {
+  id: string;
+  statement: string;
+  referenceIds: string[];
+  evidenceStrength: ResearchEvidenceStrength;
+  confidenceNote?: string | null;
+  status: ResearchClaimStatus;
+  isGenerated: boolean;
+}
+
+export interface ResearchSynthesis {
+  sourceFacts: string;
+  interpretation: string;
+  openQuestions: string[];
+  citationIds: string[];
+  isGenerated: boolean;
+  generatedOrigin?: string | null;
+}
+
+export interface ResearchPack {
+  id: string;
+  title: string;
+  researchQuestion: string;
+  scope: string;
+  intendedOutcome: string;
+  date: string;
+  references: ResearchPackReference[];
+  claims: ResearchClaim[];
+  synthesis: ResearchSynthesis;
+  tags: string[];
+  archived: boolean;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface CuratedMergeUndoRecord {
+  mergeId: string;
+  primaryId: string;
+  secondaryId: string;
+  primaryBefore: CuratedResourceRecord;
+  secondaryBefore: CuratedResourceRecord;
+  mergedAtMs: number;
+}
+
+export interface CuratedLibraryState {
+  version: 1;
+  resources: CuratedResourceRecord[];
+  researchPacks: ResearchPack[];
+  mergeHistory: CuratedMergeUndoRecord[];
+  deletedArchive: CuratedResourceRecord[];
+}
+
 
 

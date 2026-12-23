@@ -117,6 +117,18 @@ test('searchCommandItems exposes all 5 primary destinations and aligns static ta
     (item) => item.action.kind === 'route' && item.action.route === 'growth'
   );
   assert.equal(hasLegacyGrowthTarget, false);
+
+  const hubRecall = STATIC_COMMAND_ITEMS.find((i) => i.id === 'hub-recall');
+  assert.deepEqual(hubRecall?.action, {
+    kind: 'route',
+    route: 'learn',
+    section: 'resources',
+    hub: 'recall',
+  });
+  assert.match(hubRecall?.title ?? '', /\(Learn\)/);
+
+  const navUrge = STATIC_COMMAND_ITEMS.find((i) => i.id === 'nav-urge');
+  assert.match(navUrge?.title ?? '', /\(Today\)/);
 });
 
 test('searchCommandItems enforces limit parameter and supports multi-token AND filtering', () => {

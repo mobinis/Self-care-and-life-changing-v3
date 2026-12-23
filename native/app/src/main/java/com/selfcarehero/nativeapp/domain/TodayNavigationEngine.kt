@@ -384,8 +384,12 @@ object TodayNavigationEngine {
                 ownerLabel = "You",
                 actionLabel = "Open in You",
                 sectionHint = when (growthHubId) {
-                    "domains" -> "Development"
-                    "body", "virtues" -> "Body & practices"
+                    "domains" -> "Whole-life development"
+                    "body" -> "Movement & recovery"
+                    "virtues" -> "Character & weekly focus"
+                    "studio" -> "Transformation cycles"
+                    "lab" -> "Targets & progression"
+                    "compounding" -> "Cumulative progress curves"
                     else -> "Personal profile & direction"
                 }
             )
@@ -395,8 +399,9 @@ object TodayNavigationEngine {
                 ownerLabel = "Learn",
                 actionLabel = "Open in Learn",
                 sectionHint = when (growthHubId) {
-                    "recall" -> "Practice & recall"
-                    "library", "exploration" -> "Library & discovery"
+                    "recall" -> "Practice & active recall"
+                    "library" -> "Books, courses & .clx packs"
+                    "exploration" -> "Open questions & micro-pilots"
                     else -> "Learning workspace"
                 }
             )

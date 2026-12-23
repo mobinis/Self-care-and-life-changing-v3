@@ -25,7 +25,8 @@ export interface CommandPaletteItem {
     | { kind: 'theme' }
     | { kind: 'backup' }
     | { kind: 'rewards' }
-    | { kind: 'quick_capture' };
+    | { kind: 'quick_capture' }
+    | { kind: 'resource_capture' };
 }
 
 export interface CommandSearchInput {
@@ -43,6 +44,8 @@ export interface CommandSearchInput {
   explorations?: Array<{ id: string; title: string; status: string }>;
   videoCourses?: Array<{ id: string; title: string; instructor: string }>;
   clxPackages?: Array<{ id: string; title: string; subtitle: string }>;
+  curatedResources?: Array<{ id: string; title: string; kind: string; author?: string | null; archived?: boolean }>;
+  researchPacks?: Array<{ id: string; title: string; researchQuestion: string; referenceCount: number; archived?: boolean }>;
 }
 
 export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
@@ -102,6 +105,14 @@ export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
     subtitle: 'Add a habit, block, horizon, or note',
     keywords: 'new create add quick add',
     action: { kind: 'quick_capture' },
+  },
+  {
+    id: 'act-resource-capture',
+    group: 'Actions',
+    title: 'Add / Import Resource or Research Pack',
+    subtitle: 'Save URL, Markdown, JSON pack, CSV, BibTeX, or PDF',
+    keywords: 'url bookmark pdf markdown csv bibtex research pack import capture share add resource',
+    action: { kind: 'resource_capture' },
   },
   {
     id: 'act-mvd',
@@ -199,7 +210,7 @@ export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
   { id: 'nav-reflect', group: 'Navigate', title: 'Reflect & Journal (Vault)', subtitle: 'Quiet writing desk & CBT reframing', action: { kind: 'route', route: 'vault', section: 'journal' } },
   { id: 'hub-learned', group: 'Navigate', title: 'Things I Learned (Vault)', subtitle: 'Spaced repetition retrieval deck & quotes', action: { kind: 'route', route: 'vault', section: 'knowledge', hub: 'things_learned' } },
   { id: 'nav-vault-resources', group: 'Navigate', title: 'Saved Resources (Vault)', subtitle: 'Books, courses & .clx resource index', action: { kind: 'route', route: 'vault', section: 'resources' } },
-  { id: 'hub-recall', group: 'Navigate', title: 'Feynman Recall (Vault)', subtitle: 'Teach-back lenses & confidence check', action: { kind: 'route', route: 'vault', section: 'records', hub: 'recall' } },
+  { id: 'hub-recall', group: 'Navigate', title: 'Feynman Recall (Learn)', subtitle: 'Teach-back lenses & active recall practice', keywords: 'recall feynman practice retrieve', action: { kind: 'route', route: 'learn', section: 'resources', hub: 'recall' } },
   { id: 'hub-mindmap', group: 'Navigate', title: 'Mind Map Studio (Vault)', subtitle: 'Visual concept links & systems map', action: { kind: 'route', route: 'vault', section: 'mindmap', hub: 'mindmap' } },
 
   // You Sub-Sections & Tools
@@ -208,7 +219,7 @@ export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
   { id: 'hub-body', group: 'Navigate', title: 'Calisthenics & Body (You)', subtitle: 'Movement readiness & workout player', action: { kind: 'route', route: 'you', section: 'body', hub: 'body' } },
   { id: 'hub-virtues', group: 'Navigate', title: 'Franklin Virtues (You)', subtitle: 'Weekly focus & 13 character checks', action: { kind: 'route', route: 'you', section: 'body', hub: 'virtues' } },
   { id: 'nav-ai-hub', group: 'Navigate', title: 'AI Hub & Harness V3 (You)', subtitle: 'Agent, squads, OpenRouter PKCE, MCP tools & queue', keywords: 'ai bot mcp oauth openrouter squad harness opencode', action: { kind: 'route', route: 'ai_hub' } },
-  { id: 'nav-urge', group: 'Navigate', title: 'Urge Surfing & Anti-Goals (You)', subtitle: 'Wave timer & protective boundaries', action: { kind: 'route', route: 'urge' } },
+  { id: 'nav-urge', group: 'Navigate', title: 'Urge Surfing & Anti-Goals (Today)', subtitle: 'Wave timer & protective boundaries', action: { kind: 'route', route: 'urge' } },
   { id: 'nav-reminders', group: 'Navigate', title: 'Alarms & Quiet Hours (You)', subtitle: 'Schedules & wind-down preview (OS alarms are Android-only)', action: { kind: 'route', route: 'reminders' } },
   { id: 'nav-settings', group: 'Navigate', title: 'Settings (You)', subtitle: 'Themes, pace limits & privacy defaults', action: { kind: 'route', route: 'settings' } },
   { id: 'nav-plugins', group: 'Navigate', title: 'Plugins & Add-ons (You)', subtitle: 'Offline declarative workflows & .cxext studio', action: { kind: 'route', route: 'plugins' } },
@@ -364,6 +375,28 @@ export function searchCommandItems(input: CommandSearchInput, limit = 24): Comma
       keywords: 'clx course curriculum learn',
       action: { kind: 'route' as const, route: 'learn' as const, section: 'courses', libraryTab: 'clx' as const, hub: 'library' as const },
     })),
+    ...(input.curatedResources ?? [])
+      .filter((r) => !r.archived)
+      .slice(0, 50)
+      .map((r) => ({
+        id: `cur-${r.id}`,
+        group: 'Your Life' as const,
+        title: r.title,
+        subtitle: `Saved ${r.kind.replace(/_/g, ' ')}${r.author ? ` · ${r.author}` : ''}`,
+        keywords: `resource library curated ${r.kind}`,
+        action: { kind: 'route' as const, route: 'vault' as const, section: 'resources' },
+      })),
+    ...(input.researchPacks ?? [])
+      .filter((p) => !p.archived)
+      .slice(0, 30)
+      .map((p) => ({
+        id: `rpack-${p.id}`,
+        group: 'Your Life' as const,
+        title: p.title,
+        subtitle: `Research Pack (${p.referenceCount} sources) · ${p.researchQuestion}`,
+        keywords: 'research pack citations synthesis vault learn',
+        action: { kind: 'route' as const, route: 'vault' as const, section: 'resources' },
+      })),
     ...(input.ventures ?? []).slice(0, 20).map((v) => ({
       id: `ven-${v.id}`,
       group: 'Your Life' as const,

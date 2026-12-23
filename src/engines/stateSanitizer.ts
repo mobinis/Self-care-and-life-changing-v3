@@ -6,6 +6,7 @@ import {
 import { sanitizeWholeLifeProgressState } from './wholeLifeEngine';
 import { sanitizeClxLibraryState } from './clxLearningEngine';
 import { sanitizeCxextPlatformState } from './cxextPlatformEngine';
+import { sanitizeCuratedLibraryState } from './curatedResourceEngine';
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const MAX_JSON_BYTES = 5 * 1024 * 1024;
@@ -413,6 +414,11 @@ export function sanitizeImportedSnapshot(
       ? { cxextState: sanitizeCxextPlatformState(parsed.cxextState) }
       : seed.cxextState
         ? { cxextState: sanitizeCxextPlatformState(seed.cxextState) }
+        : {}),
+    ...(isPlainRecord(parsed.curatedLibrary)
+      ? { curatedLibrary: sanitizeCuratedLibraryState(parsed.curatedLibrary) }
+      : seed.curatedLibrary
+        ? { curatedLibrary: sanitizeCuratedLibraryState(seed.curatedLibrary) }
         : {}),
   };
 

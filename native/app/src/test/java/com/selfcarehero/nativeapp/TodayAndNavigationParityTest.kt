@@ -556,11 +556,16 @@ class TodayAndNavigationParityTest {
         )
         assertEquals(expectedOwners.keys, allGroupedIds.toSet())
 
+        val seenHints = mutableSetOf<String>()
         expectedOwners.forEach { (hubId, expectedOwner) ->
+            val meta = TodayNavigationEngine.resolveGrowthHubMeta(hubId)
+            assertTrue("Subtitle/purpose missing for $hubId", meta.subtitle.isNotBlank())
             val ownerAction = TodayNavigationEngine.resolveGrowthHubOwnerAction(hubId)
             assertEquals("Owner group mismatch for $hubId", expectedOwner, ownerAction.navGroup)
             assertTrue("Owner label missing for $hubId", ownerAction.ownerLabel.isNotBlank())
             assertTrue("Action label missing for $hubId", ownerAction.actionLabel.startsWith("Open in "))
+            assertTrue("Section hint missing for $hubId", ownerAction.sectionHint.isNotBlank())
+            assertTrue("Section hint must be distinct for $hubId: ${ownerAction.sectionHint}", seenHints.add(ownerAction.sectionHint))
 
             assertEquals(
                 "2-arg bottom nav group mismatch for $hubId",

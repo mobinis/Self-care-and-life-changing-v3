@@ -578,7 +578,22 @@ export const AiHubView: React.FC = () => {
           </div>
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ok)]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Offline-first · Zero auto-upload
+            Offline local harness · No external API auto-connected
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-2 text-[11px] text-[var(--text-2)]">
+          <span className="rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono-num">
+            {hub.apiKeyHint ? 'Key hint saved' : 'Mode: Offline only'}
+          </span>
+          <span className="rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono-num">
+            Pending: {hub.proposals.length}
+          </span>
+          <span className="rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono-num">
+            Executed: {hub.executedActions.length}
+          </span>
+          <span className="rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono-num">
+            Denied: {hub.deniedFeedback.length}
           </span>
         </div>
 
@@ -597,7 +612,7 @@ export const AiHubView: React.FC = () => {
                 type="button"
                 aria-selected={active}
                 onClick={() => setTab(t.id)}
-                className={`min-h-[38px] rounded-[var(--radius-small)] px-1.5 text-[11px] font-semibold transition-colors sm:text-xs ${
+                className={`min-h-[44px] sm:min-h-[40px] rounded-[var(--radius-small)] px-1.5 text-[11px] font-semibold transition-colors sm:text-xs ${
                   active
                     ? 'border border-[var(--line)] bg-[var(--surface)] text-[var(--text)]'
                     : 'border border-transparent text-[var(--text-2)] hover:text-[var(--text)]'

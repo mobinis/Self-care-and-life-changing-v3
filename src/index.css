@@ -24,6 +24,13 @@
   --warn-soft: #f6ebc6;
   --danger: #a6423e;
   --danger-soft: #f6e6e4;
+  --info: #425b6b;
+  --info-soft: #e3eaef;
+  --focus: #4a5b41;
+  --selection: #944a32;
+  --selection-soft: #f4e6df;
+  --canopy: #4a5b41;
+  --canopy-soft: #dce6d6;
 
   /* Exact Native Color.kt — Circadian Sky Horizon Bands (Light) */
   --sky-dawn: #fce9d8;
@@ -101,6 +108,13 @@
   --warn-soft: #342d1c;
   --danger: #e08c86;
   --danger-soft: #362221;
+  --info: #8eaac0;
+  --info-soft: #212930;
+  --focus: #9fb492;
+  --selection: #e2a38b;
+  --selection-soft: #34241e;
+  --canopy: #9fb492;
+  --canopy-soft: #283024;
 
   /* Exact Native Color.kt — Circadian Sky Horizon Bands (Dark) */
   --sky-dawn: #2a2018;
@@ -362,7 +376,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [role="button"]:focus-visible {
-  outline: 2px solid var(--ember);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 

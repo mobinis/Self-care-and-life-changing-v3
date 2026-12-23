@@ -848,6 +848,7 @@ object EnglishPracticeStudioEngine {
         var current = state.copy(englishPracticeStudio = nextStudio)
         var xpDelta = 0
         var coinsDelta = 0
+        var rewardOutcome: RewardGrantOutcome? = null
         val triggered = mutableListOf("English Studio")
 
         if (!wasAlreadyDone) {
@@ -864,6 +865,7 @@ object EnglishPracticeStudioEngine {
                 emitEventRecord = true
             )
             current = reward.nextState
+            rewardOutcome = reward
             xpDelta += reward.xpAwarded
             coinsDelta += reward.coinsAwarded
             val act = ActivityRecord(
@@ -915,9 +917,7 @@ object EnglishPracticeStudioEngine {
             }
         }
 
-        val rewardStr = GamificationAndRewardEngine.formatRewardSuffix(
-            GamificationAndRewardEngine.RewardEvalResult(current, xpDelta, coinsDelta)
-        )
+        val rewardStr = rewardOutcome?.let { GamificationAndRewardEngine.formatRewardSuffix(it) }.orEmpty()
         return CascadeMutationResult(
             nextState = current,
             summaryToast = if (wasAlreadyDone) {

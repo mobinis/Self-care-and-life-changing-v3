@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -147,6 +149,13 @@ internal fun GrowthNavigationHeaderCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Text(
+                        text = hubMeta.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text3,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             Spacer(Modifier.width(8.dp))
@@ -226,53 +235,40 @@ internal fun GrowthNavigationHeaderCard(
 
                 CairnEditorialDivider()
                 Text(
-                    text = "Quick tools",
+                    text = "Related tools",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text2
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                val relatedTools = buildList {
                     if (ownerAction.navGroup != BottomNavGroupId.VAULT) {
+                        add(
+                            Triple(
+                                "fieldbook",
+                                if (activeFieldbookCount > 0) "Fieldbook ($activeFieldbookCount)" else "Fieldbook",
+                                "joy"
+                            )
+                        )
+                    }
+                    add(Triple("digital", "Wellbeing ($screenTimeCount)", "rest"))
+                    add(Triple("impact", "Relationships ($relationshipsCount)", "relationships"))
+                    add(Triple("milestones", "Lv.$playerLevel · $radarDimensionsCount pillars", "deep-work"))
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(relatedTools, key = { it.first }) { (key, label, cat) ->
                         CairnSelectChip(
-                            label = if (activeFieldbookCount > 0) "Fieldbook ($activeFieldbookCount)" else "Fieldbook",
+                            label = label,
                             selected = false,
                             onClick = {
                                 directoryExpanded = false
-                                onOpenFieldbook()
+                                if (key == "fieldbook") onOpenFieldbook() else onOpenLabTab(key)
                             },
-                            categoryKey = "joy"
+                            categoryKey = cat
                         )
                     }
-                    CairnSelectChip(
-                        label = "Wellbeing ($screenTimeCount)",
-                        selected = false,
-                        onClick = {
-                            directoryExpanded = false
-                            onOpenLabTab("digital")
-                        },
-                        categoryKey = "rest"
-                    )
-                    CairnSelectChip(
-                        label = "Relationships ($relationshipsCount)",
-                        selected = false,
-                        onClick = {
-                            directoryExpanded = false
-                            onOpenLabTab("impact")
-                        },
-                        categoryKey = "relationships"
-                    )
-                    CairnSelectChip(
-                        label = "Lv.$playerLevel · $radarDimensionsCount pillars",
-                        selected = false,
-                        onClick = {
-                            directoryExpanded = false
-                            onOpenLabTab("milestones")
-                        },
-                        categoryKey = "deep-work"
-                    )
                 }
             }
         }

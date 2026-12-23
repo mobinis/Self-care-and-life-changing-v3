@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.selfcarehero.nativeapp.domain.CuratedLibraryState
 import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
 import com.selfcarehero.nativeapp.domain.VaultResourceStatusFilter
 import com.selfcarehero.nativeapp.domain.VaultResourceType
@@ -39,6 +40,8 @@ import com.selfcarehero.nativeapp.domain.VaultWorkspaceEngine
 import com.selfcarehero.nativeapp.domain.VaultWorkspaceSnapshot
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
+import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.restoreDeletedCuratedResource
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -650,7 +653,10 @@ fun LazyListScope.vaultResourcesSection(
     selectedStatus: VaultResourceStatusFilter = VaultResourceStatusFilter.ALL,
     onSelectStatus: (VaultResourceStatusFilter) -> Unit = {},
     onOpenClxPackage: (String) -> Unit = {},
-    onNavigateGrowth: (GrowthHub) -> Unit
+    onNavigateGrowth: (GrowthHub) -> Unit,
+    onOpenResourceCapture: () -> Unit = {},
+    curatedLibrary: CuratedLibraryState? = null,
+    viewModel: SanctuaryViewModel? = null
 ) {
     val filtered = VaultWorkspaceEngine.filterResources(
         resources = snapshot.resources,
@@ -659,6 +665,23 @@ fun LazyListScope.vaultResourcesSection(
         status = selectedStatus,
         query = resourceQuery
     )
+    val qNorm = resourceQuery.trim().lowercase()
+    val capturedPacks = curatedLibrary?.researchPacks.orEmpty()
+        .filterNot { it.archived }
+        .filter { p ->
+            qNorm.isEmpty() ||
+                p.title.lowercase().contains(qNorm) ||
+                p.researchQuestion.lowercase().contains(qNorm) ||
+                p.tags.any { it.lowercase().contains(qNorm) }
+        }
+    val capturedResources = curatedLibrary?.resources.orEmpty()
+        .filter { r ->
+            qNorm.isEmpty() ||
+                r.title.lowercase().contains(qNorm) ||
+                r.author.orEmpty().lowercase().contains(qNorm) ||
+                r.tags.any { it.lowercase().contains(qNorm) }
+        }
+    val deletedCurated = curatedLibrary?.deletedArchive.orEmpty()
 
     item(key = "vault_resources_header") {
         val style = LocalSanctuaryStyle.current
@@ -725,6 +748,9 @@ fun LazyListScope.vaultResourcesSection(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                CairnPrimaryButton(onClick = onOpenResourceCapture) {
+                    Text("Add / Import Resource")
+                }
                 CairnSecondaryButton(onClick = { onNavigateGrowth(GrowthHub.LIBRARY) }) {
                     Text("Manage Library")
                 }
@@ -735,21 +761,80 @@ fun LazyListScope.vaultResourcesSection(
         }
     }
 
-    if (snapshot.resources.isEmpty()) {
+    if (capturedPacks.isNotEmpty() && viewModel != null) {
+        item(key = "vault_curated_packs_heading") {
+            VaultSubHeading("Research Packs (${capturedPacks.size})")
+        }
+        items(capturedPacks, key = { "vault_pack_${it.id}" }) { pack ->
+            CuratedResearchPackSummaryCard(
+                pack = pack,
+                resources = curatedLibrary?.resources.orEmpty(),
+                onShowToast = { msg -> viewModel.showToast(msg) }
+            )
+        }
+    }
+
+    if (capturedResources.isNotEmpty() && viewModel != null) {
+        item(key = "vault_curated_res_heading") {
+            VaultSubHeading("Captured & Imported Resources (${capturedResources.size})")
+        }
+        items(capturedResources, key = { "vault_curated_${it.id}" }) { rec ->
+            CuratedCapturedResourceCard(
+                record = rec,
+                viewModel = viewModel
+            )
+        }
+    }
+
+    if (deletedCurated.isNotEmpty() && viewModel != null) {
+        item(key = "vault_curated_deleted_restore") {
+            val style = LocalSanctuaryStyle.current
+            CairnCard(borderColor = style.line) {
+                Text(
+                    text = "Recently Removed (${deletedCurated.size})",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    deletedCurated.take(6).forEach { del ->
+                        CairnSecondaryButton(
+                            onClick = { viewModel.restoreDeletedCuratedResource(del.id) }
+                        ) {
+                            Text("Restore: ${del.title.take(24)}")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (snapshot.resources.isEmpty() && capturedPacks.isEmpty() && capturedResources.isEmpty()) {
         item(key = "vault_resources_empty") {
             CairnEmptyState(
                 title = "No saved resources yet",
-                message = "Add books, courses, videos, .clx packs, or exploration links in your canonical Library to access them from both Learn and Vault.",
+                message = "Import URLs, PDFs, Markdown research packs, or open your canonical Library to access saved learning items from both Learn and Vault.",
                 icon = CairnIcons.Archive,
                 categoryKey = "joy",
                 action = {
-                    CairnPrimaryButton(onClick = { onNavigateGrowth(GrowthHub.LIBRARY) }) {
-                        Text("Open Library")
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CairnPrimaryButton(onClick = onOpenResourceCapture) {
+                            Text("Add / Import Resource")
+                        }
+                        CairnSecondaryButton(onClick = { onNavigateGrowth(GrowthHub.LIBRARY) }) {
+                            Text("Open Library")
+                        }
                     }
                 }
             )
         }
-    } else if (filtered.isEmpty()) {
+    } else if (filtered.isEmpty() && capturedPacks.isEmpty() && capturedResources.isEmpty()) {
         item(key = "vault_resources_empty_filter") {
             CairnEmptyState(
                 title = "No matching resources",
@@ -770,7 +855,7 @@ fun LazyListScope.vaultResourcesSection(
                 }
             )
         }
-    } else {
+    } else if (filtered.isNotEmpty()) {
         items(filtered, key = { it.id }) { res ->
             VaultResourceCard(
                 item = res,

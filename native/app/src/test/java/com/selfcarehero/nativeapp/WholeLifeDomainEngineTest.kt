@@ -15,7 +15,7 @@ import com.selfcarehero.nativeapp.domain.MoneyTxStatus
 import com.selfcarehero.nativeapp.domain.MoneyVenture
 import com.selfcarehero.nativeapp.domain.MoneyVentureModelKind
 import com.selfcarehero.nativeapp.domain.MoneyVentureStatus
-import com.selfcarehero.nativeapp.domain.PinSecurityAndBackupEngine
+import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.RoadmapGoal
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TransformationDomain
@@ -380,7 +380,7 @@ class WholeLifeDomainEngineTest {
             practicalActionCounts = mapOf("wl_communication" to 2),
             updatedAtMs = 5000L
         )
-        val migrated = PinSecurityAndBackupEngine.migrateToLatest(
+        val migrated = BackupEngine.migrateToLatest(
             state = AppState(wholeLifeProgress = progress),
             clock = clock,
             nowMs = clock.millis()
@@ -474,8 +474,8 @@ class WholeLifeDomainEngineTest {
                 MoneyVenture(
                     id = "v_clip",
                     name = "Calm Clipper Studio",
-                    modelType = MoneyVentureModelKind.AI_PRODUCT.id,
-                    status = MoneyVentureStatus.VALIDATING.id,
+                    modelKind = MoneyVentureModelKind.AI_PRODUCT_STARTUP,
+                    status = MoneyVentureStatus.VALIDATING,
                     targetAudience = "Educational video creators"
                 )
             )

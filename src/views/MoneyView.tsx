@@ -280,19 +280,13 @@ export const MoneyView: React.FC = () => {
                 role="tab"
                 aria-selected={active}
                 onClick={() => selectMoneyTab(sec.defaultTab)}
-                className={`relative flex min-h-[44px] min-w-0 flex-col items-center justify-center rounded-[var(--radius-ctrl)] border px-2 py-2 text-center text-xs font-semibold transition-colors ${
+                className={`flex min-h-[48px] min-w-0 items-center justify-center rounded-[var(--radius-ctrl)] border px-2 py-2 text-center text-xs font-semibold transition-colors ${
                   active
                     ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
                     : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 <span className="truncate">{sec.label}</span>
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="mt-1 h-0.5 w-8 rounded-full bg-[var(--ember)]"
-                  />
-                )}
               </button>
             );
           })}
@@ -326,7 +320,7 @@ export const MoneyView: React.FC = () => {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setLedgerSub(sub.id)}
-                    className={`min-h-[38px] rounded-[var(--radius-ctrl)] border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`min-h-[44px] sm:min-h-[40px] rounded-[var(--radius-ctrl)] border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                       active
                         ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
                         : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]'
@@ -359,7 +353,7 @@ export const MoneyView: React.FC = () => {
                     role="tab"
                     aria-selected={active}
                     onClick={() => selectMoneyTab(tab.id)}
-                    className={`min-h-[38px] rounded-[var(--radius-ctrl)] border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`min-h-[44px] sm:min-h-[40px] rounded-[var(--radius-ctrl)] border px-3 py-1.5 text-xs font-semibold transition-colors ${
                       active
                         ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
                         : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]'

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.selfcarehero.nativeapp.domain.CuratedLibraryState
 import com.selfcarehero.nativeapp.domain.LearnCategoryEntry
 import com.selfcarehero.nativeapp.domain.LearnCompletionFilter
 import com.selfcarehero.nativeapp.domain.LearnContinueItem
@@ -43,6 +44,7 @@ import com.selfcarehero.nativeapp.domain.LearnWorkspaceSnapshot
 import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
+import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -66,7 +68,8 @@ fun LazyListScope.learnOverviewSection(
     onOpenMoneyLearn: () -> Unit,
     onNavigate: (SanctuaryRoute) -> Unit,
     onNavigateGrowth: (GrowthHub) -> Unit,
-    onSelectLibraryType: (LearnLibraryTypeFilter) -> Unit
+    onSelectLibraryType: (LearnLibraryTypeFilter) -> Unit,
+    onOpenResourceCapture: () -> Unit = {}
 ) {
     // Summary stat row (strictly derived from real canonical counts)
     item(key = "learn_overview_stats") {
@@ -141,6 +144,13 @@ fun LazyListScope.learnOverviewSection(
                 selected = false,
                 onClick = { onNavigateGrowth(GrowthHub.EXPLORATION) },
                 categoryKey = "rest"
+            )
+            CairnSelectChip(
+                label = "Add / Import Resource",
+                selected = false,
+                onClick = onOpenResourceCapture,
+                categoryKey = "learning",
+                isEmberHighlight = true
             )
         }
     }
@@ -630,7 +640,10 @@ fun LazyListScope.learnLibrarySection(
     domainFilter: String?,
     onDomainFilterChange: (String?) -> Unit,
     onClearFilters: () -> Unit,
-    onNavigateGrowth: (GrowthHub) -> Unit
+    onNavigateGrowth: (GrowthHub) -> Unit,
+    onOpenResourceCapture: () -> Unit = {},
+    curatedLibrary: CuratedLibraryState? = null,
+    viewModel: SanctuaryViewModel? = null
 ) {
     val availableDomains = snapshot.libraryItems.mapNotNull { it.linkedDomainId }.distinct().sorted()
     val filtered = LearnWorkspaceEngine.filterLibraryItems(
@@ -766,16 +779,19 @@ fun LazyListScope.learnLibrarySection(
                     }
                 }
             }
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = "Showing ${filtered.size} of ${snapshot.libraryItems.size} item(s)",
                     style = MaterialTheme.typography.labelSmall,
                     color = style.text2
                 )
+                CairnPrimaryButton(onClick = onOpenResourceCapture) {
+                    Text("Add / Import Resource")
+                }
                 if (query.isNotBlank() || typeFilter != LearnLibraryTypeFilter.ALL ||
                     completionFilter != LearnCompletionFilter.ALL || topicFilter != null ||
                     difficultyFilter != null || domainFilter != null
@@ -788,21 +804,76 @@ fun LazyListScope.learnLibrarySection(
         }
     }
 
-    if (snapshot.libraryItems.isEmpty()) {
+    val qNorm = query.trim().lowercase()
+    val capturedPacks = curatedLibrary?.researchPacks.orEmpty()
+        .filterNot { it.archived }
+        .filter { p ->
+            qNorm.isEmpty() ||
+                p.title.lowercase().contains(qNorm) ||
+                p.researchQuestion.lowercase().contains(qNorm)
+        }
+    val capturedResources = curatedLibrary?.resources.orEmpty()
+        .filterNot { it.archived }
+        .filter { r ->
+            qNorm.isEmpty() ||
+                r.title.lowercase().contains(qNorm) ||
+                r.author.orEmpty().lowercase().contains(qNorm)
+        }
+
+    if (capturedPacks.isNotEmpty() && viewModel != null) {
+        item(key = "learn_curated_packs_heading") {
+            LearnAreaHeading(
+                title = "Imported Research Packs (${capturedPacks.size})",
+                subtitle = "Claims, evidence links & citations shared with Vault"
+            )
+        }
+        items(capturedPacks, key = { "learn_pack_${it.id}" }) { pack ->
+            CuratedResearchPackSummaryCard(
+                pack = pack,
+                resources = curatedLibrary?.resources.orEmpty(),
+                onShowToast = { msg -> viewModel.showToast(msg) }
+            )
+        }
+    }
+
+    if (capturedResources.isNotEmpty() && viewModel != null) {
+        item(key = "learn_curated_res_heading") {
+            LearnAreaHeading(
+                title = "Captured Links, PDFs & Notes (${capturedResources.size})",
+                subtitle = "Synced with Vault -> Saved Resources"
+            )
+        }
+        items(capturedResources, key = { "learn_curated_${it.id}" }) { rec ->
+            CuratedCapturedResourceCard(
+                record = rec,
+                viewModel = viewModel
+            )
+        }
+    }
+
+    if (snapshot.libraryItems.isEmpty() && capturedPacks.isEmpty() && capturedResources.isEmpty()) {
         item(key = "learn_library_empty_all") {
             CairnEmptyState(
                 title = "Your library is empty",
-                message = "Add books, courses, videos, .clx learning packs, explorations, or recall notes to discover and resume them here.",
+                message = "Import URLs, PDFs, Markdown research packs, or add books, courses, videos, .clx learning packs, explorations, or recall notes here.",
                 icon = CairnIcons.Archive,
                 categoryKey = "deep-work",
                 action = {
-                    CairnPrimaryButton(onClick = { onNavigateGrowth(GrowthHub.LIBRARY) }) {
-                        Text("Open Library Manager")
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CairnPrimaryButton(onClick = onOpenResourceCapture) {
+                            Text("Add / Import Resource")
+                        }
+                        CairnSecondaryButton(onClick = { onNavigateGrowth(GrowthHub.LIBRARY) }) {
+                            Text("Open Library Manager")
+                        }
                     }
                 }
             )
         }
-    } else if (filtered.isEmpty()) {
+    } else if (filtered.isEmpty() && capturedPacks.isEmpty() && capturedResources.isEmpty()) {
         item(key = "learn_library_empty_filtered") {
             CairnEmptyState(
                 title = "No matching resources",
@@ -816,7 +887,7 @@ fun LazyListScope.learnLibrarySection(
                 }
             )
         }
-    } else {
+    } else if (filtered.isNotEmpty()) {
         items(filtered, key = { it.id }) { entry ->
             LearnLibraryResourceCard(
                 entry = entry,

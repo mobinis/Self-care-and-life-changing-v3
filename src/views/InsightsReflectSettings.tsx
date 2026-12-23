@@ -18,6 +18,7 @@ import {
 import { categoryMeta } from '../engines/almanacCalendar';
 import { CompetenceRhythmCard } from '../components/CompetenceRhythmCard';
 import { CxextStudioPanel } from '../components/CxextStudioPanel';
+import { CairnStatusBanner } from '../components/DesignPrimitives';
 import {
   ActivityHeatmap14w,
   LifeWheelRadar,
@@ -79,7 +80,7 @@ export const InsightsView: React.FC<{
 
   const avgMood = useMemo(() => {
     const recent = state.jr.filter((j) => (j.folder ?? 'active') === 'active').slice(0, 7);
-    if (recent.length === 0) return 4.0;
+    if (recent.length === 0) return null;
     return Math.round((recent.reduce((s, j) => s + j.m, 0) / recent.length) * 10) / 10;
   }, [state.jr]);
 
@@ -99,7 +100,7 @@ export const InsightsView: React.FC<{
             key={t.id}
             type="button"
             onClick={() => setSubTab(t.id)}
-            className={`min-h-[38px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold transition-colors ${
+            className={`min-h-[44px] sm:min-h-[40px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold transition-colors ${
               subTab === t.id
                 ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
                 : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -159,7 +160,7 @@ export const InsightsView: React.FC<{
                     Life balance wheel
                   </h3>
                   <p className="text-xs text-[var(--text-2)]">
-                    {state.connectedDomains.length} domains · Avg mood {avgMood}/5
+                    {state.connectedDomains.length} domains · {avgMood === null ? 'No mood entries yet' : `Avg mood ${avgMood}/5`}
                   </p>
                 </div>
               </div>
@@ -169,11 +170,11 @@ export const InsightsView: React.FC<{
               <div className="flex flex-wrap gap-2 border-t border-[var(--line)] pt-3">
                 <button
                   type="button"
-                  onClick={() => onNavigate('vault')}
-                  className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
+                  onClick={() => onNavigate('reflect')}
+                  className="inline-flex min-h-[44px] sm:min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
                 >
                   <BookMarked className="h-3.5 w-3.5 text-[var(--ember-text)]" />
-                  Reflect ({state.jr.filter((j) => (j.folder ?? 'active') === 'active').length})
+                  Journal ({state.jr.filter((j) => (j.folder ?? 'active') === 'active').length})
                 </button>
                 <button
                   type="button"
@@ -839,6 +840,8 @@ export const UrgeView: React.FC<{ onOpenBreathPacer: () => void }> = ({ onOpenBr
   const [strategy, setStrategy] = useState('Box Breathing & Cold Water');
   const [agTitle, setAgTitle] = useState('');
   const [agReplacement, setAgReplacement] = useState('');
+  const [agError, setAgError] = useState<string | null>(null);
+  const [confirmResetId, setConfirmResetId] = useState<string | null>(null);
   const today = todayStr();
 
   useEffect(() => {
@@ -990,12 +993,41 @@ export const UrgeView: React.FC<{ onOpenBreathPacer: () => void }> = ({ onOpenBr
                   </button>
                   <button
                     type="button"
-                    onClick={() => logAntiGoalSlip(ag.id)}
-                    className="min-h-[34px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-3 text-xs text-[var(--text-2)]"
+                    onClick={() => setConfirmResetId(confirmResetId === ag.id ? null : ag.id)}
+                    className="min-h-[44px] sm:min-h-[40px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-3 text-xs text-[var(--text-2)]"
                   >
                     Reset Gently
                   </button>
                 </div>
+                {confirmResetId === ag.id && (
+                  <div
+                    role="alert"
+                    className="space-y-2 rounded-[var(--radius-ctrl)] border border-[var(--warn)]/40 bg-[var(--surface)] p-2.5 text-xs"
+                  >
+                    <p className="text-[var(--text)]">
+                      Reset clean streak for <strong>{ag.name}</strong> from {ag.cleanStreakDays}d?
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          logAntiGoalSlip(ag.id);
+                          setConfirmResetId(null);
+                        }}
+                        className="min-h-[38px] flex-1 rounded-[var(--radius-ctrl)] bg-[var(--danger)] px-3 text-xs font-semibold text-white"
+                      >
+                        Confirm Reset
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetId(null)}
+                        className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] px-3 text-xs font-semibold text-[var(--text)]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -1005,30 +1037,43 @@ export const UrgeView: React.FC<{ onOpenBreathPacer: () => void }> = ({ onOpenBr
             <input
               type="text"
               value={agTitle}
-              onChange={(e) => setAgTitle(e.target.value)}
+              onChange={(e) => {
+                setAgTitle(e.target.value);
+                if (agError) setAgError(null);
+              }}
               placeholder="Boundary (e.g., No screens after 22:30)..."
-              className="min-h-[36px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
+              className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
             />
             <input
               type="text"
               value={agReplacement}
               onChange={(e) => setAgReplacement(e.target.value)}
               placeholder="Instead I will..."
-              className="min-h-[36px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
+              className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
             />
+            {agError && (
+              <p role="alert" className="text-xs font-medium text-[var(--danger)]">
+                {agError}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => {
+                if (!agTitle.trim()) {
+                  setAgError('Enter a boundary title before adding.');
+                  return;
+                }
+                setAgError(null);
                 addAntiGoal({
-                  name: agTitle,
+                  name: agTitle.trim(),
                   category: 'focus',
                   triggerCue: 'Evening transition',
-                  replacementAction: agReplacement || '5m box breathing & book',
+                  replacementAction: agReplacement.trim() || '5m box breathing & book',
                 });
                 setAgTitle('');
                 setAgReplacement('');
               }}
-              className="min-h-[36px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
+              className="min-h-[44px] sm:min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
             >
               Add Anti-Goal
             </button>
@@ -1054,7 +1099,7 @@ export const RemindersView: React.FC = () => {
         <button
           type="button"
           onClick={() => setSubTab('schedules')}
-          className={`min-h-[38px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
+          className={`min-h-[44px] sm:min-h-[40px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
             subTab === 'schedules' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-2)]'
           }`}
         >
@@ -1063,7 +1108,7 @@ export const RemindersView: React.FC = () => {
         <button
           type="button"
           onClick={() => setSubTab('quiet')}
-          className={`min-h-[38px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
+          className={`min-h-[44px] sm:min-h-[40px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
             subTab === 'quiet' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-2)]'
           }`}
         >
@@ -1072,7 +1117,7 @@ export const RemindersView: React.FC = () => {
         <button
           type="button"
           onClick={() => setSubTab('health')}
-          className={`min-h-[38px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
+          className={`min-h-[44px] sm:min-h-[40px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
             subTab === 'health' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-2)]'
           }`}
         >
@@ -1093,7 +1138,7 @@ export const RemindersView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => toggleReminder(rem.id)}
-                className={`min-h-[36px] rounded-[var(--radius-ctrl)] px-3 text-xs font-semibold ${
+                className={`min-h-[44px] sm:min-h-[40px] rounded-[var(--radius-ctrl)] px-3 text-xs font-semibold ${
                   rem.enabled
                     ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
                     : 'bg-[var(--surface-sunken)] text-[var(--text-3)]'
@@ -1229,16 +1274,22 @@ export const RemindersView: React.FC = () => {
         </section>
       ) : (
         <section className="cairn-card space-y-2.5">
-          <h3 className="text-sm font-semibold">Samsung Galaxy M31s Alarm Checklist</h3>
+          <h3 className="text-sm font-semibold">Alarm &amp; Reminder Reliability</h3>
+          <CairnStatusBanner
+            tone="info"
+            title="Browser preview cannot ring exact alarms"
+            message="Schedules shown here are saved locally as a preview. Exact alarm permissions, battery exemptions, lock-screen delivery, and boot recovery run only on the Android app."
+          />
           {[
-            { label: 'Exact Alarm Permission (SCHEDULE_EXACT_ALARM)', ok: true },
-            { label: 'Unrestricted Battery Optimization (One UI Sleeping Apps)', ok: true },
-            { label: 'Notification Channel Sound & Vibration', ok: true },
-            { label: 'Boot Reschedule Receiver Verified', ok: true },
+            { label: 'Scheduled State (localStorage preview)', status: `${state.reminders.filter((r) => r.enabled).length} active`, tone: 'text-[var(--text)]' },
+            { label: 'Exact Alarm Permission (SCHEDULE_EXACT_ALARM)', status: 'Android only', tone: 'text-[var(--text-2)]' },
+            { label: 'OEM Battery Optimization Exemption', status: 'Android only', tone: 'text-[var(--text-2)]' },
+            { label: 'Notification Channel Delivery & Sound', status: 'Unavailable in browser', tone: 'text-[var(--text-2)]' },
+            { label: 'Boot Reschedule Recovery', status: 'Android only', tone: 'text-[var(--text-2)]' },
           ].map((chk) => (
-            <div key={chk.label} className="cairn-sunken flex items-center justify-between px-3 py-2 text-xs">
+            <div key={chk.label} className="cairn-sunken flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
               <span>{chk.label}</span>
-              <span className="font-mono-num font-bold text-[var(--ok)]">PASS</span>
+              <span className={`font-mono-num text-[11px] font-semibold ${chk.tone}`}>{chk.status}</span>
             </div>
           ))}
         </section>
@@ -1256,6 +1307,7 @@ export const SettingsView: React.FC<{
   const [subTab, setSubTab] = useState<'profile' | 'resilience' | 'appearance' | 'notifications' | 'data' | 'about'>('appearance');
   const [nameDraft, setNameDraft] = useState(state.profileName);
   const [statementDraft, setStatementDraft] = useState(state.coreStatement);
+  const [profileFeedback, setProfileFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     setNameDraft(state.profileName);
@@ -1361,21 +1413,42 @@ export const SettingsView: React.FC<{
           <input
             type="text"
             value={nameDraft}
-            onChange={(e) => setNameDraft(e.target.value)}
+            onChange={(e) => {
+              setNameDraft(e.target.value);
+              if (profileFeedback) setProfileFeedback(null);
+            }}
             placeholder="Your name..."
-            className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-3 text-xs"
+            className="min-h-[44px] sm:min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-3 text-xs"
           />
           <textarea
             value={statementDraft}
-            onChange={(e) => setStatementDraft(e.target.value)}
+            onChange={(e) => {
+              setStatementDraft(e.target.value);
+              if (profileFeedback) setProfileFeedback(null);
+            }}
             rows={2}
             placeholder="Core personal motto..."
             className="w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] p-2.5 text-xs"
           />
+          {profileFeedback && (
+            <p
+              role={profileFeedback.kind === 'err' ? 'alert' : 'status'}
+              className={`text-xs font-medium ${profileFeedback.kind === 'err' ? 'text-[var(--danger)]' : 'text-[var(--ok)]'}`}
+            >
+              {profileFeedback.text}
+            </p>
+          )}
           <button
             type="button"
-            onClick={() => updateProfileSettings({ profileName: nameDraft, coreStatement: statementDraft })}
-            className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
+            onClick={() => {
+              if (!nameDraft.trim()) {
+                setProfileFeedback({ kind: 'err', text: 'Enter a display name before saving.' });
+                return;
+              }
+              updateProfileSettings({ profileName: nameDraft.trim(), coreStatement: statementDraft.trim() });
+              setProfileFeedback({ kind: 'ok', text: 'Profile saved locally.' });
+            }}
+            className="min-h-[44px] sm:min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
           >
             Save Profile
           </button>
@@ -1407,32 +1480,32 @@ export const SettingsView: React.FC<{
 
       {subTab === 'notifications' && (
         <section className="cairn-card space-y-2.5">
-          <h3 className="text-sm font-semibold">Alarm & Notification Routing</h3>
+          <h3 className="text-sm font-semibold">Alarm &amp; Notification Routing</h3>
           <p className="text-xs text-[var(--text-2)]">
-            Open Alarms & Reminders to inspect schedules or verify Galaxy M31s battery optimization health.
+            Open Alarms &amp; Reminders to inspect schedules, quiet hours, and browser vs Android reliability status.
           </p>
           <button
             type="button"
             onClick={() => onNavigate('reminders')}
-            className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
+            className="min-h-[44px] sm:min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
           >
-            Open Alarms & Health Check
+            Open Alarms &amp; Reliability
           </button>
         </section>
       )}
 
       {subTab === 'data' && (
         <section className="cairn-card space-y-2.5">
-          <h3 className="text-sm font-semibold">Data Portability & Privacy</h3>
+          <h3 className="text-sm font-semibold">Data Portability &amp; Privacy</h3>
           <p className="text-xs text-[var(--text-2)]">
-            Offline-first storage with local encrypted/JSON snapshots. Zero network telemetry.
+            Browser localStorage storage with exportable plain JSON backups. Android Keystore encryption applies on the native Android app.
           </p>
           <button
             type="button"
             onClick={onOpenBackupHub}
-            className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
+            className="min-h-[44px] sm:min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
           >
-            Open Export & Backup Hub
+            Open Export &amp; Backup Hub
           </button>
         </section>
       )}
@@ -1461,18 +1534,27 @@ export const PluginsView: React.FC = () => {
   const [step1, setStep1] = useState('');
   const [step2, setStep2] = useState('');
   const [slot, setSlot] = useState<OfflinePluginItem['slot']>('today');
+  const [pluginError, setPluginError] = useState<string | null>(null);
 
   return (
     <div className="space-y-3">
-      <section className="cairn-card flex items-center justify-between">
+      <CairnStatusBanner
+        tone="info"
+        title="Browser Sandbox · Local Only"
+        message="Plugins run declarative checklist bundles inside this browser tab only. They have no network, filesystem, or Android OS access."
+      />
+      <section className="cairn-card flex items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold">Offline Declarative Plugins</h3>
-          <p className="text-xs text-[var(--text-2)]">Sandboxed checklist & workflow bundles</p>
+          <p className="text-xs text-[var(--text-2)]">Sandboxed checklist &amp; workflow bundles</p>
         </div>
         <button
           type="button"
-          onClick={() => setCreating((c) => !c)}
-          className="rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-3 py-1.5 text-xs font-semibold text-[var(--on-ember)]"
+          onClick={() => {
+            setCreating((c) => !c);
+            setPluginError(null);
+          }}
+          className="min-h-[44px] sm:min-h-[40px] rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-3 py-1.5 text-xs font-semibold text-[var(--on-ember)]"
         >
           {creating ? 'Close' : '+ Build'}
         </button>
@@ -1483,16 +1565,19 @@ export const PluginsView: React.FC = () => {
           <input
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (pluginError) setPluginError(null);
+            }}
             placeholder="Plugin name..."
-            className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
+            className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
           />
           <input
             type="text"
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             placeholder="Purpose..."
-            className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
+            className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
           />
           <div className="grid grid-cols-2 gap-2">
             <input
@@ -1500,36 +1585,46 @@ export const PluginsView: React.FC = () => {
               value={step1}
               onChange={(e) => setStep1(e.target.value)}
               placeholder="Step 1..."
-              className="min-h-[36px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
+              className="min-h-[40px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
             />
             <input
               type="text"
               value={step2}
               onChange={(e) => setStep2(e.target.value)}
               placeholder="Step 2..."
-              className="min-h-[36px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
+              className="min-h-[40px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
             />
           </div>
           <select
             value={slot}
             onChange={(e) => setSlot(e.target.value as OfflinePluginItem['slot'])}
-            className="min-h-[36px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
+            className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
           >
             <option value="today">Mount on Home (Today)</option>
             <option value="timeblocking">Mount on Time Block</option>
             <option value="insights">Mount on Insights</option>
           </select>
+          {pluginError && (
+            <p role="alert" className="text-xs font-medium text-[var(--danger)]">
+              {pluginError}
+            </p>
+          )}
           <button
             type="button"
             onClick={() => {
-              addOfflinePlugin(name, summary, slot, [step1, step2]);
+              if (!name.trim()) {
+                setPluginError('Enter a plugin name before saving.');
+                return;
+              }
+              setPluginError(null);
+              addOfflinePlugin(name.trim(), summary.trim(), slot, [step1.trim(), step2.trim()].filter(Boolean));
               setName('');
               setSummary('');
               setStep1('');
               setStep2('');
               setCreating(false);
             }}
-            className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
+            className="min-h-[44px] sm:min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
           >
             Save Plugin Bundle
           </button>
@@ -1567,10 +1662,13 @@ export const PluginsView: React.FC = () => {
           )}
           <button
             type="button"
+            disabled={!p.enabled}
             onClick={() => runOfflinePlugin(p.id)}
-            className="min-h-[36px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold"
+            className={`min-h-[44px] sm:min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold ${
+              !p.enabled ? 'cursor-not-allowed opacity-60' : ''
+            }`}
           >
-            Run Routine (+10 XP)
+            {p.enabled ? 'Run Routine (+10 XP)' : 'Paused — enable this plugin to run'}
           </button>
         </section>
       ))}

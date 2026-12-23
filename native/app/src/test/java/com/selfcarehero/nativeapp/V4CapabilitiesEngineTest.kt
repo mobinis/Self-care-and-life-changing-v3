@@ -10,7 +10,7 @@ import com.selfcarehero.nativeapp.domain.ClxValidationResult
 import com.selfcarehero.nativeapp.domain.CxextPlatformEngine
 import com.selfcarehero.nativeapp.domain.JournalEntry
 import com.selfcarehero.nativeapp.domain.MoneyPillarEngine
-import com.selfcarehero.nativeapp.domain.PinSecurityAndBackupEngine
+import com.selfcarehero.nativeapp.domain.BackupEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -118,7 +118,7 @@ class V4CapabilitiesEngineTest {
 
     @Test
     fun legacyMigrationLeavesOptionalV4FieldsNull() {
-        val migrated = PinSecurityAndBackupEngine.migrateToLatest(AppState())
+        val migrated = BackupEngine.migrateToLatest(AppState())
         assertNull(migrated.clxLibrary)
         assertNull(migrated.cxextState)
         assertEquals(14, migrated.connectedDomains?.size)

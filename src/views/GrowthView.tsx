@@ -329,7 +329,7 @@ export const GrowthView: React.FC<{
               <button
                 type="button"
                 onClick={() => onNavigateRoute(ownerSpec.owner)}
-                className="min-h-[36px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
+                className="min-h-[44px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
               >
                 Open in {ownerSpec.ownerLabel}
               </button>
@@ -338,7 +338,7 @@ export const GrowthView: React.FC<{
               type="button"
               aria-expanded={showAllAreas}
               onClick={() => setShowAllAreas((s) => !s)}
-              className="min-h-[36px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
+              className="min-h-[44px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
             >
               {showAllAreas ? 'Hide areas' : 'All 13 areas'}
             </button>

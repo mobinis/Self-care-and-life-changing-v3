@@ -1,0 +1,98 @@
+package com.selfcarehero.nativeapp
+
+import android.content.Intent
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.selfcarehero.nativeapp.testutil.SyntheticQaHarness
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class CairnShareAndResourceImportInstrumentationTest {
+
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
+
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Before
+    fun resetStorage() {
+        SyntheticQaHarness.resetSharedAppStorage(context)
+    }
+
+    @Test
+    fun androidShareIntentOpensCaptureReviewAndPersistsToVault() {
+        val shareIntent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_SEND
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Shared Attention Paper")
+            putExtra(Intent.EXTRA_TEXT, "https://arxiv.org/abs/2301.07041")
+        }
+
+        ActivityScenario.launch<MainActivity>(shareIntent).use {
+            composeRule.waitUntilAtLeastOneExists(hasText("Add & Import Resources"), timeoutMillis = 12_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Shared Attention Paper"), timeoutMillis = 6_000L)
+            composeRule.onNodeWithText("Commit Staged Resources").performScrollTo().performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Saved to Library"), timeoutMillis = 8_000L)
+            composeRule.onNodeWithText("Open Saved Resources").performScrollTo().performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Vault"), timeoutMillis = 6_000L)
+        }
+    }
+
+    @Test
+    fun androidShareInvalidAndMixedUrlsIsolateErrorWithoutCrash() {
+        val shareIntent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_SEND
+            type = "text/plain"
+            putExtra(
+                Intent.EXTRA_TEXT,
+                "https://developer.android.com/guide\nhttp://127.0.0.1/secret"
+            )
+        }
+
+        ActivityScenario.launch<MainActivity>(shareIntent).use {
+            composeRule.waitUntilAtLeastOneExists(hasText("Add & Import Resources"), timeoutMillis = 12_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Validation & Safety Checks (1)"), timeoutMillis = 6_000L)
+            composeRule.onNodeWithText("Commit Staged Resources").performScrollTo().assertExists()
+        }
+    }
+
+    @Test
+    fun inAppCaptureFromQuickActionsAndIdempotentReimport() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            composeRule.waitUntilExactlyOneExists(hasContentDescription("More Options"), timeoutMillis = 12_000L)
+            composeRule.onAllNodesWithContentDescription("Quick Add").onFirst().performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Add Resource"), timeoutMillis = 6_000L)
+            composeRule.onNodeWithText("Add Resource").performClick()
+
+            composeRule.waitUntilAtLeastOneExists(hasText("Add & Import Resources"), timeoutMillis = 6_000L)
+            composeRule.onNodeWithText("Resource URL (https:// or http://)")
+                .performTextInput("https://example.com/study-guide")
+            composeRule.onNodeWithText("Stage Local Only").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Commit Staged Resources"), timeoutMillis = 6_000L)
+            composeRule.onNodeWithText("Commit Staged Resources").performScrollTo().performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Saved to Library (1 added", substring = true), timeoutMillis = 6_000L)
+
+            // Re-stage the exact same URL -> duplicate warning + idempotent skip on commit
+            composeRule.onNodeWithText("Capture Another").performScrollTo().performClick()
+            composeRule.onNodeWithText("Stage Local Only").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Skip duplicate"), timeoutMillis = 6_000L)
+            composeRule.onNodeWithText("Commit Staged Resources").performScrollTo().performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("1 skipped", substring = true), timeoutMillis = 6_000L)
+        }
+    }
+}

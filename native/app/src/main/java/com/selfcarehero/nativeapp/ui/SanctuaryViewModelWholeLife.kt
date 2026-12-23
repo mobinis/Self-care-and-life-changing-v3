@@ -73,7 +73,7 @@ fun SanctuaryViewModel.saveWholeLifeLessonToRecall(lessonId: String): Boolean {
     if (isWholeLifeVaultLocked()) return false
     val lesson = WholeLifeDomainCatalog.lessonById(lessonId) ?: return false
     val dom = WholeLifeDomainCatalog.domainById(lesson.domainId)
-    val alreadyExists = appState.value.learnedItems.any {
+    val alreadyExists = appState.value.learnedItems.orEmpty().any {
         it.title.trim().equals(lesson.title.trim(), ignoreCase = true)
     }
     if (alreadyExists) {

@@ -12,7 +12,7 @@ import com.selfcarehero.nativeapp.domain.JournalHubEngine
 import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
 import com.selfcarehero.nativeapp.domain.VideoPlaybackProgress
 import com.selfcarehero.nativeapp.domain.VideoProgressStoreSnapshot
-import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Engine
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Store
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Runtime
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Templates
 import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
@@ -153,7 +153,7 @@ class ErrorHandlingHardeningTest {
 
     @Test
     fun pluginWorkspaceV2EmptyScreensAreHandledWithoutNoSuchElementException() {
-        val store = PluginWorkspaceV2Engine(app.filesDir)
+        val store = PluginWorkspaceV2Store(app.filesDir)
         val template = PluginWorkspaceV2Templates.connectedStudyWorkspace()
         val emptyScreensPkg = template.copy(screens = emptyList())
 

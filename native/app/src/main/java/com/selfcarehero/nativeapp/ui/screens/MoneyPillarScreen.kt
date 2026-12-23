@@ -132,7 +132,6 @@ private enum class MoneyLedgerSubsection(val id: String, val label: String) {
     COMMITMENTS("commitments", "Commitments")
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MoneyPillarWorkspaceOverlay(
     viewModel: SanctuaryViewModel,
@@ -258,7 +257,7 @@ fun MoneyPillarWorkspaceOverlay(
             }
         }
 
-        // Explicit secondary subsection switcher with clear grouping label & wrapping FlowRow
+        // Explicit secondary subsection switcher: single-row LazyRow avoids multi-line chrome on narrow phones.
         val secLabel = MoneyWorkspaceNavigation.secondaryLabelForSection(activeSection)
         if (secLabel != null) {
             Column(
@@ -274,58 +273,47 @@ fun MoneyPillarWorkspaceOverlay(
                     color = style.text2,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    when (activeSection) {
-                        "ledger" -> {
-                            val activeAcctCount = money.accounts.count { !it.archived }
-                            val activeCommitCount = money.commitments.count { it.active }
-                            MoneyLedgerSubsection.entries.forEach { sub ->
-                                val count = when (sub) {
-                                    MoneyLedgerSubsection.TRANSACTIONS -> money.transactions.size
-                                    MoneyLedgerSubsection.ACCOUNTS -> activeAcctCount
-                                    MoneyLedgerSubsection.BUDGETS -> money.budgetCaps.size
-                                    MoneyLedgerSubsection.COMMITMENTS -> activeCommitCount
-                                }
-                                CairnSelectChip(
-                                    label = "${sub.label} ($count)",
-                                    selected = ledgerSub == sub,
-                                    onClick = { ledgerSubId = sub.id }
-                                )
+                val secItems: List<Triple<String, String, Boolean>> = when (activeSection) {
+                    "ledger" -> {
+                        val activeAcctCount = money.accounts.count { !it.archived }
+                        val activeCommitCount = money.commitments.count { it.active }
+                        MoneyLedgerSubsection.entries.map { sub ->
+                            val count = when (sub) {
+                                MoneyLedgerSubsection.TRANSACTIONS -> money.transactions.size
+                                MoneyLedgerSubsection.ACCOUNTS -> activeAcctCount
+                                MoneyLedgerSubsection.BUDGETS -> money.budgetCaps.size
+                                MoneyLedgerSubsection.COMMITMENTS -> activeCommitCount
                             }
+                            Triple(sub.id, "${sub.label} ($count)", ledgerSub == sub)
                         }
-                        "ventures" -> {
-                            CairnSelectChip(
-                                label = "Active & Pipeline",
-                                selected = money.activeTab != "models",
-                                onClick = { viewModel.selectMoneyTab("ventures") }
-                            )
-                            CairnSelectChip(
-                                label = "Business Models",
-                                selected = money.activeTab == "models",
-                                onClick = { viewModel.selectMoneyTab("models") }
-                            )
-                        }
-                        "learn" -> {
-                            CairnSelectChip(
-                                label = "Lessons",
-                                selected = money.activeTab == "learn",
-                                onClick = { viewModel.selectMoneyTab("learn") }
-                            )
-                            CairnSelectChip(
-                                label = "Programmes",
-                                selected = money.activeTab == "programs",
-                                onClick = { viewModel.selectMoneyTab("programs") }
-                            )
-                            CairnSelectChip(
-                                label = "Plan & Tools",
-                                selected = money.activeTab == "tools",
-                                onClick = { viewModel.selectMoneyTab("tools") }
-                            )
-                        }
+                    }
+                    "ventures" -> listOf(
+                        Triple("ventures", "Active & Pipeline", money.activeTab != "models"),
+                        Triple("models", "Business Models", money.activeTab == "models")
+                    )
+                    "learn" -> listOf(
+                        Triple("learn", "Lessons", money.activeTab == "learn"),
+                        Triple("programs", "Programmes", money.activeTab == "programs"),
+                        Triple("tools", "Plan & Tools", money.activeTab == "tools")
+                    )
+                    else -> emptyList()
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(secItems, key = { it.first }) { (id, label, isSelected) ->
+                        CairnSelectChip(
+                            label = label,
+                            selected = isSelected,
+                            onClick = {
+                                if (activeSection == "ledger") {
+                                    ledgerSubId = id
+                                } else {
+                                    viewModel.selectMoneyTab(id)
+                                }
+                            }
+                        )
                     }
                 }
             }

@@ -59,6 +59,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.selfcarehero.nativeapp.data.ShareIntentResourceExtractor
 import com.selfcarehero.nativeapp.data.VaultLoadState
 import com.selfcarehero.nativeapp.domain.AgentHostEffect
 import com.selfcarehero.nativeapp.domain.CopilotBriefingTarget
@@ -113,6 +114,7 @@ import com.selfcarehero.nativeapp.ui.screens.RemindersScreen
 import com.selfcarehero.nativeapp.ui.screens.SettingsScreen
 import com.selfcarehero.nativeapp.ui.screens.TimeBlockingScreen
 import com.selfcarehero.nativeapp.ui.screens.TodayScreen
+import com.selfcarehero.nativeapp.ui.screens.UniversalResourceCaptureDialog
 import com.selfcarehero.nativeapp.ui.screens.UrgeSurfingScreen
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.ResolveScreenSanctuaryStyle
@@ -162,6 +164,8 @@ class MainActivity : FragmentActivity() {
     private val pendingOpenRoute = mutableStateOf<String?>(null)
     private val pendingOpenHub = mutableStateOf<String?>(null)
     private val pendingOAuthCode = mutableStateOf<String?>(null)
+    private val pendingShareIntent = mutableStateOf<Intent?>(null)
+    private val pendingShareNonce = mutableStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -176,12 +180,18 @@ class MainActivity : FragmentActivity() {
         if (pendingOAuthCode.value != null && pendingOpenRoute.value == null) {
             pendingOpenRoute.value = "ai_hub"
         }
+        if (ShareIntentResourceExtractor.isShareIntent(intent)) {
+            pendingShareIntent.value = Intent(intent)
+            pendingShareNonce.value = pendingShareNonce.value + 1
+        }
 
         setContent {
             val viewModel: SanctuaryViewModel = viewModel()
             val pendingRoute by pendingOpenRoute
             val pendingHub by pendingOpenHub
             val oauthCode by pendingOAuthCode
+            val shareIntent by pendingShareIntent
+            val shareNonce by pendingShareNonce
             LaunchedEffect(oauthCode) {
                 val code = oauthCode
                 if (!code.isNullOrBlank()) {
@@ -196,6 +206,11 @@ class MainActivity : FragmentActivity() {
                 onConsumePendingRoute = {
                     pendingOpenRoute.value = null
                     pendingOpenHub.value = null
+                },
+                pendingShareIntent = shareIntent,
+                pendingShareNonce = shareNonce,
+                onConsumePendingShare = {
+                    pendingShareIntent.value = null
                 }
             )
         }
@@ -211,6 +226,10 @@ class MainActivity : FragmentActivity() {
         sanitizeNavExtra(intent.getStringExtra(EXTRA_OPEN_ROUTE))?.let { route ->
             pendingOpenRoute.value = route
             pendingOpenHub.value = sanitizeNavExtra(intent.getStringExtra(EXTRA_OPEN_HUB))
+        }
+        if (ShareIntentResourceExtractor.isShareIntent(intent)) {
+            pendingShareIntent.value = Intent(intent)
+            pendingShareNonce.value = pendingShareNonce.value + 1
         }
     }
 
@@ -229,7 +248,10 @@ internal fun SanctuaryAppRoot(
     viewModel: SanctuaryViewModel,
     pendingRoute: String? = null,
     pendingHub: String? = null,
-    onConsumePendingRoute: () -> Unit = {}
+    onConsumePendingRoute: () -> Unit = {},
+    pendingShareIntent: Intent? = null,
+    pendingShareNonce: Int = 0,
+    onConsumePendingShare: () -> Unit = {}
 ) {
     val appState by viewModel.appState.collectAsState()
     val prefs by viewModel.prefs.collectAsState()
@@ -249,6 +271,7 @@ internal fun SanctuaryAppRoot(
     val showCopilot by viewModel.showCopilot.collectAsState()
     val showBackupHub by viewModel.showBackupHub.collectAsState()
     val showRewardStore by viewModel.showRewardStore.collectAsState()
+    val showResourceCapture by viewModel.showResourceCapture.collectAsState()
     val fieldbookOpen by viewModel.fieldbookOpen.collectAsState()
     val englishStudioOpen by viewModel.englishStudioOpen.collectAsState()
     val learningEcosystemOpen by viewModel.learningEcosystemOpen.collectAsState()
@@ -379,6 +402,15 @@ internal fun SanctuaryAppRoot(
             return@SelfCareHeroNativeTheme
         }
 
+        // Only stage incoming Android Share payloads AFTER vault hydration and PIN unlock gate pass.
+        LaunchedEffect(pendingShareNonce, isUnlocked) {
+            val incomingShare = pendingShareIntent
+            if (incomingShare != null && !requiresAppLaunchPin) {
+                onConsumePendingShare()
+                viewModel.stageSharedIntent(incomingShare)
+            }
+        }
+
         val navController = rememberNavController()
         val backStackEntry by navController.currentBackStackEntryAsState()
         val isNavGraphReady = backStackEntry != null
@@ -406,6 +438,9 @@ internal fun SanctuaryAppRoot(
             growthHub: GrowthHub? = null,
             recordHistory: Boolean = true
         ): Boolean {
+            if (showActionSheet) {
+                viewModel.setActionSheetOpen(false)
+            }
             if (showGlobalSearch) {
                 viewModel.closeGlobalSearch()
             }
@@ -471,6 +506,10 @@ internal fun SanctuaryAppRoot(
         }
 
         fun handleBack() {
+            if (showActionSheet) {
+                viewModel.setActionSheetOpen(false)
+                return
+            }
             if (showGlobalSearch) {
                 viewModel.closeGlobalSearch()
                 return
@@ -510,7 +549,7 @@ internal fun SanctuaryAppRoot(
             navigateTo(route = targetRoute, growthHub = targetHub, recordHistory = false)
         }
 
-        BackHandler(enabled = showGlobalSearch || englishStudioOpen || learningEcosystemOpen || moneyPillarOpen || fieldbookOpen || !backPreview.shouldExitApp) {
+        BackHandler(enabled = showActionSheet || showGlobalSearch || englishStudioOpen || learningEcosystemOpen || moneyPillarOpen || fieldbookOpen || !backPreview.shouldExitApp) {
             handleBack()
         }
 
@@ -1067,6 +1106,8 @@ internal fun SanctuaryAppRoot(
                             GlobalSearchActionKind.OPEN_EXPLORATION -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.EXPLORATION)
                             GlobalSearchActionKind.OPEN_REFLECT -> navigateTo(SanctuaryRoute.REFLECT)
                             GlobalSearchActionKind.QUICK_ADD_TASK -> viewModel.setQuickAddOpen(true)
+                            GlobalSearchActionKind.OPEN_RESOURCE_CAPTURE -> viewModel.openResourceCapture()
+                            GlobalSearchActionKind.OPEN_VAULT_RESOURCES -> navigateTo(SanctuaryRoute.VAULT)
                         }
                     }
                 )
@@ -1092,12 +1133,32 @@ internal fun SanctuaryAppRoot(
                 onOpenRewardStore = { viewModel.setRewardStoreOpen(true) },
                 onOpenFieldbook = { viewModel.openFieldbook() },
                 onOpenLifeToolkit = { viewModel.openLifeToolkit(ToolkitTab.DUMP) },
+                onOpenResourceCapture = { viewModel.openResourceCapture() },
                 quickActionPlugins = quickPlugins,
                 onOpenPluginWorkspace = { pluginId ->
                     viewModel.openPluginWorkspaceV2(pluginId)
                     navigateTo(SanctuaryRoute.PLUGIN_DETAIL)
                 }
             )
+        }
+
+        if (showResourceCapture) {
+            ResolveScreenSanctuaryStyle(
+                screenKey = "library",
+                themeSettings = appState.themePersonalization,
+                presetOverride = prefs.stylePreset,
+                isDarkMode = isDarkMode,
+                tier4ThemePack = activeThemePack,
+                tier4FontPack = activeFontPack,
+                tier4FontScale = resolvedFontScale.toFloat(),
+                tier4ReducedMotion = tier4ReducedMotion
+            ) {
+                UniversalResourceCaptureDialog(
+                    viewModel = viewModel,
+                    onDismiss = { viewModel.dismissResourceCapture() },
+                    onCommitDoneNavigateToResources = { navigateTo(SanctuaryRoute.VAULT) }
+                )
+            }
         }
 
         if (showRewardStore) {

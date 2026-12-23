@@ -1709,7 +1709,9 @@ data class AppState(
     // Cairn G4 Universal .clx Learning Packs (backward-compatible optional field; Room stays v5)
     val clxLibrary: ClxLibraryState? = null,
     // Cairn G6 Declarative .cxext Extension Platform (backward-compatible optional field; Room stays v5)
-    val cxextState: CxextPlatformState? = null
+    val cxextState: CxextPlatformState? = null,
+    // Cairn Prompt 6 Canonical Curated Resources & Research Packs (backward-compatible optional field; Room stays v5)
+    val curatedLibrary: CuratedLibraryState? = null
 )
 
 @Serializable

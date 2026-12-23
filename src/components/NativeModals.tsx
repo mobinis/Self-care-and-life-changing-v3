@@ -28,7 +28,8 @@ export const SpeedDialAndCaptureModal: React.FC<{
   onClose: () => void;
   onNavigate: (route: SanctuaryRouteId, hub?: GrowthHubId) => void;
   onOpenBreathPacer: () => void;
-}> = ({ open, onClose, onNavigate, onOpenBreathPacer }) => {
+  onOpenResourceCapture?: () => void;
+}> = ({ open, onClose, onNavigate, onOpenBreathPacer, onOpenResourceCapture }) => {
   const { addHabit, createTimeBlock, addFutureHorizonPlan, saveJournalEntry } = useAppStore();
   const [tab, setTab] = useState<'practice' | 'task' | 'horizon' | 'note'>('task');
   const [title, setTitle] = useState('');
@@ -136,6 +137,20 @@ export const SpeedDialAndCaptureModal: React.FC<{
             Urge Surf
           </button>
         </div>
+
+        {onOpenResourceCapture && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenResourceCapture();
+            }}
+            className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[var(--radius-ctrl)] border border-[var(--ember)]/45 bg-[var(--ember-soft)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
+          >
+            <Upload className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+            Import URL, File or Research Pack
+          </button>
+        )}
 
         {/* Mode Segmented Bar matching Native TodayQuickAddDialog */}
         <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] p-1">
@@ -515,6 +530,7 @@ export const BackupHubModal: React.FC<{ open: boolean; onClose: () => void }> = 
   const { exportBackupJson, importBackupJson, resetDemoState, showToast } = useAppStore();
   const [importDraft, setImportDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   useDialogEscape(open, onClose);
   if (!open) return null;
@@ -528,7 +544,7 @@ export const BackupHubModal: React.FC<{ open: boolean; onClose: () => void }> = 
     a.download = `cairn-backup-${todayStr()}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast('Downloaded encrypted-compatible JSON snapshot');
+    showToast('Downloaded plain JSON backup snapshot (unencrypted)');
   };
 
   return (
@@ -594,30 +610,66 @@ export const BackupHubModal: React.FC<{ open: boolean; onClose: () => void }> = 
           placeholder="Paste backup JSON here to restore..."
           className="w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] p-2.5 text-xs font-mono-num"
         />
-        {error && <p className="text-xs text-[var(--danger)]">{error}</p>}
+        {error && <p role="alert" className="text-xs font-medium text-[var(--danger)]">{error}</p>}
+
+        {confirmReset && (
+          <div
+            role="alert"
+            className="space-y-2 rounded-[var(--radius-ctrl)] border border-[var(--danger)]/40 bg-[var(--danger-soft)] p-2.5 text-xs"
+          >
+            <p className="font-semibold text-[var(--danger)]">
+              Replace all browser data with sample seed?
+            </p>
+            <p className="text-[var(--text-2)]">
+              Export a JSON backup first if you want to keep current changes.
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmReset(false);
+                  resetDemoState();
+                  onClose();
+                }}
+                className="min-h-[40px] flex-1 rounded-[var(--radius-ctrl)] bg-[var(--danger)] px-3 text-xs font-semibold text-white"
+              >
+                Confirm Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="min-h-[40px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)]"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => {
+              if (!importDraft.trim()) {
+                setError('Paste a backup JSON snapshot before restoring.');
+                return;
+              }
               const res = importBackupJson(importDraft);
               if (!res.ok) setError(res.error ?? 'Import failed');
               else {
                 setImportDraft('');
+                setConfirmReset(false);
                 onClose();
               }
             }}
-            className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
+            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
           >
             <Upload className="h-3.5 w-3.5" /> Restore JSON
           </button>
           <button
             type="button"
-            onClick={() => {
-              resetDemoState();
-              onClose();
-            }}
-            className="min-h-[40px] rounded-[var(--radius-ctrl)] border border-[var(--danger)]/40 px-3 text-xs font-semibold text-[var(--danger)]"
+            onClick={() => setConfirmReset((v) => !v)}
+            className="min-h-[44px] rounded-[var(--radius-ctrl)] border border-[var(--danger)]/40 px-3 text-xs font-semibold text-[var(--danger)]"
           >
             Reset Seed
           </button>

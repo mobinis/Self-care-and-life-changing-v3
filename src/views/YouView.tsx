@@ -14,6 +14,7 @@ import {
   Sparkles,
   User,
 } from 'lucide-react';
+import { CairnButton, CairnMetadataRow, CairnTextArea, CairnTextField } from '../components/DesignPrimitives';
 import { formatMinor, buildMoneyOverviewSummary, sanitizeMoneyPillarState } from '../engines/moneyPillarEngine';
 import { todayStr } from '../engines/scienceAndSky';
 import { computeWholeLifePortfolioSummary } from '../engines/wholeLifeEngine';
@@ -150,26 +151,20 @@ export const YouView: React.FC<{
               Personal Profile &amp; Preferences
             </h2>
             <div className="space-y-2.5">
-              <div>
-                <label className="text-[11px] font-medium text-[var(--text-2)]">Display Name</label>
-                <input
-                  type="text"
-                  value={nameDraft}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  className="mt-1 min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-medium text-[var(--text-2)]">Core Direction Statement</label>
-                <input
-                  type="text"
-                  value={statementDraft}
-                  onChange={(e) => setStatementDraft(e.target.value)}
-                  className="mt-1 min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
-                />
-              </div>
-              <button
-                type="button"
+              <CairnTextField
+                label="Display Name"
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+              />
+              <CairnTextArea
+                label="Core Direction Statement"
+                rows={3}
+                value={statementDraft}
+                onChange={(e) => setStatementDraft(e.target.value)}
+                placeholder="Write a clear, calm direction statement…"
+              />
+              <CairnButton
+                fullWidth
                 onClick={() => {
                   updateProfileSettings({
                     profileName: nameDraft.trim() || state.profileName,
@@ -177,18 +172,23 @@ export const YouView: React.FC<{
                   });
                   showToast('Profile updated');
                 }}
-                className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
               >
                 Save Profile
-              </button>
+              </CairnButton>
             </div>
 
-            <div className="cairn-sunken space-y-1 p-3 text-xs">
-              <p className="font-semibold text-[var(--text)]">Current Cycle &amp; Pace</p>
-              <p className="text-[var(--text-2)]">Sprint: {state.sprintTitle}</p>
-              <p className="font-mono-num text-[11px] text-[var(--text-3)]">
-                XP caps {state.dailyXpSoftCap}/{state.dailyXpHardCap} · {state.coins} coins · {state.restDayShields} rest shields
-              </p>
+            <div className="cairn-sunken space-y-1 p-3">
+              <p className="text-xs font-semibold text-[var(--text)]">Current Cycle &amp; Pace</p>
+              <CairnMetadataRow label="Active sprint" value={state.sprintTitle} divider />
+              <CairnMetadataRow
+                label="XP caps (soft / hard)"
+                value={`${state.dailyXpSoftCap} / ${state.dailyXpHardCap}`}
+                divider
+              />
+              <CairnMetadataRow
+                label="Coins · Rest shields"
+                value={`${state.coins} · ${state.restDayShields}`}
+              />
             </div>
           </section>
 
@@ -234,11 +234,16 @@ export const YouView: React.FC<{
               </div>
             </section>
 
-            {/* Quick Access Across Personal & Configuration Areas */}
+            {/* Quick Access Clearly Separating Personal Development, Money, and App Configuration */}
             <section className="cairn-card space-y-2.5">
-              <h2 className="text-sm font-semibold text-[var(--text)]">
-                Personal &amp; App Areas
-              </h2>
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--text)]">
+                  Personal, Money &amp; App Configuration
+                </h2>
+                <p className="text-[11px] text-[var(--text-2)]">
+                  Development insights and financial records stay separate from app settings.
+                </p>
+              </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"

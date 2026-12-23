@@ -25,8 +25,8 @@ import com.selfcarehero.nativeapp.alarms.AlarmHealthReport
 import com.selfcarehero.nativeapp.alarms.AlarmPermissionSnapshot
 import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
 import com.selfcarehero.nativeapp.domain.PinLockoutState
-import com.selfcarehero.nativeapp.domain.SanctuaryRoute
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
+import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
 import com.selfcarehero.nativeapp.testutil.MainDispatcherRule
 import com.selfcarehero.nativeapp.ui.components.CairnKickerHeader

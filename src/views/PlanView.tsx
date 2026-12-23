@@ -20,6 +20,7 @@ import type {
   SanctuaryRouteId,
   TimeBlockingModeId,
 } from '../types';
+import { CairnButton, CairnEmptyState } from '../components/DesignPrimitives';
 import { GrowthView } from './GrowthView';
 
 const PLAN_SECTIONS: Array<{
@@ -98,6 +99,15 @@ export const PlanView: React.FC<{
   const activeSystems = state.systems.filter((s) => s.status === 'active');
   const activeCycles = state.transformationCycles.filter((c) => c.status === 'active');
   const openHorizons = state.futureHorizonPlans.filter((p) => !p.done);
+  const milestoneTotals = useMemo(() => {
+    let done = 0;
+    let total = 0;
+    for (const g of activeGoals) {
+      total += g.milestones.length;
+      done += g.milestones.filter((m) => m.done).length;
+    }
+    return { done, total };
+  }, [activeGoals]);
   const recentDayNotes = useMemo(
     () =>
       Object.entries(state.dayNotes)
@@ -154,7 +164,8 @@ export const PlanView: React.FC<{
           >
             <p className="text-[11px] text-[var(--text-2)]">Roadmap &amp; Cycles</p>
             <p className="font-mono-num mt-0.5 text-sm font-semibold text-[var(--text)]">
-              {activeGoals.length} goals · {activeCycles.length} cycles
+              {activeGoals.length} {activeGoals.length === 1 ? 'goal' : 'goals'} · {activeCycles.length}{' '}
+              {activeCycles.length === 1 ? 'cycle' : 'cycles'}
             </p>
           </button>
           <button
@@ -222,36 +233,115 @@ export const PlanView: React.FC<{
 
       {/* SECTION 1: COMMAND OVERVIEW */}
       {section === 'overview' && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-7">
-            {/* Active Roadmap & Milestones Snapshot */}
-            <section className="cairn-card space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-semibold text-[var(--text)]">
-                    Active Roadmap Goals &amp; Priorities
-                  </h2>
-                  <p className="text-[11px] text-[var(--text-2)]">
-                    30d, 90d &amp; 1y commitments anchored to Whole-Life domains
+        <div className="space-y-4">
+          {/* Canonical Planning Chain (derived from existing records, zero duplicate state) */}
+          <section
+            aria-label="Planning flow from goals to focus"
+            className="cairn-card p-3 sm:p-3.5"
+          >
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <button
+                type="button"
+                onClick={() => onChangeSection('roadmap')}
+                className="cairn-sunken flex min-h-[48px] items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:border-[var(--ember)]"
+              >
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-3)]">
+                    1 · Goals
+                  </p>
+                  <p className="font-mono-num truncate text-xs font-semibold text-[var(--text)]">
+                    {activeGoals.length} active
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onChangeSection('roadmap')}
-                  className="text-xs font-semibold text-[var(--ember-text)]"
-                >
-                  Manage Roadmap →
-                </button>
-              </div>
-              {activeGoals.length === 0 ? (
-                <p className="cairn-sunken p-3 text-xs text-[var(--text-2)]">
-                  No active roadmap goals yet. Open Roadmap &amp; Cycles to add one.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {activeGoals.slice(0, 4).map((goal) => {
-                    const doneMs = goal.milestones.filter((m) => m.done).length;
-                    return (
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-3)]" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeGrowthHub('roadmap');
+                  onChangeSection('roadmap');
+                }}
+                className="cairn-sunken flex min-h-[48px] items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:border-[var(--ember)]"
+              >
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-3)]">
+                    2 · Milestones
+                  </p>
+                  <p className="font-mono-num truncate text-xs font-semibold text-[var(--text)]">
+                    {milestoneTotals.done}/{milestoneTotals.total} done
+                  </p>
+                </div>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-3)]" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('timeblocking', undefined, 'inbox')}
+                className="cairn-sunken flex min-h-[48px] items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:border-[var(--ember)]"
+              >
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-3)]">
+                    3 · Unscheduled
+                  </p>
+                  <p className="font-mono-num truncate text-xs font-semibold text-[var(--text)]">
+                    {inboxPool.length} in pool
+                  </p>
+                </div>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-3)]" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('timeblocking', undefined, 'today')}
+                className="cairn-sunken flex min-h-[48px] items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:border-[var(--ember)]"
+              >
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-3)]">
+                    4 · Time Blocks
+                  </p>
+                  <p className="font-mono-num truncate text-xs font-semibold text-[var(--text)]">
+                    {scheduledToday.length} today
+                  </p>
+                </div>
+                <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--ember-text)]" aria-hidden="true" />
+              </button>
+            </div>
+          </section>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="space-y-4 lg:col-span-7">
+              {/* Active Roadmap & Milestones Snapshot */}
+              <section className="cairn-card space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-[var(--text)]">
+                      Active Roadmap Goals &amp; Priorities
+                    </h2>
+                    <p className="text-[11px] text-[var(--text-2)]">
+                      30d, 90d &amp; 1y commitments anchored to Whole-Life domains
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onChangeSection('roadmap')}
+                    className="min-h-[36px] text-xs font-semibold text-[var(--ember-text)]"
+                  >
+                    Manage Roadmap →
+                  </button>
+                </div>
+                {activeGoals.length === 0 ? (
+                  <CairnEmptyState
+                    title="No active roadmap goals yet"
+                    message="Create a 30d, 90d, or yearly goal to anchor milestones and daily blocks."
+                    action={
+                      <CairnButton onClick={() => onChangeSection('roadmap')}>
+                        Open Roadmap &amp; Cycles
+                      </CairnButton>
+                    }
+                  />
+                ) : (
+                  <div className="space-y-2">
+                    {activeGoals.slice(0, 4).map((goal) => {
+                      const doneMs = goal.milestones.filter((m) => m.done).length;
+                      return (
                       <div
                         key={goal.id}
                         className="cairn-sunken flex items-center justify-between gap-3 p-3"
@@ -350,6 +440,20 @@ export const PlanView: React.FC<{
                     </button>
                   </div>
                 ))}
+                {scheduledToday.length === 0 && inboxPool.length === 0 && (
+                  <CairnEmptyState
+                    title="Today's timeline is open"
+                    message="Capture a task or open Time Blocking to schedule your day."
+                    action={
+                      <CairnButton
+                        variant="secondary"
+                        onClick={() => onNavigate('timeblocking', undefined, 'today')}
+                      >
+                        Open Sky Calendar
+                      </CairnButton>
+                    }
+                  />
+                )}
               </div>
             </section>
           </div>
@@ -378,7 +482,7 @@ export const PlanView: React.FC<{
                   type="text"
                   value={horizonTitle}
                   onChange={(e) => setHorizonTitle(e.target.value)}
-                  placeholder="Upcoming event, launch, or travel plan..."
+                  placeholder="Upcoming event or launch…"
                   className="min-h-[38px] min-w-[160px] flex-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
                 />
                 <input
@@ -479,6 +583,7 @@ export const PlanView: React.FC<{
               </p>
             </section>
           </div>
+        </div>
         </div>
       )}
 

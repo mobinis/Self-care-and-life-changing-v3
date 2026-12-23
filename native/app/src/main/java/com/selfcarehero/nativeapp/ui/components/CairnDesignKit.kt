@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,6 +45,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -140,6 +142,7 @@ fun CairnPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    loading: Boolean = false,
     containerColor: Color? = null,
     contentColor: Color? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -148,21 +151,37 @@ fun CairnPrimaryButton(
     val style = LocalSanctuaryStyle.current
     val bg = containerColor ?: style.primary
     val fg = contentColor ?: style.onPrimary
+    val interactive = enabled && !loading
     Button(
         onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.heightIn(min = 48.dp),
+        enabled = interactive,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .semantics {
+                if (loading) {
+                    stateDescription = "Loading"
+                }
+            },
         shape = RoundedCornerShape(style.controlCorner),
         colors = ButtonDefaults.buttonColors(
             containerColor = bg,
             contentColor = fg,
-            disabledContainerColor = style.surfaceSunken,
-            disabledContentColor = style.text3
+            disabledContainerColor = if (loading) bg.copy(alpha = 0.85f) else style.surfaceSunken,
+            disabledContentColor = if (loading) fg else style.text3
         ),
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-        contentPadding = contentPadding,
-        content = content
-    )
+        contentPadding = contentPadding
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+                color = fg
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        content()
+    }
 }
 
 /**
@@ -1261,5 +1280,450 @@ fun CairnTimelineBlockSurface(
         }
     }
 }
+
+// =============================================================================
+// Prompt 2 Hybrid Editorial Calm — Extended Canonical Primitives
+// Single token source (LocalSanctuaryStyle), 48dp min targets, semantic roles
+// =============================================================================
+
+/**
+ * Quiet tertiary text action button with 48dp minimum touch target.
+ */
+@Composable
+fun CairnTextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color? = null,
+    content: @Composable RowScope.() -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val fg = tint ?: style.emberText
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 48.dp),
+        shape = RoundedCornerShape(style.controlCorner),
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = fg,
+            disabledContentColor = style.text3
+        ),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        content = content
+    )
+}
+
+/**
+ * Semantic destructive action button (outlined calm danger by default; filled when emphasized).
+ */
+@Composable
+fun CairnDestructiveButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    filled: Boolean = false,
+    content: @Composable RowScope.() -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    if (filled) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.heightIn(min = 48.dp),
+            shape = RoundedCornerShape(style.controlCorner),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = style.danger,
+                contentColor = if (style.isDark) style.onPrimary else style.surfaceRaised,
+                disabledContainerColor = style.surfaceSunken,
+                disabledContentColor = style.text3
+            ),
+            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            content = content
+        )
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.heightIn(min = 48.dp),
+            shape = RoundedCornerShape(style.controlCorner),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = style.dangerSoft,
+                contentColor = style.danger,
+                disabledContainerColor = style.surfaceSunken,
+                disabledContentColor = style.text3
+            ),
+            border = BorderStroke(1.dp, style.danger.copy(alpha = 0.45f)),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            content = content
+        )
+    }
+}
+
+/**
+ * Accessible 48dp square icon-only button using Editorial Calm surface tokens.
+ */
+@Composable
+fun CairnIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    tint: Color? = null
+) {
+    val style = LocalSanctuaryStyle.current
+    val bg = when {
+        selected -> style.selectionSoft
+        else -> style.surfaceSunken
+    }
+    val bd = when {
+        selected -> style.selection.copy(alpha = 0.6f)
+        else -> style.line
+    }
+    val fg = tint ?: when {
+        !enabled -> style.text3
+        selected -> style.selection
+        else -> style.text2
+    }
+    Surface(
+        modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(style.controlCorner))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics {
+                role = Role.Button
+                this.contentDescription = contentDescription
+                if (selected) {
+                    stateDescription = "Selected"
+                }
+            },
+        shape = RoundedCornerShape(style.controlCorner),
+        color = bg,
+        border = BorderStroke(style.borderWidth, bd),
+        tonalElevation = 0.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Validated single- or multi-line input field matching Editorial Calm focus/error tokens.
+ */
+@Composable
+fun CairnTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    helperText: String? = null,
+    errorText: String? = null,
+    singleLine: Boolean = true,
+    minLines: Int = if (singleLine) 1 else 3,
+    maxLines: Int = if (singleLine) 1 else 6,
+    enabled: Boolean = true
+) {
+    val style = LocalSanctuaryStyle.current
+    val hasError = !errorText.isNullOrBlank()
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = if (hasError) style.danger else style.text2
+        )
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            singleLine = singleLine,
+            minLines = minLines,
+            maxLines = maxLines,
+            isError = hasError,
+            placeholder = if (!placeholder.isNullOrBlank()) {
+                {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = style.text3
+                    )
+                }
+            } else {
+                null
+            },
+            shape = RoundedCornerShape(style.controlCorner),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = if (hasError) style.danger else style.focus,
+                unfocusedBorderColor = if (hasError) style.danger.copy(alpha = 0.7f) else style.lineStrong,
+                errorBorderColor = style.danger,
+                focusedContainerColor = style.surface,
+                unfocusedContainerColor = style.surfaceSunken,
+                errorContainerColor = style.dangerSoft.copy(alpha = 0.35f),
+                focusedTextColor = style.text,
+                unfocusedTextColor = style.text,
+                cursorColor = if (hasError) style.danger else style.emberText
+            ),
+            textStyle = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+        )
+        val note = errorText ?: helperText
+        if (!note.isNullOrBlank()) {
+            Text(
+                text = note,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (hasError) style.danger else style.text2
+            )
+        }
+    }
+}
+
+/**
+ * Compact editorial key/value metadata row using tabular numerals for values.
+ */
+@Composable
+fun CairnMetadataRow(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color? = null,
+    showDivider: Boolean = false
+) {
+    val style = LocalSanctuaryStyle.current
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = style.text2,
+                modifier = Modifier.weight(1f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = CairnMonoFamily,
+                    fontFeatureSettings = "tnum"
+                ),
+                fontWeight = FontWeight.Medium,
+                color = valueColor ?: style.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (showDivider) {
+            CairnEditorialDivider()
+        }
+    }
+}
+
+enum class CairnBannerTone { INFO, OK, WARN, DANGER, LOADING }
+
+/**
+ * Consistent semantic status banner for info, success, warning, error, and loading states.
+ */
+@Composable
+fun CairnStatusBanner(
+    title: String,
+    message: String,
+    tone: CairnBannerTone,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null
+) {
+    val style = LocalSanctuaryStyle.current
+    val (bg, bd, fg, icon) = when (tone) {
+        CairnBannerTone.INFO -> Quad(style.infoSoft, style.info.copy(alpha = 0.45f), style.info, CairnIcons.Info)
+        CairnBannerTone.OK -> Quad(style.okSoft, style.ok.copy(alpha = 0.45f), style.ok, CairnIcons.CheckCircle2)
+        CairnBannerTone.WARN -> Quad(style.warnSoft, style.warn.copy(alpha = 0.45f), style.warn, CairnIcons.AlertTriangle)
+        CairnBannerTone.DANGER -> Quad(style.dangerSoft, style.danger.copy(alpha = 0.5f), style.danger, CairnIcons.AlertTriangle)
+        CairnBannerTone.LOADING -> Quad(style.surfaceSunken, style.lineStrong, style.text2, null)
+    }
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(style.controlCorner),
+        color = bg,
+        border = BorderStroke(style.borderWidth, bd),
+        tonalElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (tone == CairnBannerTone.LOADING) {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = style.ember
+                    )
+                } else if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = fg,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(16.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = fg
+                    )
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text
+                    )
+                }
+            }
+            if (action != null) {
+                action()
+            }
+        }
+    }
+}
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+/**
+ * Unified calm resource/item row for library books, courses, .clx packs, records, and saved notes.
+ */
+@Composable
+fun CairnResourceRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    typeLabel: String? = null,
+    statusLabel: String? = null,
+    statusTone: CairnStatusTone = CairnStatusTone.NEUTRAL,
+    showDivider: Boolean = true
+) {
+    CairnListRow(
+        title = title,
+        subtitle = subtitle,
+        onClick = onClick,
+        showDivider = showDivider,
+        modifier = modifier,
+        trailing = {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (!typeLabel.isNullOrBlank()) {
+                    CairnTagBadge(text = typeLabel)
+                }
+                if (!statusLabel.isNullOrBlank()) {
+                    CairnStatusDot(label = statusLabel, tone = statusTone)
+                }
+            }
+        }
+    )
+}
+
+/**
+ * Calm contextual action panel anchoring a clear primary action and optional quiet secondary action.
+ */
+@Composable
+fun CairnActionPanel(
+    primaryLabel: String,
+    onPrimaryClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contextText: String? = null,
+    secondaryLabel: String? = null,
+    onSecondaryClick: (() -> Unit)? = null,
+    primaryLoading: Boolean = false,
+    primaryEnabled: Boolean = true
+) {
+    val style = LocalSanctuaryStyle.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(style.cardCorner),
+        color = style.surfaceRaised,
+        border = BorderStroke(style.borderWidth, style.lineStrong),
+        tonalElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (!contextText.isNullOrBlank()) {
+                Text(
+                    text = contextText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (!secondaryLabel.isNullOrBlank() && onSecondaryClick != null) {
+                    CairnSecondaryButton(
+                        onClick = onSecondaryClick,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = secondaryLabel,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                CairnPrimaryButton(
+                    onClick = onPrimaryClick,
+                    enabled = primaryEnabled,
+                    loading = primaryLoading,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = primaryLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
 
 

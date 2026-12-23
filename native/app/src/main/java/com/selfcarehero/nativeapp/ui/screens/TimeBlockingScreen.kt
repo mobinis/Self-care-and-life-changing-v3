@@ -104,6 +104,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnStatusDot
 import com.selfcarehero.nativeapp.ui.components.CairnStatusTone
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.CairnTextButton
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import java.time.LocalTime
@@ -300,6 +301,28 @@ fun TimeBlockingScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(style.listSpacing)
         ) {
+            item(key = "timeblocking_owner_bar") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Execution view · Owned by Plan",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = style.text2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnTextButton(
+                        onClick = { onNavigate(SanctuaryRoute.PLAN) }
+                    ) {
+                        Text("Open Plan", maxLines = 1)
+                    }
+                }
+            }
+
             item(key = "almanac_header") {
                 AlmanacHeaderCard(
                     selectedDate = selectedDate,

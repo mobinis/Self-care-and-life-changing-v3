@@ -95,6 +95,20 @@ import {
   validateCxextManifest,
   type CxextEvalResult,
 } from '../engines/cxextPlatformEngine';
+import {
+  archiveResource,
+  createDefaultCuratedLibraryState,
+  mergeResources,
+  restoreDeletedResource,
+  sanitizeCuratedLibraryState,
+  softDeleteResource,
+} from '../engines/curatedResourceEngine';
+import {
+  commitStagedImport,
+  type CommitImportOptions,
+  type CommitImportResult,
+  type ImportStagePreview,
+} from '../engines/curatedResourceImportEngine';
 import type { ClxImportDiff } from '../types';
 import type {
   AntiGoalItem,
@@ -562,6 +576,13 @@ interface AppContextValue {
   runCxextRule: (extensionId: string, ruleId: string) => CxextEvalResult | null;
   toggleCxextStatus: (extensionId: string) => void;
   resetCxextExtension: (extensionId: string) => void;
+
+  // Curated Library Capture & Import (Prompt 6 / Prompt 7)
+  commitCuratedResourceImport: (preview: ImportStagePreview, options: CommitImportOptions) => CommitImportResult;
+  archiveCuratedResource: (resourceId: string, archived: boolean) => void;
+  softDeleteCuratedResource: (resourceId: string) => void;
+  restoreDeletedCuratedResource: (resourceId: string) => void;
+  mergeCuratedResources: (primaryId: string, secondaryId: string) => boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -4280,6 +4301,96 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [commitState, showToast]
   );
 
+  const commitCuratedResourceImport = useCallback(
+    (preview: ImportStagePreview, options: CommitImportOptions): CommitImportResult => {
+      const curr = stateRef.current;
+      const sanitized = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      const result = commitStagedImport({ curatedLibrary: sanitized }, preview, options);
+      const nextSanitized = sanitizeCuratedLibraryState(result.nextLibrary);
+      commitState({
+        ...curr,
+        curatedLibrary: nextSanitized,
+      });
+      const parts: string[] = [];
+      if (result.addedCount > 0) parts.push(`${result.addedCount} added`);
+      if (result.mergedCount > 0) parts.push(`${result.mergedCount} merged`);
+      if (result.skippedCount > 0) parts.push(`${result.skippedCount} skipped`);
+      if (result.committedPackId) parts.push('Research Pack saved');
+      if (parts.length > 0) {
+        showToast(`Import complete: ${parts.join(' · ')}`);
+      } else if (result.failedCount > 0) {
+        showToast(`Import had ${result.failedCount} rejected item(s)`);
+      }
+      return result;
+    },
+    [commitState, showToast]
+  );
+
+  const archiveCuratedResource = useCallback(
+    (resourceId: string, archived: boolean) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: archiveResource(lib, resourceId, archived),
+      });
+      showToast(archived ? 'Archived resource' : 'Unarchived resource');
+    },
+    [commitState, showToast]
+  );
+
+  const softDeleteCuratedResource = useCallback(
+    (resourceId: string) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: softDeleteResource(lib, resourceId),
+      });
+      showToast('Moved resource to deleted archive (recoverable)');
+    },
+    [commitState, showToast]
+  );
+
+  const restoreDeletedCuratedResource = useCallback(
+    (resourceId: string) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: restoreDeletedResource(lib, resourceId),
+      });
+      showToast('Restored deleted resource');
+    },
+    [commitState, showToast]
+  );
+
+  const mergeCuratedResources = useCallback(
+    (primaryId: string, secondaryId: string): boolean => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      const merged = mergeResources(lib, primaryId, secondaryId);
+      if (!merged) return false;
+      commitState({
+        ...curr,
+        curatedLibrary: merged.state,
+      });
+      showToast('Merged duplicate resources cleanly');
+      return true;
+    },
+    [commitState, showToast]
+  );
+
   return (
     <AppContext.Provider
       value={{
@@ -4461,6 +4572,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         runCxextRule,
         toggleCxextStatus,
         resetCxextExtension,
+        commitCuratedResourceImport,
+        archiveCuratedResource,
+        softDeleteCuratedResource,
+        restoreDeletedCuratedResource,
+        mergeCuratedResources,
       }}
     >
       {children}

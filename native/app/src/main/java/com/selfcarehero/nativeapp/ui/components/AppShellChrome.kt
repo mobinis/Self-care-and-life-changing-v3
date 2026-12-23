@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -118,12 +119,13 @@ fun SanctuaryHeaderBar(
             .statusBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 900.dp)
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
+            val isCompactHeader = maxWidth < 380.dp
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -230,50 +232,52 @@ fun SanctuaryHeaderBar(
                         }
                     )
 
-                    HeaderSquareButton(
-                        icon = CairnIcons.Shield,
-                        contentDescription = if (lowEnergyOrMvdOn) {
-                            "Minimum Viable Day active, tap to restore full view"
-                        } else {
-                            "Switch to Minimum Viable Day"
-                        },
-                        isActiveEmber = lowEnergyOrMvdOn,
-                        onClick = {
-                            haptic.performIfEnabled(style.hapticsEnabled)
-                            onToggleLowEnergyMvd()
-                        }
-                    )
-
-                    Box(contentAlignment = Alignment.Center) {
+                    if (!isCompactHeader) {
                         HeaderSquareButton(
-                            icon = CairnIcons.Bell,
-                            contentDescription = if (activeReminderCount > 0) {
-                                "Notifications ($activeReminderCount active)"
+                            icon = CairnIcons.Shield,
+                            contentDescription = if (lowEnergyOrMvdOn) {
+                                "Minimum Viable Day active, tap to restore full view"
                             } else {
-                                "Notifications"
+                                "Switch to Minimum Viable Day"
                             },
-                            isActiveEmber = currentRoute == SanctuaryRoute.REMINDERS,
+                            isActiveEmber = lowEnergyOrMvdOn,
                             onClick = {
                                 haptic.performIfEnabled(style.hapticsEnabled)
-                                onOpenReminders()
+                                onToggleLowEnergyMvd()
                             }
                         )
-                        if (activeReminderCount > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = (-1).dp, y = 1.dp)
-                                    .size(18.dp)
-                                    .clip(CircleShape)
-                                    .background(style.ember),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (activeReminderCount > 9) "9+" else "$activeReminderCount",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.onEmber
-                                )
+
+                        Box(contentAlignment = Alignment.Center) {
+                            HeaderSquareButton(
+                                icon = CairnIcons.Bell,
+                                contentDescription = if (activeReminderCount > 0) {
+                                    "Notifications ($activeReminderCount active)"
+                                } else {
+                                    "Notifications"
+                                },
+                                isActiveEmber = currentRoute == SanctuaryRoute.REMINDERS,
+                                onClick = {
+                                    haptic.performIfEnabled(style.hapticsEnabled)
+                                    onOpenReminders()
+                                }
+                            )
+                            if (activeReminderCount > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = (-1).dp, y = 1.dp)
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(style.ember),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (activeReminderCount > 9) "9+" else "$activeReminderCount",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.onEmber
+                                    )
+                                }
                             }
                         }
                     }
@@ -312,7 +316,7 @@ fun SanctuaryHeaderBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 900.dp)
-                    .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                    .padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(style.controlCorner),
@@ -335,7 +339,7 @@ fun SanctuaryHeaderBar(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -410,6 +414,11 @@ fun SanctuaryHeaderBar(
                 moreExpanded = false
                 onOpenSettings()
             },
+            onOpenReminders = {
+                moreExpanded = false
+                onOpenReminders()
+            },
+            activeReminderCount = activeReminderCount,
             onOpenBackupHub = {
                 moreExpanded = false
                 onOpenBackupHub()
@@ -439,6 +448,8 @@ private fun SanctuaryMoreMenuSheet(
     onOpenInsights: () -> Unit,
     onOpenCopilot: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenReminders: () -> Unit,
+    activeReminderCount: Int,
     onOpenBackupHub: () -> Unit,
     onLockApp: () -> Unit
 ) {
@@ -688,6 +699,19 @@ private fun SanctuaryMoreMenuSheet(
                     onClick = {
                         haptic.performIfEnabled(style.hapticsEnabled)
                         onOpenSettings()
+                    }
+                )
+                HorizontalDivider(color = style.line, modifier = Modifier.padding(start = 60.dp))
+                MoreMenuRowItem(
+                    title = if (activeReminderCount > 0) "Alarms & Reminders ($activeReminderCount)" else "Alarms & Reminders",
+                    subtitle = "Schedules, quiet hours & reliability",
+                    icon = CairnIcons.Bell,
+                    iconBg = style.surfaceSunken,
+                    iconBorder = style.line,
+                    iconTint = style.text2,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onOpenReminders()
                     }
                 )
                 HorizontalDivider(color = style.line, modifier = Modifier.padding(start = 60.dp))

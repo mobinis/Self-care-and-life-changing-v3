@@ -51,7 +51,9 @@ enum class GlobalSearchActionKind(val id: String) {
     OPEN_CLX_PACKAGE("open_clx_package"),
     OPEN_EXPLORATION("open_exploration"),
     OPEN_REFLECT("open_reflect"),
-    QUICK_ADD_TASK("quick_add_task")
+    QUICK_ADD_TASK("quick_add_task"),
+    OPEN_RESOURCE_CAPTURE("open_resource_capture"),
+    OPEN_VAULT_RESOURCES("open_vault_resources")
 }
 
 data class GlobalSearchResult(
@@ -525,7 +527,7 @@ object GlobalSearchEngine {
                 categoryKey = "learning",
                 keywords = "${lesson.whyItMatters} ${lesson.coreExplanation.take(120)} ${lesson.researchTag}",
                 activeTieBreak = if (progress?.explored == true && progress.completed != true) 190 else 85,
-                recencyMs = progress?.lastUpdatedAtMs ?: 0L,
+                recencyMs = progress?.lastTouchedAtMs ?: 0L,
                 actionKind = GlobalSearchActionKind.OPEN_PD_LESSON,
                 targetId = lesson.id,
                 secondaryId = lesson.domainId
@@ -738,6 +740,61 @@ object GlobalSearchEngine {
                 recencyMs = exp.updatedAt.coerceAtLeast(exp.createdAt),
                 actionKind = GlobalSearchActionKind.OPEN_EXPLORATION,
                 targetId = exp.id
+            )
+        }
+
+        // 5b. Captured Curated Resources & Research Packs (Prompt 6/7 canonical store)
+        consider(
+            id = "act_resource_capture",
+            category = GlobalSearchFilterCategory.RESOURCES,
+            typeLabel = "Action",
+            title = "Add / Import Resource or Research Pack",
+            subtitle = "Capture URL, PDF, Markdown, JSON, CSV, BibTeX or batch links",
+            badge = "Capture",
+            categoryKey = "learning",
+            keywords = "url pdf markdown csv bibtex research pack share import capture add resource",
+            activeTieBreak = 240,
+            actionKind = GlobalSearchActionKind.OPEN_RESOURCE_CAPTURE
+        )
+
+        val curatedLib = state.curatedLibrary
+        curatedLib?.resources.orEmpty().filterNot { it.archived }.forEach { res ->
+            val sub = listOfNotNull(
+                res.author?.takeIf { it.isNotBlank() },
+                res.publisher?.takeIf { it.isNotBlank() },
+                res.publishedDate?.takeIf { it.isNotBlank() },
+                res.description?.takeIf { it.isNotBlank() }?.take(72)
+            ).joinToString(" · ")
+            consider(
+                id = "cur_res_${res.id}",
+                category = GlobalSearchFilterCategory.RESOURCES,
+                typeLabel = res.kind.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                title = res.title,
+                subtitle = sub.ifBlank { res.canonicalUrl ?: res.sourceUrl ?: "Captured resource" },
+                badge = res.verificationStatus.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                categoryKey = "learning",
+                keywords = "${res.tags.joinToString(" ")} ${res.userNotes.take(120)} ${res.canonicalUrl.orEmpty()}",
+                activeTieBreak = if (res.inStudyQueue) 165 else 95,
+                recencyMs = res.updatedAtMs.coerceAtLeast(res.createdAtMs),
+                actionKind = GlobalSearchActionKind.OPEN_VAULT_RESOURCES,
+                targetId = res.id
+            )
+        }
+
+        curatedLib?.researchPacks.orEmpty().filterNot { it.archived }.forEach { pack ->
+            consider(
+                id = "cur_pack_${pack.id}",
+                category = GlobalSearchFilterCategory.RESOURCES,
+                typeLabel = "Research Pack",
+                title = pack.title,
+                subtitle = "${pack.references.size} refs · ${pack.claims.size} claims — ${pack.researchQuestion.take(64)}",
+                badge = "Pack",
+                categoryKey = "deep-work",
+                keywords = "${pack.tags.joinToString(" ")} ${pack.claims.joinToString(" ") { it.statement }} ${pack.researchQuestion}",
+                activeTieBreak = 160,
+                recencyMs = pack.updatedAtMs.coerceAtLeast(pack.createdAtMs),
+                actionKind = GlobalSearchActionKind.OPEN_VAULT_RESOURCES,
+                targetId = pack.id
             )
         }
 
@@ -1175,6 +1232,14 @@ object GlobalSearchEngine {
             badge = "Vault",
             categoryKey = "learning",
             actionKind = GlobalSearchActionKind.OPEN_FIELDBOOK
+        )
+        out += GlobalSearchSuggestion(
+            id = "sug_resource_capture",
+            label = "Add / Import Resource",
+            subtitle = "Save URL, PDF, Markdown, CSV, BibTeX or Research Pack",
+            badge = "Import",
+            categoryKey = "learning",
+            actionKind = GlobalSearchActionKind.OPEN_RESOURCE_CAPTURE
         )
         out += GlobalSearchSuggestion(
             id = "sug_reflect",

@@ -8,10 +8,12 @@ import {
   Landmark,
   Layers,
   Mic,
+  Plus,
   Sparkles,
   Video,
 } from 'lucide-react';
 import { sanitizeClxLibraryState } from '../engines/clxLearningEngine';
+import { projectExistingLibraryResources } from '../engines/curatedResourceEngine';
 import { MONEY_LESSONS, MONEY_NON_ADVISORY_NOTICE, MONEY_TRACKS } from '../engines/moneyCurriculumData';
 import { sanitizeMoneyPillarState } from '../engines/moneyPillarEngine';
 import { todayStr } from '../engines/scienceAndSky';
@@ -23,6 +25,8 @@ import type {
   SanctuaryRouteId,
   TimeBlockingModeId,
 } from '../types';
+import { CairnButton, CairnEmptyState, CairnStatusBanner } from '../components/DesignPrimitives';
+import { ResearchPackCard } from '../components/ResearchPackCard';
 import { GrowthView } from './GrowthView';
 
 const LEARN_SECTIONS: Array<{
@@ -50,6 +54,7 @@ export const LearnView: React.FC<{
     hub?: GrowthHubId,
     tbMode?: TimeBlockingModeId
   ) => void;
+  onOpenResourceCapture?: () => void;
 }> = ({
   section,
   onChangeSection,
@@ -59,6 +64,7 @@ export const LearnView: React.FC<{
   onChangeResourceMode,
   onChangeGrowthHub,
   onNavigate,
+  onOpenResourceCapture,
 }) => {
   const { state, selectMoneyTab } = useAppStore();
   const today = todayStr();
@@ -99,7 +105,7 @@ export const LearnView: React.FC<{
               Whole-life curriculum, interactive .clx packs, voice practice, books, and financial literacy.
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -122,6 +128,16 @@ export const LearnView: React.FC<{
               <GraduationCap className="h-3.5 w-3.5" />
               Recall ({dueRecallCount} due)
             </button>
+            {onOpenResourceCapture && (
+              <button
+                type="button"
+                onClick={onOpenResourceCapture}
+                className="flex min-h-[38px] items-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
+              >
+                <Plus className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+                Add / Import Resource
+              </button>
+            )}
           </div>
         </div>
 
@@ -198,8 +214,19 @@ export const LearnView: React.FC<{
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {activeClx && (
+              {!activeClx && !wlSummary.bottleneckDomain && !activeBook && !nextVideo ? (
+                <CairnEmptyState
+                  title="Nothing in progress yet"
+                  message="Pick a Whole-Life domain, import a .clx pack, or add a book or course to resume here."
+                  action={
+                    <CairnButton onClick={() => onChangeSection('domains')}>
+                      Browse 16 Domains
+                    </CairnButton>
+                  }
+                />
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {activeClx && (
                   <button
                     type="button"
                     onClick={() => {
@@ -301,6 +328,7 @@ export const LearnView: React.FC<{
                   </button>
                 )}
               </div>
+              )}
             </section>
           </div>
 
@@ -446,9 +474,11 @@ export const LearnView: React.FC<{
             </button>
           </div>
 
-          <p className="cairn-sunken px-3 py-2 text-[11px] text-[var(--text-2)]">
-            {MONEY_NON_ADVISORY_NOTICE}
-          </p>
+          <CairnStatusBanner
+            tone="info"
+            title="Educational curriculum only"
+            message={MONEY_NON_ADVISORY_NOTICE}
+          />
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {MONEY_TRACKS.map((track) => {
@@ -545,6 +575,37 @@ export const LearnView: React.FC<{
               embeddedHeader={false}
             />
           )}
+
+          {(() => {
+            const packs = (state.curatedLibrary?.researchPacks ?? []).filter((p) => !p.archived);
+            const curatedResources = (state.curatedLibrary?.resources ?? []).filter((r) => !r.archived);
+            if (packs.length === 0 && curatedResources.length === 0) return null;
+            const resourcesById = new Map(
+              projectExistingLibraryResources(state).map((r) => [r.id, r])
+            );
+            return (
+              <section className="cairn-card space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-[var(--text)]">
+                      Imported Research Packs &amp; Study Links ({packs.length} packs · {curatedResources.length} saved)
+                    </h2>
+                    <p className="text-[11px] text-[var(--text-2)]">
+                      Shared directly with Vault Saved Resources (single canonical store).
+                    </p>
+                  </div>
+                  {onOpenResourceCapture && (
+                    <CairnButton onClick={onOpenResourceCapture}>
+                      Add / Import Resource
+                    </CairnButton>
+                  )}
+                </div>
+                {packs.map((pack) => (
+                  <ResearchPackCard key={pack.id} pack={pack} resourcesById={resourcesById} />
+                ))}
+              </section>
+            );
+          })()}
         </div>
       )}
     </div>

@@ -57,6 +57,21 @@ test('resolveNavigationTarget maps legacy growth, insights, and reflect routes c
   assert.equal(learnRecall.learnSection, 'resources');
   assert.equal(learnRecall.learnResourceMode, 'recall');
 
+  // Explicit section + hub preserves sub-mode for Learn Recall and Explorations
+  const learnRecallWithSection = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'learn', {
+    section: 'resources',
+    hub: 'recall',
+  });
+  assert.equal(learnRecallWithSection.route, 'learn');
+  assert.equal(learnRecallWithSection.learnSection, 'resources');
+  assert.equal(learnRecallWithSection.learnResourceMode, 'recall');
+
+  const learnExploreWithSection = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'learn', {
+    section: 'resources',
+    hub: 'exploration',
+  });
+  assert.equal(learnExploreWithSection.learnResourceMode, 'explorations');
+
   // Explicit Vault recall link still opens Vault Records
   const vaultRecall = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'vault', { hub: 'recall' });
   assert.equal(vaultRecall.route, 'vault');
@@ -97,9 +112,15 @@ test('GROWTH_HUB_OWNERS covers all 13 legacy Web Growth hubs with consistent pri
     'compounding',
   ];
   assert.equal(Object.keys(GROWTH_HUB_OWNERS).length, 13);
+  const seenHints = new Set<string>();
   for (const hub of expectedHubs) {
     const spec = resolveGrowthHubOwner(hub);
     assert.equal(spec.hub, hub);
+    assert.ok(spec.label.trim().length > 0, `Missing label for ${hub}`);
+    assert.ok(spec.ownerLabel.trim().length > 0, `Missing ownerLabel for ${hub}`);
+    assert.ok(spec.sectionHint.trim().length > 0, `Missing sectionHint for ${hub}`);
+    assert.ok(!seenHints.has(spec.sectionHint), `Duplicate sectionHint for ${hub}: ${spec.sectionHint}`);
+    seenHints.add(spec.sectionHint);
     const resolved = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'growth', { hub });
     assert.equal(
       resolved.route,
@@ -108,6 +129,11 @@ test('GROWTH_HUB_OWNERS covers all 13 legacy Web Growth hubs with consistent pri
     );
     assert.equal(resolveDestinationMeta(resolved).navGroup, spec.owner);
   }
+
+  const tbBack = resolveBackFallback(
+    resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'timeblocking', { tbMode: 'week' })
+  );
+  assert.equal(tbBack.route, 'plan');
 });
 
 test('URL hash serialization and parsing restores route and sub-sections across reload', () => {
@@ -167,4 +193,27 @@ test('resolveDestinationMeta and resolveBackFallback preserve parent nav groups 
   const vaultSnap = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'vault', { section: 'journal' });
   assert.equal(resolveDestinationMeta(vaultSnap).isChildRoute, false);
   assert.equal(resolveBackFallback(vaultSnap).route, 'today');
+
+  // Matches Native Phase2NavigationAndHomeTest: urge belongs to TODAY group
+  const urgeSnap = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'urge');
+  const urgeMeta = resolveDestinationMeta(urgeSnap);
+  assert.equal(urgeMeta.navGroup, 'today');
+  assert.equal(urgeMeta.isChildRoute, true);
+  assert.equal(resolveBackFallback(urgeSnap).route, 'today');
+
+  // Reflect and Insights must remain distinct destinations (never masquerade as each other)
+  const reflectSnap = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'reflect');
+  const insightsSnap = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, 'insights');
+  assert.equal(reflectSnap.route, 'vault');
+  assert.equal(reflectSnap.vaultSection, 'journal');
+  assert.equal(insightsSnap.route, 'you');
+  assert.equal(insightsSnap.youSection, 'insights');
+  assert.notEqual(reflectSnap.route, insightsSnap.route);
+
+  for (const childRoute of ['ai_hub', 'reminders', 'settings', 'plugins', 'plugin_editor', 'plugin_detail'] as const) {
+    const snap = resolveNavigationTarget(DEFAULT_NAVIGATION_SNAPSHOT, childRoute);
+    const meta = resolveDestinationMeta(snap);
+    assert.equal(meta.isChildRoute, true, `${childRoute} must be marked as child route`);
+    assert.equal(resolveBackFallback(snap).route, meta.navGroup);
+  }
 });

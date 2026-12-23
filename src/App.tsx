@@ -58,6 +58,9 @@ import { LazyBoundary, createRetryableLazy } from './utils/retryableLazy';
 const commandPaletteLazy = createRetryableLazy(() =>
   import('./components/CommandPalette').then((m) => ({ default: m.CommandPaletteModal }))
 );
+const resourceCaptureLazy = createRetryableLazy(() =>
+  import('./components/ResourceCaptureModal').then((m) => ({ default: m.ResourceCaptureModal }))
+);
 const backupHubLazy = createRetryableLazy(() =>
   import('./components/NativeModals').then((m) => ({ default: m.BackupHubModal }))
 );
@@ -165,6 +168,7 @@ const SanctuaryShell: React.FC = () => {
   const [toolkitTab, setToolkitTab] = useState<ToolkitTabId>('playbook');
   const [toolkitPlaybookId, setToolkitPlaybookId] = useState<string | undefined>(undefined);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [resourceCaptureOpen, setResourceCaptureOpen] = useState(false);
   const [lazyRetryNonce, setLazyRetryNonce] = useState(0);
 
   // Preview Inspector state (isolated from Cairn user data)
@@ -281,6 +285,7 @@ const SanctuaryShell: React.FC = () => {
         setFeedOpen(false);
         setToolkitOpen(false);
         setPaletteOpen(false);
+        setResourceCaptureOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -483,7 +488,16 @@ const SanctuaryShell: React.FC = () => {
               <CairnLogoMark className="h-6 w-6 shrink-0" />
               {nav.route === 'today' ? 'Cairn' : <span className="hidden md:inline">Cairn</span>}
               {nav.route !== 'today' && (
-                <span className="truncate md:hidden">{screenMeta.title}</span>
+                <span className="truncate md:hidden">
+                  {nav.route === 'money' ? (
+                    <>
+                      <span className="sm:hidden">Money</span>
+                      <span className="hidden sm:inline">{screenMeta.title}</span>
+                    </>
+                  ) : (
+                    screenMeta.title
+                  )}
+                </span>
               )}
             </button>
           </div>
@@ -781,6 +795,7 @@ const SanctuaryShell: React.FC = () => {
                     <TimeBlockingView
                       mode={nav.tbMode}
                       onChangeMode={(tbMode) => updateNavSubState({ tbMode })}
+                      onOpenPlan={() => navigateTo('plan')}
                     />
                   )}
                   {nav.route === 'learn' && (
@@ -795,6 +810,7 @@ const SanctuaryShell: React.FC = () => {
                       }
                       onChangeGrowthHub={(growthHub) => updateNavSubState({ growthHub })}
                       onNavigate={(r, h, m) => navigateTo(r, h, m)}
+                      onOpenResourceCapture={() => setResourceCaptureOpen(true)}
                     />
                   )}
                   {nav.route === 'vault' && (
@@ -804,6 +820,7 @@ const SanctuaryShell: React.FC = () => {
                       onChangeGrowthHub={(growthHub) => updateNavSubState({ growthHub })}
                       onNavigate={(r, h, m) => navigateTo(r, h, m)}
                       onOpenBreathPacer={() => setBreathOpen(true)}
+                      onOpenResourceCapture={() => setResourceCaptureOpen(true)}
                     />
                   )}
                   {nav.route === 'you' && (
@@ -867,7 +884,7 @@ const SanctuaryShell: React.FC = () => {
                 type="button"
                 onClick={() => navigateTo(item.id)}
                 aria-current={selected ? 'page' : undefined}
-                className="relative flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-ctrl)] px-1 py-1"
+                className="relative flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-ctrl)] px-1 py-1"
               >
                 <Icon
                   className={`h-[18px] w-[18px] shrink-0 ${
@@ -905,6 +922,7 @@ const SanctuaryShell: React.FC = () => {
             const EcosystemFeedModal = ecosystemFeedLazy.getComponent();
             const RealLifeToolkitModal = realLifeToolkitLazy.getComponent();
             const CommandPaletteModal = commandPaletteLazy.getComponent();
+            const ResourceCaptureModal = resourceCaptureLazy.getComponent();
             return (
               <>
                 {speedDialOpen && (
@@ -913,6 +931,7 @@ const SanctuaryShell: React.FC = () => {
                     onClose={() => setSpeedDialOpen(false)}
                     onNavigate={(r, h) => navigateTo(r, h)}
                     onOpenBreathPacer={() => setBreathOpen(true)}
+                    onOpenResourceCapture={() => setResourceCaptureOpen(true)}
                   />
                 )}
                 {breathOpen && (
@@ -953,6 +972,14 @@ const SanctuaryShell: React.FC = () => {
                     onOpenBackupHub={() => setBackupOpen(true)}
                     onOpenRewardStore={() => setRewardOpen(true)}
                     onOpenQuickCapture={() => setSpeedDialOpen(true)}
+                    onOpenResourceCapture={() => setResourceCaptureOpen(true)}
+                  />
+                )}
+                {resourceCaptureOpen && (
+                  <ResourceCaptureModal
+                    open={resourceCaptureOpen}
+                    onClose={() => setResourceCaptureOpen(false)}
+                    onNavigateToVaultResources={() => navigateTo('vault', undefined, undefined, 'resources')}
                   />
                 )}
               </>

@@ -924,7 +924,7 @@ object WholeAppControlRegistry {
                 WholeLifeDomainCatalog.DOMAINS.filter { d ->
                     d.title.lowercase(Locale.US).contains(q) ||
                         d.shortTitle.lowercase(Locale.US).contains(q) ||
-                        d.tagline.lowercase(Locale.US).contains(q) ||
+                        d.summary.lowercase(Locale.US).contains(q) ||
                         d.lessons.any { l -> l.title.lowercase(Locale.US).contains(q) } ||
                         d.competencies.any { c -> c.title.lowercase(Locale.US).contains(q) }
                 }.take(6).forEach { d ->
@@ -933,7 +933,8 @@ object WholeAppControlRegistry {
                 MoneyPillarEngine.sanitizeState(state.moneyPillar).ventures.filter { v ->
                     v.name.lowercase(Locale.US).contains(q) ||
                         v.targetAudience.lowercase(Locale.US).contains(q) ||
-                        v.modelType.lowercase(Locale.US).contains(q)
+                        v.modelKind.label.lowercase(Locale.US).contains(q) ||
+                        v.modelKind.id.lowercase(Locale.US).contains(q)
                 }.take(4).forEach { v ->
                     hits += "venture[${v.id}]: ${v.name} (${v.status})"
                 }

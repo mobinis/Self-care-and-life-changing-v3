@@ -37,6 +37,7 @@ export const CommandPaletteModal: React.FC<{
   onOpenBackupHub: () => void;
   onOpenRewardStore: () => void;
   onOpenQuickCapture: () => void;
+  onOpenResourceCapture?: () => void;
 }> = ({
   open,
   onClose,
@@ -46,6 +47,7 @@ export const CommandPaletteModal: React.FC<{
   onOpenBackupHub,
   onOpenRewardStore,
   onOpenQuickCapture,
+  onOpenResourceCapture,
 }) => {
   const { state, toggleMvdMode, setThemePersonalization } = useAppStore();
   useDialogEscape(open, onClose);
@@ -86,6 +88,20 @@ export const CommandPaletteModal: React.FC<{
           title: pkg.manifest.title,
           subtitle: pkg.manifest.subtitle,
         })),
+        curatedResources: (state.curatedLibrary?.resources ?? []).map((r) => ({
+          id: r.id,
+          title: r.title,
+          kind: r.kind,
+          author: r.author,
+          archived: r.archived,
+        })),
+        researchPacks: (state.curatedLibrary?.researchPacks ?? []).map((p) => ({
+          id: p.id,
+          title: p.title,
+          researchQuestion: p.researchQuestion,
+          referenceCount: p.references.length,
+          archived: p.archived,
+        })),
       }),
     [
       query,
@@ -101,6 +117,8 @@ export const CommandPaletteModal: React.FC<{
       state.explorationItems,
       state.videoResources,
       state.clxLibrary?.packages,
+      state.curatedLibrary?.resources,
+      state.curatedLibrary?.researchPacks,
     ]
   );
 
@@ -142,6 +160,9 @@ export const CommandPaletteModal: React.FC<{
         break;
       case 'quick_capture':
         onOpenQuickCapture();
+        break;
+      case 'resource_capture':
+        onOpenResourceCapture?.();
         break;
     }
   };

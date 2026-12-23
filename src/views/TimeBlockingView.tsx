@@ -60,7 +60,8 @@ const TABS: Array<{ id: AlmanacTabId; label: string; icon: React.ComponentType<{
 export const TimeBlockingView: React.FC<{
   mode: TimeBlockingModeId;
   onChangeMode: (m: TimeBlockingModeId) => void;
-}> = ({ mode, onChangeMode }) => {
+  onOpenPlan?: () => void;
+}> = ({ mode, onChangeMode, onOpenPlan }) => {
   const {
     state,
     toggleLowEnergyMode,
@@ -313,13 +314,22 @@ export const TimeBlockingView: React.FC<{
             )}
           </div>
 
-          {/* Primary Action + Preferences */}
+          {/* Primary Action + Plan Link + Preferences */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {onOpenPlan && (
+              <button
+                type="button"
+                onClick={onOpenPlan}
+                className="hidden min-h-[40px] items-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] sm:inline-flex"
+              >
+                ← Plan
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setPrefsOpen(true)}
               aria-label="Planner preferences"
-              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]"
+              className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]"
             >
               <SlidersHorizontal className="h-4 w-4" />
             </button>
@@ -392,7 +402,7 @@ export const TimeBlockingView: React.FC<{
           <button
             type="button"
             onClick={handleRestoreDeleted}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--primary)] px-3 font-semibold text-[var(--on-primary)]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--primary)] px-3 font-semibold text-[var(--on-primary)]"
           >
             <Undo2 className="h-3.5 w-3.5" /> Undo
           </button>

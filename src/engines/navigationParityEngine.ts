@@ -231,12 +231,14 @@ export function resolveNavigationTarget(
       next.learnSection = 'domains';
     } else if (options.hub === 'library') {
       next.learnSection = options.libraryTab === 'books' ? 'resources' : 'courses';
-      if (options.libraryTab === 'books') next.learnResourceMode = 'books';
-    } else if (options.hub === 'exploration') {
+    } else if (options.hub === 'exploration' || options.hub === 'recall') {
       next.learnSection = 'resources';
+    }
+    if (options.hub === 'library' && options.libraryTab === 'books') {
+      next.learnResourceMode = 'books';
+    } else if (options.hub === 'exploration') {
       next.learnResourceMode = 'explorations';
     } else if (options.hub === 'recall') {
-      next.learnSection = 'resources';
       next.learnResourceMode = 'recall';
     }
   } else if (requestedRoute === 'vault') {
@@ -254,14 +256,15 @@ export function resolveNavigationTarget(
   } else if (requestedRoute === 'you') {
     if (options.section && VALID_YOU_SECTIONS.has(options.section as YouSectionId)) {
       next.youSection = options.section as YouSectionId;
-    } else if (options.hub === 'body') {
+    } else if (options.hub === 'body' || options.hub === 'virtues') {
       next.youSection = 'body';
-      next.youBodyMode = 'body';
-    } else if (options.hub === 'virtues') {
-      next.youSection = 'body';
-      next.youBodyMode = 'virtues';
     } else if (options.hub === 'compounding') {
       next.youSection = 'insights';
+    }
+    if (options.hub === 'body') {
+      next.youBodyMode = 'body';
+    } else if (options.hub === 'virtues') {
+      next.youBodyMode = 'virtues';
     }
   }
 
@@ -328,7 +331,7 @@ export function resolveDestinationMeta(snapshot: NavigationSnapshot): {
       return {
         title: 'Urge Surfing',
         subtitle: 'Wave timer & anti-goal boundaries',
-        navGroup: 'you',
+        navGroup: 'today',
         isChildRoute: true,
       };
     case 'ai_hub':

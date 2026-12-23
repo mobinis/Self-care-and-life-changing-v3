@@ -178,14 +178,17 @@ object CompetenceRhythmEngine {
 
     fun computeWeeklyRhythm(
         state: AppState,
-        today: String
+        today: String,
+        journalMetadataById: Map<String, JournalHubMetadata> = emptyMap()
     ): WeeklyRhythmSummary {
         val timeBlocks = state.timeBlocks.orEmpty()
         val days = (6 downTo 0).map { offset ->
             val date = DateTimeUtils.addDays(today, -offset)
             val eventsCount = state.ev.count { it.d == date }
             val blocksDone = timeBlocks.count { it.date == date && (it.completed || it.outcome == "completed") }
-            val journalCount = state.jr.count { it.d == date && (it.folder ?: "active") != "trash" }
+            val journalCount = state.jr.count { entry ->
+                entry.d == date && journalMetadataById[entry.id]?.deletedAtMs == null
+            }
             WeeklyRhythmDay(
                 date = date,
                 isActive = eventsCount > 0 || blocksDone > 0 || journalCount > 0,

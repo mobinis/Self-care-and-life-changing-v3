@@ -1,0 +1,297 @@
+# Cairn Implementation Status & Phase Handoff
+
+## Active Phase Completed: Prompt 0 — Restore a trustworthy, buildable baseline
+- **Date:** 2026-12-23
+- **Branch / Commit SHA:** `NOT_AVAILABLE` (no `.git` directory in this container; working directly on synced workspace files).
+- **Previous referenced baseline SHA (from prompt pack):** `bf1e9fb8e33b0f8116d8bff86f7047b24c78bf29` (CI runs `51273178852` and `51273178819` — re-checked directly against current workspace source).
+- **Scope respected:** Defect repair only. No redesign, no unrelated refactors, no new product features, no protected invariants changed (Room schema `v5`, `AppState.v = 23`, `io.github.mobinis.cairn`, encryption/Keystore/PIN codec, Direct Boot alarms, and `AndroidManifest.xml` untouched).
+
+---
+
+## 1. Lane-by-Lane Verification Status
+
+| Lane | Command / Check | Status | Notes |
+|---|---|---|---|
+| Bun frozen install | `bun install --frozen-lockfile` (`bun v1.4.5`) | **PASS** | `Checked 46 installs across 134 packages (no changes) [11.00ms]`. `@tailwindcss/vite` is consistently in `devDependencies` in both `package.json:18` and `bun.lock:13`. |
+| Web TypeScript typecheck | `lint_applet` / `tsc --noEmit` (via `run-qa.sh --tier 3`) | **PASS** | `0` errors. |
+| Web unit tests | `node scripts/quality/run-web-tests.mjs` (via `run-qa.sh --tier 3`) | **PASS** | `114/114` cases across `20` TS test files (from `validate-test-inventory.py` / `run-qa.sh`). |
+| Web production build | `compile_applet` / `vite build` (via `run-qa.sh --tier 3`) | **PASS** | Build succeeded. |
+| Agent skills & workflow links | `python3 .github/scripts/verify_agent_skills.py` (via `run-qa.sh --tier 3`) | **PASS** | `exit=0`. |
+| Kotlin syntax trap checker | `python3 native/scripts/check_kotlin_syntax.py native/app/src` (via `run-qa.sh --tier 3`) | **PASS** | `exit=0`. |
+| Cairn static quality policy | `python3 native/scripts/check_static_quality.py` (via `run-qa.sh --tier 3`) | **PASS** | `exit=0`. |
+| Test inventory integrity | `python3 scripts/quality/validate-test-inventory.py` | **PASS** | `121` unit files (`1,215 @Test`), `13` androidTest files (`87 @Test`, `87` discovered), `20` TS test files (`114` cases), `0` errors. |
+| Quality shell syntax | `bash -n scripts/quality/*.sh` (via `run-qa.sh --tier 3`) | **PASS** | `exit=0`. |
+| Cross-file static Kotlin contract audit | Custom state-machine lexer + import/enum/data-class/nullability audit | **PASS** | Uncovered real compile errors below; post-fix re-check: `REMAINING_PATTERN_HITS=0`. |
+| Android `:app:compileDebugKotlin` / `:app:assembleDebug` | Gradle / JDK 17 | **BLOCKED** | `java`, `javac`, `gradle`, `kotlinc`, and `ANDROID_HOME` are not installed in this container. Must run in CI (`native.yml` / `cairn-qa-emulator.yml`). |
+| Android `:app:compileDebugAndroidTestKotlin` / androidTest APK | Gradle / JDK 17 | **BLOCKED** | Same JDK 17 / Android SDK blocker. |
+| Android JVM unit tests (`:app:testDebugUnitTest`) | Gradle / JDK 17 | **BLOCKED** | Same JDK 17 / Android SDK blocker (`1,215 @Test` not executed). |
+| Android Lint (`:app:lintDebug`) | Gradle / JDK 17 | **BLOCKED** | Same JDK 17 / Android SDK blocker. |
+| Android emulator instrumentation / exploration | `adb` / emulator / KVM | **BLOCKED** | No `adb`, Android SDK, emulator, or `/dev/kvm`. Not reported as clean. |
+
+**Overall Prompt 0 baseline result:** **PARTIAL (Web/static/lockfile baseline PASS; Android compile/test fixes applied statically and verified with cross-file checks, awaiting JDK 17 + Android SDK CI to confirm real Kotlin compilation and execution).**
+
+---
+
+## 2. Files Changed & Root-Cause Defects Fixed
+
+### Production (`native/app/src/main/java/`) — 7 files, 8 compile errors
+1. `native/app/src/main/java/com/selfcarehero/nativeapp/domain/CompetenceRhythmEngine.kt:179-192`
+   - **Defect:** Accessed nonexistent `JournalEntry.folder` (`Models.kt:145`). Trash/archive state lives in `JournalHubMetadata.deletedAtMs` (`JournalHubEngine.kt:45`).
+   - **Fix:** Added optional `journalMetadataById: Map<String, JournalHubMetadata> = emptyMap()` parameter to `computeWeeklyRhythm` and checked `journalMetadataById[entry.id]?.deletedAtMs == null` (preserves all existing callers).
+2. `native/app/src/main/java/com/selfcarehero/nativeapp/domain/EnglishPracticeStudioEngine.kt:851-918`
+   - **Defect:** Constructed nonexistent `GamificationAndRewardEngine.RewardEvalResult(current, xpDelta, coinsDelta)`; `formatRewardSuffix` takes `RewardGrantOutcome`.
+   - **Fix:** Captured `var rewardOutcome: RewardGrantOutcome? = null` from `evaluateAndApplyReward(...)` and formatted it directly (`rewardOutcome?.let { GamificationAndRewardEngine.formatRewardSuffix(it) }.orEmpty()`).
+3. `native/app/src/main/java/com/selfcarehero/nativeapp/domain/GlobalSearchEngine.kt:528`
+   - **Defect:** Referenced nonexistent `LearningLessonProgress.lastUpdatedAtMs` (`Models.kt:2263` defines `lastTouchedAtMs`).
+   - **Fix:** Replaced with `progress?.lastTouchedAtMs ?: 0L`.
+4. `native/app/src/main/java/com/selfcarehero/nativeapp/domain/MoneyPillarEngine.kt:1323`
+   - **Defect:** Compared `LifeAtlasItem.realm: String` directly against enum `LifeRealm.MONEY_ASSETS`.
+   - **Fix:** Replaced with `LifeAtlasEngine.resolveRealm(it.realm) == LifeRealm.MONEY_ASSETS`.
+5. `native/app/src/main/java/com/selfcarehero/nativeapp/domain/WholeAppControlRegistry.kt:927, 935-936`
+   - **Defect (x2):** Referenced nonexistent `WholeLifeDomainSpec.tagline` (actual field: `summary`) and nonexistent `MoneyVenture.modelType` (actual field: `modelKind: MoneyVentureModelKind`).
+   - **Fix:** Replaced with `d.summary` and `v.modelKind.label` / `v.modelKind.id`.
+6. `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModelWholeLife.kt:76`
+   - **Defect:** Called `.any` directly on nullable `AppState.learnedItems: List<LearnedItem>?`.
+   - **Fix:** Replaced with `appState.value.learnedItems.orEmpty().any`.
+7. `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/WholeLifeDomainsSection.kt:455`
+   - **Defect:** Referenced nonexistent enum entry `ToolkitTab.TOOLKIT` (valid: `DUMP`, `MATRIX`, `RESET`, `DECIDE`, `COMPASSION`, `BOUNDARIES`).
+   - **Fix:** Replaced with canonical default `ToolkitTab.DUMP` (matching `MainActivity.kt`, `TimeBlockingScreen.kt`, `TodayScreen.kt`, and `SanctuaryViewModelToolkit.kt`).
+
+### Unit Tests (`native/app/src/test/java/`) — 6 files, 8 compile errors
+8. `native/app/src/test/java/com/selfcarehero/nativeapp/AccessibilityAndScaleComplianceTest.kt:28-29`
+   - **Defect:** Imported `com.selfcarehero.nativeapp.domain.SanctuaryRoute` instead of `com.selfcarehero.nativeapp.ui.SanctuaryRoute`.
+   - **Fix:** Corrected import package.
+9. `native/app/src/test/java/com/selfcarehero/nativeapp/DataIntegrityAndDriftDiagnosticsTest.kt:20, 314`
+   - **Defect:** Imported/called nonexistent `OemBatteryGuide` instead of `OemBatteryGuideCatalog`.
+   - **Fix:** Updated import and call to `OemBatteryGuideCatalog.findById(brandId)`.
+10. `native/app/src/test/java/com/selfcarehero/nativeapp/ErrorHandlingHardeningTest.kt:15, 155`
+    - **Defect:** Imported/instantiated nonexistent `PluginWorkspaceV2Engine(app.filesDir)` instead of `PluginWorkspaceV2Store(app.filesDir)`.
+    - **Fix:** Updated import and instantiation to `PluginWorkspaceV2Store`.
+11. `native/app/src/test/java/com/selfcarehero/nativeapp/PersonalDevelopmentEcosystemEngineTest.kt:201`
+    - **Defect:** Called `.any` directly on nullable `AppState.learnedItems`.
+    - **Fix:** Replaced with `complete.nextState.learnedItems.orEmpty().any`.
+12. `native/app/src/test/java/com/selfcarehero/nativeapp/V4CapabilitiesEngineTest.kt:13, 120`
+    - **Defect:** Imported/called filename `PinSecurityAndBackupEngine.migrateToLatest(...)` instead of object `BackupEngine.migrateToLatest(...)`.
+    - **Fix:** Updated import and call to `BackupEngine`.
+13. `native/app/src/test/java/com/selfcarehero/nativeapp/WholeLifeDomainEngineTest.kt:18, 382, 475-476`
+    - **Defect (x3):** Referenced `PinSecurityAndBackupEngine.migrateToLatest(...)` instead of `BackupEngine.migrateToLatest(...)`, and constructed `MoneyVenture` with `modelType = MoneyVentureModelKind.AI_PRODUCT.id, status = MoneyVentureStatus.VALIDATING.id` instead of `modelKind = MoneyVentureModelKind.AI_PRODUCT_STARTUP, status = MoneyVentureStatus.VALIDATING`.
+    - **Fix:** Updated import/call to `BackupEngine` and corrected `MoneyVenture` enum arguments.
+
+---
+
+## 3. Contracts Re-Checked & Confirmed Clean in Current Workspace
+- `package.json` & `bun.lock`: `@tailwindcss/vite` matches in `devDependencies` (`^4.3.5`); frozen install passes with Bun `1.4.5`. (Note: an unused `package-lock.json` remains on disk at root; unreferenced by `.github/`, `scripts/`, or `package.json`, left untouched to avoid unrequested deletion.)
+- `SettingsScreen.kt:3`: `import android.graphics.Bitmap` is already present.
+- `PersonalDevelopmentAssessmentEngine.kt:9, 75` & `PersonalDevelopmentPracticeViews.kt:633, 635`: `whatWasMissing` matches `LearningStructuredFeedback`.
+- `MoneyPillarPracticeViews.kt:134, 149`: `pb.tagline` matches `MoneyBusinessModelPlaybook.tagline` (`MoneyPillarCurriculumCatalog.kt:60`).
+- `LearnWorkspaceEngine.kt:434`: `it.lastUpdatedAtMs` is on `LearningScenarioProgress` (`Models.kt:2294`), which does define `lastUpdatedAtMs`.
+- `PersonalDevelopmentEcosystemEngine.kt:706, 763`: `lastUpdatedAtMs` is on `LearningScenarioProgress` (valid).
+- `SanctuaryViewModelMoney.kt:419, 788`: `res.updatedState` (`MoneyWipTransitionResult.Allowed`) and `outcome.updatedState` (`MoneyExerciseOutcome`) match declarations in `MoneyPillarEngine.kt:123, 132`.
+- `SanctuaryViewModelPersonalDev.kt`: uses `LearningCascadeResult` (`PersonalDevelopmentEcosystemEngine.kt:119`), matching `.accepted` and `.nextState`.
+- `DirectAiProviderKind`: all 8 enum entries present in `AiContextGraphBuilder.kt`.
+- `AppState.clxLibrary`: all current call sites use safe access (`?.` / `ClxLearningEngine.sanitizeLibrary(...)`).
+
+---
+
+## 4. Known Blockers & Unverified Areas
+- **No local JDK 17 / Android SDK / `kotlinc` / `gradle` / `adb` / KVM:** Therefore, real Kotlin typechecking across all 300+ `.kt` files (including Compose compiler plugin checks and any subtle overload/inference errors outside the scanned contract patterns) could **not** execute locally. Push to GitHub to run `Repository Checks`, `Native Android APK`, and `Cairn Android Emulator QA Lab` before treating the Android build baseline as fully `VERIFIED`.
+- **No `.git` metadata locally:** Cannot report a live git commit SHA or branch name, or push commits from this environment.
+- **Note on `InsightsScreen.kt:803`:** `CompetenceRhythmEngine.computeWeeklyRhythm(appState, today)` still compiles cleanly using the default `emptyMap()` for `journalMetadataById`. Passing `_journalCompanionStore.value.metadataById` from UI state can be evaluated in a future feature/UX phase if desired.
+
+---
+
+## 5. Active Phase Completed: Prompt 1 — Whole-repository UX architecture and complete screen inventory
+- **Date:** 2026-12-23
+- **Scope respected:** Architecture, UX audit, screen inventory, and design principles documentation only. **No UI code changes** and **no protected invariants touched**.
+- **Deliverables Created (`docs/design/`):**
+  1. `docs/design/CAIRN_INFORMATION_ARCHITECTURE.md` — 5-destination route tree, utility route rules, canonical data ownership map, shell chrome contract, 24-item system-gate/overlay hierarchy, and alignment roadmap.
+  2. `docs/design/CAIRN_UX_AUDIT.md` — 14 evidence-based findings (`UX-001` through `UX-014`), including 5 **High** issues (`UX-001` narrow header width, `UX-002` `GrowthHub` owner drift, `UX-005` Search legacy `GROWTH/*` detours & Web Recall split, `UX-006` triple stacked header chrome, `UX-007` oversized monolithic screens). Also confirmed **`0` files** in `ui/screens/` & `ui/components/` contain raw `Color(0x...)` or `FontWeight.Black`.
+  3. `docs/design/CAIRN_SCREEN_COVERAGE_MATRIX.md` — **100% live-source coverage**: `16/16` Native `SanctuaryRoute`, `14/14` Native `GrowthHub`, `21` workspace sub-sections (`Plan` 5, `Learn` 4, `Vault` 6, `You` 6) + `3` `TimeBlockingMode`s + `4` `MoneyWorkspaceNavigation` sections, `24` Native gates/overlays/modals/dialogs, `17/17` Web `VALID_ROUTES`, `13/13` Web `GROWTH_HUB_OWNERS`, and `8` Web lazy modals.
+  4. `docs/design/CAIRN_DESIGN_PRINCIPLES.md` — Ratified hybrid **Editorial Calm** design language uniting *Editorial Calm*, *Canopy*, *Signal*, *Focus System*, *Nocturne*, and *Monastic Minimal*, with explicit trade-off resolutions, 10 non-negotiable interaction/accessibility rules, and breakpoint targets.
+- **Verification Status:**
+  - Static enum/route coverage & Markdown link verification: see final Prompt 1 handoff report.
+  - Android runtime/emulator rendering, TalkBack, and `1.3x`–`1.5x` font-scale screenshots: **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM in this container).
+
+---
+
+## 6. Active Phase Completed: Prompt 2 — Build the hybrid design system and shared app shell
+- **Date:** 2026-12-23
+- **Scope respected:** Extended existing single token system (`Color.kt`, `ThemePresets.kt`, `src/index.css`), canonical primitives (`CairnDesignKit.kt`, `DesignPrimitives.tsx`), and shared shell (`AppShellChrome.kt`, workspace context rows, `src/App.tsx`, `src/views/YouView.tsx`) plus internal-only Compose preview gallery and contrast/contract tests. **No business logic, state ownership, database schema, or feature routing changed** (`UX-002`, `UX-003`, `UX-004`, `UX-005` remain queued for Prompt 3).
+- **Files Created / Updated:**
+  - Native Theme & Tokens: `Color.kt`, `ThemePresets.kt` (added `info`, `infoSoft`, `focus`, `selection`, `selectionSoft`, `canopy`, `canopySoft` semantic tokens; fixed **dark-mode `colorScheme.onError` WCAG contrast bug** by switching `InkEmberLightOnPrimary` -> `style.onPrimary`).
+  - Native Canonical Primitives: `CairnDesignKit.kt` (added `loading` state to `CairnPrimaryButton`; added `CairnTextButton`, `CairnDestructiveButton`, `CairnIconButton`, `CairnTextField`, `CairnMetadataRow`, `CairnStatusBanner`, `CairnResourceRow`, `CairnActionPanel`; zero raw `Color(0x...)` or `FontWeight.Black`).
+  - Native Shell & Chrome (`UX-001`, `UX-006`): `AppShellChrome.kt` (`BoxWithConstraints` keeps 3 compact `48dp` header buttons on `< 380dp` while keeping all 5 on `>= 380dp` for existing androidTest compatibility; added `Alarms & Reminders` row in `SanctuaryMoreMenuSheet`; tightened search bar vertical spacing); removed redundant duplicate `titleLarge` headings in `PlanHubScreen.kt`, `LearnHubScreen.kt`, `VaultHubScreen.kt`, `YouHubScreen.kt`.
+  - Native Internal-Only Gallery: `ui/design/CairnDesignGallery.kt` (`@Preview` fixtures for light/dark, `360dp`/`840dp`, long text, `1.5x` font scale; not wired into `MainActivity.kt`).
+  - Native Tests: `CairnDesignSystemContractTest.kt` (light/dark WCAG AA contrast including dark `onError`, `48dp` targets, canonical API presence, zero raw colors).
+  - Web Tokens & Primitives: `src/index.css` (added matching `--info`, `--info-soft`, `--focus`, `--selection`, `--selection-soft`, `--canopy`, `--canopy-soft` tokens; wired `:focus-visible` to `var(--focus)`), `src/components/DesignPrimitives.tsx`.
+  - Web Shell & Audited Fixes: `src/views/YouView.tsx` (`UX-008`: migrated Profile to `CairnTextField`, multi-line `CairnTextArea`, `CairnButton`), `src/App.tsx` (`UX-009`: concise `"Money"` label on `< sm` header; `UX-012`: bumped mobile bottom nav to `min-h-[48px]`).
+  - Web Tests: `src/engines/designSystem.test.ts` (4/4 passing: semantic token parity, light/dark WCAG AA contrast, `48px` target & `focus-visible` wiring).
+- **Verification Status:**
+  - `compile_applet` (`vite build`): **PASS**
+  - `lint_applet` (`tsc --noEmit`): **PASS**
+  - `npx --yes tsx --test src/engines/designSystem.test.ts`: **PASS** (`4/4`)
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`368` files, `0` traps)
+  - `python3 native/scripts/check_static_quality.py`: **PASS** (`233` main, `122` unit, `13` androidTest, `0` violations)
+  - `python3 scripts/quality/validate-test-inventory.py`: **PASS** (`122` unit files / `1,218 @Test`, `13` androidTest files / `87 @Test`, `21` TS test files / `118` cases)
+  - Live Web Playwright verification (`1440×900` light `You -> Profile`, `1440×900` dark `Today`, `360×780` mobile `Money`): **PASS** (`0` console errors; `Core Direction Statement` wraps cleanly; mobile header displays untruncated `"Money"`; mobile bottom nav buttons are `>= 48px`; zero horizontal overflow).
+  - Android Gradle `:app:compileDebugKotlin`, `:app:testDebugUnitTest`, `:app:lintDebug`, Compose preview rendering, and API 35/34/26 emulator checks: **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM in this container).
+
+---
+
+## 7. Active Phase Completed: Prompt 3 — Redesign the five primary workspaces: Today, Plan, Learn, Vault, You
+- **Date:** 2026-12-23
+- **Scope respected:** Five primary workspaces + routing/search parity alignment across Web and Native using the Prompt 2 Editorial Calm primitives. Zero duplicate stores, zero mock dashboards, zero protected invariants touched.
+- **Files Changed & Key Fixes:**
+  - **Routing & Search Parity (`UX-002`, `UX-003`, `UX-005`):**
+    - `src/engines/navigationParityEngine.ts`: Fixed silent `if / else if` bug where passing `section` + `hub` dropped `learnResourceMode` (`recall` / `explorations` / `books`) and `youBodyMode` (`body` / `virtues`); aligned `urge` `navGroup` to `'today'` (matching Native `Phase2NavigationAndHomeTest.kt:51`).
+    - `src/engines/commandPaletteEngine.ts`: Fixed `hub-recall` to route to `learn` / `resources` / `hub: 'recall'` (`"Feynman Recall (Learn)"`) and updated `nav-urge` title to `"(Today)"`.
+    - `src/engines/__tests__/navigationParityEngine.test.ts` & `src/engines/__tests__/commandPaletteEngine.test.ts`: Added regression assertions for `section` + `hub` sub-mode preservation, `urge` -> `'today'`, and `hub-recall` -> `learn`.
+    - Native `MainActivity.kt` `GlobalSearchOverlay`: Intentionally preserved item-level `GROWTH/*` deep-link routes so `selectClxPackage` / `selectWholeLifeDomain` keep opening exact target items (documented in `CAIRN_SCREEN_COVERAGE_MATRIX.md`).
+  - **Native Workspaces (`PlanHubScreen.kt`, `LearnHubScreen.kt`, `VaultHubScreen.kt`, `YouHubScreen.kt`):**
+    - Replaced wrapping `FlowRow` top section chip strips with single-row horizontally scrollable `LazyRow` tab strips using stable `key = { it.id }` (`48dp` targets, zero multi-line wrapping on `360dp` / `1.5x` font scale).
+    - Upgraded bare loading spinners and error cards to `CairnStatusBanner(LOADING / DANGER)` with actionable `Retry Load` recovery wired to existing `viewModel.retryLoadState()`.
+    - Cleaned up unused `ExperimentalLayoutApi`, `FlowRow`, `CircularProgressIndicator`, and `CairnCard` imports.
+  - **Web Workspaces (`PlanView.tsx`, `LearnView.tsx`, `VaultView.tsx`, `YouView.tsx`):**
+    - `PlanView.tsx`: Added derived read-only `1 · Goals → 2 · Milestones → 3 · Unscheduled → 4 · Time Blocks` relationship strip, actionable `CairnEmptyState` cards, singular/plural grammar fix (`1 cycle`), and non-truncating horizon input placeholder.
+    - `LearnView.tsx`: Added honest `CairnEmptyState` when no active `.clx`/domain/book/video is in progress and styled `MONEY_NON_ADVISORY_NOTICE` with `CairnStatusBanner(tone="info")`.
+    - `VaultView.tsx`: Renamed misleading `"Recall & Records"` tab to `"Life Records"`, added `"Practice Recall in Learn →"` button (while keeping saved recall history accessible below), replaced raw storage disclaimer with `CairnStatusBanner(tone="info")`, replaced raw filter `<input>` with `CairnSearchField`, and fixed singular/plural count labels (`1 entry`).
+    - `YouView.tsx`: Upgraded pace summary to `CairnMetadataRow` with tabular numerals and clarified separation of Personal Development, Money & Ventures, and App Configuration.
+- **Verification Status:**
+  - `compile_applet` (`vite build`): **PASS**
+  - `lint_applet` (`tsc --noEmit`): **PASS**
+  - `npm test` (full Web suite): **PASS** (`118/118`, `0` failed, `0` skipped)
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`368` files, `0` traps)
+  - `python3 native/scripts/check_static_quality.py`: **PASS** (`233` main, `122` unit, `13` androidTest, `0` violations)
+  - `python3 scripts/quality/validate-test-inventory.py`: **PASS** (`122` unit files / `1,218 @Test`, `13` androidTest files / `87 @Test`, `21` TS test files / `118` cases)
+  - Live Web Playwright verification (`1440×900` Plan, Learn Finance, Vault Life Records, Vault -> Learn Recall click-through `#/learn?section=resources&resMode=recall`, `#/urge` -> `Today` nav highlight, `360×800` mobile You & Plan): **PASS** (`0` console errors, `0` warnings, `0` horizontal overflow).
+  - Android Gradle `:app:compileDebugKotlin`, `:app:testDebugUnitTest`, `:app:lintDebug`, Compose preview rendering, and API 35/34/26 emulator checks: **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM in this container).
+
+---
+
+## 8. Active Phase Completed: Prompt 4 — Reorganize Growth, all 14 Growth hubs, Money, and Time Blocking
+- **Date:** 2026-12-23
+- **Scope respected:** Compact Growth directory with complete 14/14 Native & 13/13 Web hub ownership metadata, Money workspace tab-bar refinement (preserving all real Money models and validation), and Time Blocking ownership bridge to `Plan` (preserving full execution depth and zero duplicate stores). **No protected invariants touched.**
+- **Files Changed & Key Improvements:**
+  - **Growth Directory & Ownership (`TodayNavigationEngine.kt`, `GrowthNavigationHeader.kt`, `GrowthView.tsx`):**
+    - `TodayNavigationEngine.kt`: Added explicit, strictly distinct `sectionHint` values for all 14 Native `GrowthHub` entries (previously `studio`, `lab`, `compounding`, `library`, and `exploration` fell back to generic hints).
+    - `GrowthNavigationHeader.kt`: Added hub purpose (`hubMeta.subtitle`, `maxLines = 2`) under `owner · sectionHint`; renamed `"Quick tools"` to `"Related tools"` and converted its wrapping `FlowRow` to a single-row horizontally scrollable `LazyRow` (`key = { it.first }`) while keeping `"All 14 areas"` collapsed by default.
+    - `src/views/GrowthView.tsx`: Raised `"Open in {ownerSpec.ownerLabel}"` and `"All 13 areas"` buttons from `min-h-[36px]` to `min-h-[44px]`.
+  - **Money Workspace (`MoneyPillarScreen.kt`, `MoneyView.tsx`):**
+    - `MoneyPillarScreen.kt`: Removed `@OptIn(ExperimentalLayoutApi::class)` from `MoneyPillarWorkspaceOverlay` and converted the wrapping secondary subsection `FlowRow` switcher into a single-row `LazyRow` with stable keys (`key = { it.first }`).
+    - `src/views/MoneyView.tsx`: Fixed the double-active indicator spotted in Prompt 2 by removing the redundant nested terracotta underline inside the dark active primary tab; raised primary 4-tab buttons to `min-h-[48px]` and both `ledger` and `secondaryTabs` buttons to `min-h-[44px] sm:min-h-[40px]`.
+  - **Time Blocking (`TimeBlockingScreen.kt`, `TimeBlockingView.tsx`, `src/App.tsx`):**
+    - `TimeBlockingScreen.kt`: Added compact `item(key = "timeblocking_owner_bar")` row displaying `"Execution view · Owned by Plan"` with a `CairnTextButton("Open Plan")` routing to `SanctuaryRoute.PLAN`.
+    - `src/views/TimeBlockingView.tsx` & `src/App.tsx`: Added optional `onOpenPlan?: () => void` prop wired to `navigateTo('plan')`, added quiet `"← Plan"` button (`min-h-[40px]`) beside Preferences (`h-10 w-10`) on `>= sm`, and bumped Undo button to `min-h-[44px]`.
+  - **Contract Tests (`TodayAndNavigationParityTest.kt`, `src/engines/__tests__/navigationParityEngine.test.ts`):**
+    - Native: Asserted non-blank `resolveGrowthHubMeta(hubId).subtitle` and strictly distinct non-blank `ownerAction.sectionHint` across all 14 `GrowthHub` IDs (preserving all existing owner/back assertions).
+    - Web: Asserted non-empty `label`, `ownerLabel`, and strictly distinct `sectionHint` across all 13 `GROWTH_HUB_OWNERS`, plus confirmed `resolveBackFallback` on `timeblocking` returns `plan`.
+- **Verification Status:**
+  - `compile_applet` (`vite build`): **PASS**
+  - `lint_applet` (`tsc --noEmit`): **PASS**
+  - `npm test` (full Web suite): **PASS** (`118/118`, `0` failed, `0` skipped)
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`368` files, `0` traps)
+  - `python3 native/scripts/check_static_quality.py`: **PASS** (`233` main, `122` unit, `13` androidTest, `0` violations)
+  - `python3 scripts/quality/validate-test-inventory.py`: **PASS** (`122` unit files / `1,218 @Test`, `13` androidTest files / `87 @Test`, `21` TS test files / `118` cases)
+  - Live Web Playwright verification (`#/money` `360×800` & `1440×900` + `Ledger`/`Ventures` sub-tabs `h: 44`, `#/timeblocking` `1440×900` & `360×800` + `"← Plan"` click -> `#/plan`, `#/growth?hub=studio` -> `Plan Workspace`): **PASS** (`0` console errors, `0` warnings, `0` horizontal overflow, single clean active state on Money primary tabs, `48px` primary tabs & mobile bottom nav).
+  - Android Gradle `:app:compileDebugKotlin`, `:app:testDebugUnitTest`, `:app:lintDebug`, Compose preview rendering, and API 35/34/26 emulator checks: **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM in this container).
+
+---
+
+## 9. Active Phase Completed: Prompt 5 — Redesign supporting routes, modal flows, and web companion parity
+- **Date:** 2026-12-23
+- **Scope respected:** Hardened every supporting route and critical modal across Native & Web for honest state disclosure, form validation, destructive-action confirmations, privacy hygiene, `Escape`/Back dismissal, and `44px` mobile touch targets. **No protected invariants touched.**
+- **Files Changed & Key Fixes:**
+  - **Native Privacy & Overlay Orchestration (`UX-010`, `UX-011`):**
+    - `InsightsScreen.kt`: Collected `viewModel.journalRecords` and passed derived `journalMetadataById` into `CompetenceRhythmEngine.computeWeeklyRhythm(appState, today, journalMetadataById)` so soft-deleted journal entries are excluded from weekly rhythm counts.
+    - `MainActivity.kt`: Dismissed `showActionSheet` inside `navigateTo()`, `handleBack()`, and added `showActionSheet` to `BackHandler(enabled = ...)` so the Speed Dial sheet can never linger behind route changes or eat back presses.
+  - **Web Supporting Routes (`InsightsReflectSettings.tsx`, `AiHubView.tsx`):**
+    - `InsightsView`: Removed fabricated `4.0` average mood fallback (shows `"No mood entries yet"` when empty); routed `"Journal"` button explicitly via `onNavigate('reflect')` to keep `Reflect` and `Insights` distinct; bumped sub-tabs to `min-h-[44px] sm:min-h-[40px]`.
+    - `UrgeView`: Added inline confirmation (`Confirm Reset` / `Cancel`) before resetting an anti-goal streak, inline validation error for blank boundary titles, and `min-h-[44px] sm:min-h-[40px]` controls.
+    - `RemindersView`: Replaced fabricated `"Samsung Galaxy M31s Alarm Checklist — PASS"` rows with an honest `CairnStatusBanner(tone="info")` and state matrix distinguishing `Scheduled State (localStorage preview)` vs `Android only` / `Unavailable in browser` for permissions, OEM battery exemptions, sound delivery, and boot recovery.
+    - `SettingsView`: Added inline validation/save feedback on Profile, removed hardcoded `"Galaxy M31s"` text, and updated Data & Privacy copy to accurately describe browser `localStorage` + plain JSON vs Android Keystore encryption.
+    - `PluginsView`: Added `"Browser Sandbox · Local Only"` `CairnStatusBanner`, blank-name validation, disabled `Run Routine` state when paused (`"Paused — enable this plugin to run"`), and `min-h-[44px] sm:min-h-[40px]` controls.
+    - `AiHubView`: Added explicit `Mode: Offline only` / `Pending` / `Executed` / `Denied` state pills right under the header (never implying a cloud API is connected) and raised 6-tab buttons to `min-h-[44px] sm:min-h-[40px]`.
+  - **Web Modals (`src/components/NativeModals.tsx`):**
+    - `BackupHubModal`: Added two-step confirmation (`Replace all browser data with sample seed?`) before `resetDemoState()`, empty-draft validation before `importBackupJson()`, and honest plain-JSON export toast (`unencrypted`). Confirmed all Web dialogs already bind `useDialogEscape` (`Escape` key).
+  - **Regression Tests:**
+    - `CompetenceRhythmEngineTest.kt`: Added `weeklyRhythmExcludesSoftDeletedJournalEntriesWhenMetadataProvided`.
+    - `src/engines/__tests__/navigationParityEngine.test.ts`: Verified `reflect` (`vault?section=journal`) and `insights` (`you?section=insights`) stay distinct, plus `ai_hub`/`reminders`/`settings`/`plugins`/`plugin_editor`/`plugin_detail` report `isChildRoute: true` with honest parent back-fallback.
+- **Verification Status:**
+  - `compile_applet` (`vite build`): **PASS**
+  - `lint_applet` (`tsc --noEmit`): **PASS** *(fixed initial `CairnStatusBanner` `detail` -> `message` prop mismatch caught by `tsc`)*
+  - `npm test` (full Web suite): **PASS** (`118/118`, `0` failed, `0` skipped)
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`368` files, `0` traps)
+  - `python3 native/scripts/check_static_quality.py`: **PASS** (`233` main, `122` unit, `13` androidTest, `0` violations)
+  - `python3 scripts/quality/validate-test-inventory.py`: **PASS** (`122` unit files / `1,219 @Test`, `13` androidTest files / `87 @Test`, `21` TS test files / `118` cases)
+  - Live Web Playwright verification (`#/reminders` Reliability, `#/ai_hub` `360×800`, `#/plugins` validation, `#/urge` `360×800` reset confirm, `#/settings` -> Backup Hub `Reset Seed` confirm + `Escape` close, `#/reflect` vs `#/insights`): **PASS** (`0` console errors, `0` warnings, `0` horizontal overflow, `0` fake `PASS`/`M31s` badges).
+  - Android Gradle `:app:compileDebugKotlin`, `:app:testDebugUnitTest`, `:app:lintDebug`, Compose preview rendering, and API 35/34/26 emulator checks: **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM in this container).
+
+---
+
+## 10. Prompt 6 Completed — Canonical Curated-Resource & Research-Pack Model
+- **Status:** Web build, lint, `128/128` unit tests, Kotlin syntax/static quality checks, and test inventory validation **PASSED**; local Android Gradle/unit/emulator execution **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM).
+- **Files Created / Updated:**
+  - `/docs/product/CURATED_RESOURCES_DATA_OWNERSHIP.md` — Canonical store vs read-only legacy projection ownership map, zero-fabrication rules, and privacy boundaries.
+  - `/src/types.ts` — Added optional `AppState.curatedLibrary?: CuratedLibraryState` (`v` stays `23`) plus extensible `CuratedResourceKind`, `CuratedResourceRecord`, `ResearchPack`, `ResearchPackReference`, `ResearchClaim`, `ResearchSynthesis`, and `CuratedMergeUndoRecord` types.
+  - `/src/engines/curatedResourceEngine.ts` — Pure TS engine for extensible kind normalization (preserving unknown custom types verbatim), strict `http`/`https` canonical URL normalization, DOI/ISBN (incl. `ISBN-10`/`ISBN-13`)/arXiv normalizers, duplicate candidate matching, resource & research-pack validation, zero-fabrication `plain`/`apa_like`/`bibtex` citations, lossless merge/undo, archive/soft-delete/restore, read-only `projectExistingLibraryResources` aligned with exact Web `AppState` fields (`bookResources`, `videoResources`, `clxLibrary.progressByPackage`, `explorationItems`), and `sanitizeCuratedLibraryState`.
+  - `/src/engines/stateSanitizer.ts` — Wired `sanitizeCuratedLibraryState` into `sanitizeImportedSnapshot` while leaving legacy snapshots without `curatedLibrary` as `undefined`.
+  - `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/Models.kt` — Added optional `val curatedLibrary: CuratedLibraryState? = null` to `AppState` (Room schema stays `v5`, `AppState.v` stays `23`).
+  - `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/CuratedResourceModels.kt` — `@Serializable` Kotlin models and `CuratedResourceKinds` constants preserving unknown custom kinds verbatim.
+  - `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/CuratedResourceEngine.kt` — Pure Kotlin engine mirroring Web behavior, reusing `SafeExternalLinkPolicy.normalizeSafeHttpUrl`, projecting `bookResources`, `videoResources`, `courses`, `clxLibrary`, and `explorationItems.savedResources` read-only with zero duplication.
+  - `/src/engines/__tests__/curatedResourceEngine.test.ts` — `10` new `node:test` cases covering URL/DOI/ISBN/arXiv normalization, unknown kinds, honest citations, duplicates, validation, lossless merge/undo, soft-delete/restore, read-only seed projection, prototype-pollution stripping, and legacy backup round-trip.
+  - `/native/app/src/test/java/com/selfcarehero/nativeapp/CuratedResourceEngineTest.kt` — `7` new JUnit 4 `@Test` cases mirroring the Kotlin domain contract and `kotlinx.serialization` legacy fixture migration.
+- **Root-Cause Defect Caught & Fixed During Prompt 6:**
+  - `normalizeIsbn` initially failed on `ISBN-13:` / `ISBN-10:` prefixed strings because the regex only stripped `isbn[:\s-]*`. Fixed in both Web (`curatedResourceEngine.ts`) and Native (`CuratedResourceEngine.kt`) to strip optional `ISBN-10` / `ISBN-13` prefixes before digit validation.
+- **Protected Invariants Verified Untouched:** Room schema `v5`, `AppState.v = 23`, `io.github.mobinis.cairn`, encryption/Keystore/PIN codec, Direct Boot alarms, and `AndroidManifest.xml`.
+- **Verification Results:**
+  - `compile_applet` (`vite build`): **PASS**
+  - `lint_applet` (`tsc --noEmit`): **PASS**
+  - `npm test` (full Web suite): **PASS** (`128/128`, `0` fail, `0` skipped, `22` TS test files)
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`371` files, `0` traps)
+  - `python3 native/scripts/check_static_quality.py`: **PASS** (`235` main, `123` unit, `13` androidTest, `0` violations)
+  - `python3 scripts/quality/validate-test-inventory.py`: **PASS** (`123` unit files / `1,226 @Test`, `13` androidTest files / `87 @Test`, `22` TS test files / `128` cases)
+  - Android Gradle `:app:compileDebugKotlin`, `:app:testDebugUnitTest`, `:app:lintDebug`, and emulator checks: **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM in this container).
+
+---
+
+## 11. Prompt 7 Completed — Universal Resource Capture, Bulk Import & Android Share Integration
+- **Status:** Web build, TypeScript typecheck, `135/135` Web unit tests, live Playwright desktop/mobile browser verification (`0` console errors, `0` horizontal overflow at `360×844` and `320×800`), Kotlin syntax/static quality checks, and test inventory validation **PASSED**; local Android Gradle/JVM/Lint/emulator execution **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM).
+- **Files Created / Updated:**
+  - **Web Engines & Tests:**
+    - `/src/engines/curatedPdfInspector.ts` — Pure client-side PDF header/size check (`10 MB` cap), `/Info`/XMP metadata parser, and bounded `FlateDecode` / uncompressed `BT..ET` text extractor with honest status reporting (`full_text`, `partial_text`, `metadata_only`, `encrypted_or_unsupported`, `invalid_pdf`).
+    - `/src/engines/curatedResourceImportEngine.ts` — SSRF-safe URL checker, opt-in bounded (`5s`, `256 KB`) metadata lookup (`tryFetchSafeUrlMetadata`), `stageUrlInput`, `stageMultiUrlLines`, `stageCsvImport`, `stageBibtexImport`, `stageJsonResearchPack` (supporting top-level and nested `{ pack: ... }` wrappers), `stageMarkdownResearchPack` (including `## Research Question` subheading capture, numbered `1. [Title](url)` and `[1]` key resolution, and unresolved claim review flags), `stagePdfFileImport`, `stageTextFileImport`, and idempotent `commitStagedImport` (`add_new` / `skip_duplicate` / `merge_into_existing`, `resources_only` / `new_pack` / `existing_pack`).
+    - `/src/engines/__tests__/curatedResourceImportEngine.test.ts` — `7` `node:test` cases covering SSRF blocking, multi-URL partial isolation + dedupe, CSV/BibTeX staging, Markdown claim citation resolution + review flagging, JSON nested/top-level pack idempotent commit, PDF inspection (valid + encrypted + invalid), and text file import.
+  - **Web UI & Search:**
+    - `/src/store/AppStore.tsx` — Added `commitCuratedImport`, `archiveCuratedResource`, `softDeleteCuratedResource`, and `restoreDeletedCuratedResource` wired into canonical `AppState.curatedLibrary` (`AppState.v` stays `23`).
+    - `/src/engines/commandPaletteEngine.ts`, `/src/components/CommandPalette.tsx`, `/src/components/NativeModals.tsx` — Indexed captured resources & Research Packs in Global Search; added `Add / Import Resource or Research Pack` action and Quick Capture shortcut.
+    - `/src/components/ResearchPackCard.tsx`, `/src/components/ResourceCaptureModal.tsx` — Interactive universal capture/bulk-import modal (Single URL, Multi-URL batch, Bulk Pack auto-detect/MD/JSON/CSV/BibTeX, Files/PDF) with staged duplicate/error isolation and expandable Research Pack citation (`Plain` / `APA` / `BibTeX`) + claim evidence review cards.
+    - `/src/views/VaultView.tsx`, `/src/views/LearnView.tsx`, `/src/App.tsx` — Shared canonical library surface across `Vault -> Saved Resources` and `Learn -> Books & Pilots` (archive, soft-delete/restore, and Pack inspection without duplicating legacy books/courses).
+  - **Native Domain, Security & ViewModel:**
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/CuratedNetworkSafety.kt` — Strict HTTP/HTTPS SSRF guard checking both IP literals and resolved `InetAddress` hops (blocking loopback, RFC1918, CGNAT `100.64.0.0/10`, link-local, ULA/IPv6 private, `.local`/`.internal`), manual redirect re-validation (`<= 3` hops), `5s` timeout, and `256 KB` body cap.
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/CuratedPdfInspector.kt` — Pure JVM bounded PDF metadata & text extractor mirroring Web honesty guarantees (`10 MB` cap, `24` stream limit, `512 KB` decompression limit).
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/CuratedResourceImportEngine.kt` — Pure Kotlin bulk import & idempotent commit engine mirroring TS behavior.
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/data/ShareIntentResourceExtractor.kt` — Bounded `ACTION_SEND` & `ACTION_SEND_MULTIPLE` text/URL/JSON/Markdown/PDF extractor tolerating missing extras and `ContentResolver` failures with per-item error isolation.
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt`, `SanctuaryViewModelCurated.kt`, `domain/GlobalSearchEngine.kt` — Staged import VM state (`stagedImportPreview`, `isFetchingUrlMetadata`, `pendingShareIntent`), Search indexing + `OPEN_RESOURCE_CAPTURE` / `OPEN_VAULT_RESOURCES` actions.
+  - **Native Manifest, UI & Tests:**
+    - `/native/app/src/main/AndroidManifest.xml` — Added `ACTION_SEND` (`text/plain`, `application/pdf`, `application/json`, `text/*`) and `ACTION_SEND_MULTIPLE` (`text/plain`, `application/pdf`, `text/*`) `<intent-filter>` entries on `.MainActivity` (`launchMode="singleTop"`). *MASVS-PLATFORM audit:* share payloads are staged into interactive review only after `isVaultAwaitingInitialHydration == false` and `!requiresAppLaunchPin`, with URI/scheme SSRF checks and `2 MB`/`10 MB` read ceilings before any persistence occurs; Room `v5`, PIN/biometric/Keystore encryption, and Direct Boot alarms untouched.
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/UniversalResourceCaptureDialog.kt`, `VaultSectionViews.kt`, `VaultHubScreen.kt`, `LearnSectionViews.kt`, `LearnHubScreen.kt`, `GlobalModals.kt`, `MainActivity.kt`.
+    - `/native/app/src/test/java/com/selfcarehero/nativeapp/CuratedResourceImportEngineTest.kt` (`7` `@Test`) and `/native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnShareAndResourceImportInstrumentationTest.kt` (`3` `@Test`).
+- **Defects Caught & Fixed During Prompt 7 Verification:**
+  - Empty `catch (_: Exception)` in `CuratedPdfInspector.kt` caught by `check_static_quality.py` -> fixed to track exception class cleanly.
+  - Mobile horizontal overflow (`360px` viewport) in `VaultView.tsx` (`445px` scrollWidth) & `LearnView.tsx` (`504px` scrollWidth) caught during live Playwright mobile critique -> fixed flex wrapping (`flex-wrap`, `w-full min-w-0 sm:w-auto sm:shrink-0`), verified `360/360` and `320/320` zero-overflow in Round 2.
+  - Markdown `## Research Question` multi-line subheading + `1. [Title](url)` numbered citation resolution + nested JSON `{ pack: ... }` unwrapping aligned across TS and Kotlin engines and tests; aligned `CuratedResourceImportEngineTest.kt` encrypted-PDF assertion (`encRes.ok == true`, `extractedText == ""`) with `CuratedPdfInspector` contract.
+- **Verification Results:**
+  - `compile_applet` (`vite build`): **PASS**
+  - `lint_applet` (`tsc --noEmit`): **PASS**
+  - `npm test` (full Web suite): **PASS** (`135/135`, `0` fail, `0` skipped across `23` TS test files)
+  - Live Web Playwright verification (`1440×900` Vault/Learn/CommandPalette/QuickAdd/Multi-URL/Markdown Deep Research Pack + `360×844` & `320×800` mobile reflow): **PASS** (`0` console errors, `0` horizontal overflow)
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`379` files, `0` traps)
+  - `python3 native/scripts/check_static_quality.py`: **PASS** (`241` main, `124` unit, `14` androidTest, `0` violations)
+  - `python3 scripts/quality/validate-test-inventory.py`: **PASS** (`124` unit files / `1,233 @Test`, `14` androidTest files / `90 @Test`, `23` TS test files / `135` cases)
+  - Android Gradle `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (`CuratedResourceImportEngineTest`), `:app:lintDebug`, and emulator `androidTest` (`CairnShareAndResourceImportInstrumentationTest`): **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM in this container).
+
+---
+
+## 12. Exact Next Phase
+- **Next:** **Prompt 8** from `/public/assets/aistudio/cairn_implementation_prompt_pack_92d93764.md`.
+

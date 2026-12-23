@@ -7,9 +7,13 @@ import {
   FolderKanban,
   GitBranch,
   Lightbulb,
-  Search,
-  ShieldAlert,
+  Plus,
+  RotateCcw,
+  Trash2,
 } from 'lucide-react';
+import { CairnButton, CairnSearchField, CairnStatusBanner } from '../components/DesignPrimitives';
+import { ResearchPackCard } from '../components/ResearchPackCard';
+import { projectExistingLibraryResources } from '../engines/curatedResourceEngine';
 import { sanitizeClxLibraryState } from '../engines/clxLearningEngine';
 import { useAppStore } from '../store/AppStore';
 import type {
@@ -30,7 +34,7 @@ const VAULT_SECTIONS: Array<{
   { id: 'journal', label: 'Journal & Reflect', shortLabel: 'Journal', icon: BookMarked },
   { id: 'knowledge', label: 'Things Learned', shortLabel: 'Learned', icon: Lightbulb },
   { id: 'resources', label: 'Saved Resources', shortLabel: 'Resources', icon: FolderKanban },
-  { id: 'records', label: 'Recall & Records', shortLabel: 'Records', icon: Archive },
+  { id: 'records', label: 'Life Records', shortLabel: 'Records', icon: Archive },
   { id: 'mindmap', label: 'Mind Map', shortLabel: 'Mind Map', icon: GitBranch },
 ];
 
@@ -44,15 +48,23 @@ export const VaultView: React.FC<{
     tbMode?: TimeBlockingModeId
   ) => void;
   onOpenBreathPacer: () => void;
+  onOpenResourceCapture?: () => void;
 }> = ({
   section,
   onChangeSection,
   onChangeGrowthHub,
   onNavigate,
   onOpenBreathPacer,
+  onOpenResourceCapture,
 }) => {
-  const { state } = useAppStore();
+  const {
+    state,
+    archiveCuratedResource,
+    softDeleteCuratedResource,
+    restoreDeletedCuratedResource,
+  } = useAppStore();
   const [resourceQuery, setResourceQuery] = useState('');
+  const [showArchivedResources, setShowArchivedResources] = useState(false);
 
   const activeJournals = useMemo(
     () => state.jr.filter((j) => (j.folder ?? 'active') === 'active'),
@@ -119,23 +131,41 @@ export const VaultView: React.FC<{
               Reflections, retrieved knowledge, saved reading &amp; courses, life records, and Mind Map.
             </p>
           </div>
-          <div className="font-mono-num flex shrink-0 items-center gap-2 text-[11px] text-[var(--text-2)]">
-            <span>{activeJournals.length} entries</span>
+          <div className="font-mono-num flex w-full min-w-0 flex-wrap items-center gap-2 text-[11px] text-[var(--text-2)] sm:w-auto sm:shrink-0">
+            <span>
+              {activeJournals.length} {activeJournals.length === 1 ? 'entry' : 'entries'}
+            </span>
             <span>·</span>
-            <span>{state.learnedItems.length} cards</span>
+            <span>
+              {state.learnedItems.length} {state.learnedItems.length === 1 ? 'card' : 'cards'}
+            </span>
             <span>·</span>
-            <span>{state.bookResources.length + state.videoResources.length + clxPackages.length} resources</span>
+            <span>
+              {(() => {
+                const curatedCount = (state.curatedLibrary?.resources ?? []).filter((r) => !r.archived).length;
+                const total = state.bookResources.length + state.videoResources.length + clxPackages.length + curatedCount;
+                return `${total} ${total === 1 ? 'resource' : 'resources'}`;
+              })()}
+            </span>
+            {onOpenResourceCapture && (
+              <button
+                type="button"
+                onClick={onOpenResourceCapture}
+                className="flex min-h-[36px] items-center gap-1 rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-2.5 text-xs font-semibold text-[var(--on-ember)]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add / Import Resource
+              </button>
+            )}
           </div>
         </div>
 
         {/* Honest Browser Persistence vs Native Keystore Notice */}
-        <div className="flex items-start gap-2.5 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-3 py-2 text-[11px] text-[var(--text-2)]">
-          <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ember-text)]" />
-          <p>
-            <strong className="text-[var(--text)]">Browser Storage Mode:</strong> Web Vault saves directly in browser{' '}
-            <code>localStorage</code> (<code>cairn_unified_state_v28</code>) without Android Keystore AES-256-GCM encryption or biometric gating. Android&apos;s standalone <strong>Fieldbook</strong> and <strong>Life Atlas</strong> databases remain native-only.
-          </p>
-        </div>
+        <CairnStatusBanner
+          tone="info"
+          title="Browser Storage Mode"
+          message="Web Vault saves directly in browser localStorage (cairn_unified_state_v28) without Android Keystore AES-256-GCM encryption or biometric gating. Android's standalone Fieldbook and Life Atlas databases remain native-only."
+        />
 
         {/* 5 Vault Area Tabs */}
         <div
@@ -230,16 +260,13 @@ export const VaultView: React.FC<{
                 Unified view across books, video courses, and .clx packages stored in AppState
               </p>
             </div>
-            <div className="flex items-center gap-2 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 py-1.5">
-              <Search className="h-3.5 w-3.5 text-[var(--text-3)]" />
-              <input
-                type="text"
-                value={resourceQuery}
-                onChange={(e) => setResourceQuery(e.target.value)}
-                placeholder="Filter resources..."
-                className="w-40 bg-transparent text-xs focus:outline-none sm:w-56"
-              />
-            </div>
+            <CairnSearchField
+              value={resourceQuery}
+              onChange={setResourceQuery}
+              placeholder="Filter books, courses & .clx…"
+              ariaLabel="Filter saved resources"
+              className="w-full sm:w-64"
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -315,21 +342,185 @@ export const VaultView: React.FC<{
               ))}
             </div>
           </div>
+
+          {(() => {
+            const q = resourceQuery.trim().toLowerCase();
+            const curatedAll = state.curatedLibrary?.resources ?? [];
+            const curatedVisible = curatedAll.filter((r) => {
+              if (!showArchivedResources && r.archived) return false;
+              if (!q) return true;
+              return (
+                r.title.toLowerCase().includes(q) ||
+                (r.author ?? '').toLowerCase().includes(q) ||
+                (r.canonicalUrl ?? '').toLowerCase().includes(q) ||
+                r.kind.toLowerCase().includes(q) ||
+                r.tags.some((t) => t.toLowerCase().includes(q))
+              );
+            });
+            const packs = (state.curatedLibrary?.researchPacks ?? []).filter((p) => {
+              if (p.archived) return false;
+              if (!q) return true;
+              return (
+                p.title.toLowerCase().includes(q) ||
+                p.researchQuestion.toLowerCase().includes(q) ||
+                p.claims.some((c) => c.statement.toLowerCase().includes(q))
+              );
+            });
+            const deletedArchive = state.curatedLibrary?.deletedArchive ?? [];
+            const resourcesById = new Map(
+              projectExistingLibraryResources(state).map((r) => [r.id, r])
+            );
+
+            return (
+              <div className="space-y-3 border-t border-[var(--line)] pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-semibold text-[var(--text)]">
+                      Captured URLs, Files &amp; Research Packs ({curatedVisible.length} resources · {packs.length} packs)
+                    </h3>
+                    <p className="text-[11px] text-[var(--text-2)]">
+                      Universal library records added via URL, batch import, Markdown research, CSV, BibTeX, or PDF.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowArchivedResources((v) => !v)}
+                      className="min-h-[44px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold text-[var(--text-2)]"
+                    >
+                      {showArchivedResources ? 'Hide Archived' : 'Show Archived'}
+                    </button>
+                    {onOpenResourceCapture && (
+                      <CairnButton onClick={onOpenResourceCapture}>
+                        Add / Import
+                      </CairnButton>
+                    )}
+                  </div>
+                </div>
+
+                {packs.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-semibold text-[var(--text-2)]">
+                      Research Packs ({packs.length})
+                    </p>
+                    <div className="grid grid-cols-1 gap-2">
+                      {packs.map((pack) => (
+                        <ResearchPackCard key={pack.id} pack={pack} resourcesById={resourcesById} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {curatedVisible.length === 0 ? (
+                  <p className="cairn-sunken p-3 text-xs text-[var(--text-2)]">
+                    No captured URLs, files, or external resources yet. Use <strong>Add / Import Resource</strong> above to capture links, PDFs, or research packs.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {curatedVisible.map((res) => (
+                      <div key={res.id} className="cairn-sunken flex flex-col justify-between gap-2 p-2.5 text-xs">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ember-text)]">
+                              {res.kind.replace(/_/g, ' ')}
+                            </span>
+                            {res.extraMetadata?.extractionStatus && (
+                              <span className="font-mono-num text-[10px] text-[var(--text-3)]">
+                                {res.extraMetadata.extractionStatus}
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-semibold text-[var(--text)]">{res.title}</p>
+                          {(res.author || res.publisher || res.publishedDate) && (
+                            <p className="text-[11px] text-[var(--text-2)]">
+                              {[res.author, res.publisher, res.publishedDate].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                          {res.canonicalUrl && (
+                            <a
+                              href={res.canonicalUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block truncate font-mono-num text-[10px] text-[var(--ember-text)] underline"
+                            >
+                              {res.canonicalUrl}
+                            </a>
+                          )}
+                          {res.extraMetadata?.attachmentRef && (
+                            <p className="font-mono-num text-[10px] text-[var(--text-3)]">
+                              File: {res.extraMetadata.attachmentRef}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[var(--line)] pt-1.5">
+                          <button
+                            type="button"
+                            onClick={() => archiveCuratedResource(res.id, !res.archived)}
+                            className="flex min-h-[32px] items-center gap-1 rounded border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-[var(--text-2)]"
+                          >
+                            <Archive className="h-3 w-3" />
+                            {res.archived ? 'Unarchive' : 'Archive'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => softDeleteCuratedResource(res.id)}
+                            className="flex min-h-[32px] items-center gap-1 rounded border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-rose-600 dark:text-rose-400"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {deletedArchive.length > 0 && (
+                  <div className="rounded border border-[var(--line)] bg-[var(--surface-sunken)] p-2.5 space-y-1.5">
+                    <p className="text-[11px] font-semibold text-[var(--text-2)]">
+                      Recently Deleted ({deletedArchive.length})
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {deletedArchive.slice(0, 6).map((del) => (
+                        <button
+                          key={del.id}
+                          type="button"
+                          onClick={() => restoreDeletedCuratedResource(del.id)}
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-[var(--text)]"
+                        >
+                          <RotateCcw className="h-3 w-3 text-[var(--ember-text)]" />
+                          Restore {del.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </section>
       )}
 
       {/* SECTION D: FEYNMAN RECALL HISTORY & LIFE RECORDS */}
       {section === 'records' && (
         <div className="space-y-4">
-          <section className="cairn-card space-y-2">
-            <div className="flex items-center gap-2">
-              <Compass className="h-4 w-4 text-[var(--ember-text)]" />
-              <h2 className="text-sm font-semibold text-[var(--text)]">
-                Life Records &amp; Native Atlas Boundary
-              </h2>
+          <section className="cairn-card space-y-2.5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Compass className="h-4 w-4 text-[var(--ember-text)]" />
+                <h2 className="text-sm font-semibold text-[var(--text)]">
+                  Life Records &amp; Native Atlas Boundary
+                </h2>
+              </div>
+              <CairnButton
+                variant="secondary"
+                onClick={() => onNavigate('learn', 'recall')}
+              >
+                Practice Recall in Learn →
+              </CairnButton>
             </div>
             <p className="text-xs text-[var(--text-2)]">
-              On Android, <strong>Life Atlas</strong> and <strong>Fieldbook</strong> store spatial realm inventories and quick field entries in Room v5. On Web, your permanent knowledge lives in <strong>Feynman Recall</strong>, <strong>Good Deeds ({state.goodDeeds.length})</strong>, and <strong>Journal Entries ({state.jr.length})</strong>.
+              On Android, <strong>Life Atlas</strong> and <strong>Fieldbook</strong> store spatial realm inventories and quick field entries in Room v5. On Web, your permanent records include <strong>Good Deeds ({state.goodDeeds.length})</strong> and <strong>Journal Entries ({state.jr.length})</strong>. Active Feynman Recall practice lives in <strong>Learn</strong>; your saved history stays accessible below.
             </p>
           </section>
 

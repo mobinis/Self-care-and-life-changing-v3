@@ -198,7 +198,7 @@ class PersonalDevelopmentEcosystemEngineTest {
             nowMs = 5000L
         )
         assertTrue(complete.accepted)
-        assertTrue(complete.nextState.learnedItems.any { it.sourceType == "personal_dev_studio" })
+        assertTrue(complete.nextState.learnedItems.orEmpty().any { it.sourceType == "personal_dev_studio" })
         assertTrue(complete.nextState.learningEcosystem!!.reviewQueue.any { it.lessonId == "pd_psych_1" })
 
         // Repeat completion with same submission key is ignored cleanly

@@ -452,7 +452,7 @@ fun WholeLifeDomainsSection(
                                 "money" -> viewModel.openMoneyPillar("overview")
                                 "english_studio" -> viewModel.openEnglishStudio()
                                 "personal_dev" -> viewModel.openLearningEcosystem()
-                                "toolkit" -> viewModel.openLifeToolkit(ToolkitTab.TOOLKIT)
+                                "toolkit" -> viewModel.openLifeToolkit(ToolkitTab.DUMP)
                                 "urge" -> onNavigate(SanctuaryRoute.URGE)
                                 "ai_hub" -> onNavigate(SanctuaryRoute.AI_HUB)
                             }

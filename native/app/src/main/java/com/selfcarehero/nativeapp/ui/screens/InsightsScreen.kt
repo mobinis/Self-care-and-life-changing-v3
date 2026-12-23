@@ -173,6 +173,10 @@ fun InsightsScreen(
     val isUnlocked by viewModel.isUnlocked.collectAsState()
     val alarmsInRoom by viewModel.alarms.collectAsState()
     val insightsSlotContributions by viewModel.insightsSlotContributions.collectAsState()
+    val journalRecords by viewModel.journalRecords.collectAsState()
+    val journalMetadataById = remember(journalRecords) {
+        journalRecords.associate { it.entry.id to it.metadata }
+    }
     val progression = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
 
     if (appState.pinLockEnabled && appState.lockReviews == true && !isUnlocked) {
@@ -799,8 +803,8 @@ fun InsightsScreen(
                     val compSummary = remember(appState) {
                         CompetenceRhythmEngine.computeCompetenceSummary(appState)
                     }
-                    val rhythmSummary = remember(appState, today) {
-                        CompetenceRhythmEngine.computeWeeklyRhythm(appState, today)
+                    val rhythmSummary = remember(appState, today, journalMetadataById) {
+                        CompetenceRhythmEngine.computeWeeklyRhythm(appState, today, journalMetadataById)
                     }
                     SanctuarySectionCard(
                         title = "7-Stage Competence & Weekly Rhythm",
