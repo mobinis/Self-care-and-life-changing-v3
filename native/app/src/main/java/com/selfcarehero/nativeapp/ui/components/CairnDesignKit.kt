@@ -898,22 +898,6 @@ fun lifeRealmCategoryKey(realmId: String): String = when (realmId.trim().lowerca
     else -> "systems"
 }
 
-fun lifeRealmIcon(realmId: String): ImageVector = when (realmId.trim().lowercase(java.util.Locale.ROOT)) {
-    "body_vitals" -> CairnIcons.Activity
-    "food_nutrition" -> CairnIcons.Utensils
-    "money_assets" -> CairnIcons.Coins
-    "home_maintenance" -> CairnIcons.Hammer
-    "docs_admin" -> CairnIcons.FileText
-    "people_family" -> CairnIcons.Heart
-    "work_craft" -> CairnIcons.Flame
-    "skills_mastery" -> CairnIcons.Target
-    "knowledge_ideas" -> CairnIcons.BookOpen
-    "gear_inventory" -> CairnIcons.Wrench
-    "media_culture" -> CairnIcons.Sparkles
-    "mind_stillness" -> CairnIcons.Moon
-    else -> CairnIcons.Compass
-}
-
 // =============================================================================
 // Phase 1 — Warm Organic Editorial Semantic Components
 // Caller-placeable roots, explicit slots, zero nested card clutter, 48dp targets

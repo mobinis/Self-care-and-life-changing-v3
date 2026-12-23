@@ -24,7 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -51,23 +50,6 @@ internal fun categoryKeyForGrowthHub(hub: GrowthHub): String = when (hub) {
     GrowthHub.STUDIO -> "rest"
     GrowthHub.LAB, GrowthHub.ROADMAP, GrowthHub.COMPOUNDING -> "deep-work"
     GrowthHub.LIFE_ATLAS, GrowthHub.DOMAINS, GrowthHub.SYSTEMS -> "systems"
-}
-
-internal fun iconForGrowthHub(hub: GrowthHub): ImageVector = when (hub) {
-    GrowthHub.DOMAINS -> CairnIcons.Globe
-    GrowthHub.SYSTEMS -> CairnIcons.SlidersHorizontal
-    GrowthHub.THINGS_LEARNED -> CairnIcons.Sparkles
-    GrowthHub.ROADMAP -> CairnIcons.Compass
-    GrowthHub.MINDMAP -> CairnIcons.Sprout
-    GrowthHub.BODY -> CairnIcons.Dumbbell
-    GrowthHub.STUDIO -> CairnIcons.Flame
-    GrowthHub.LAB -> CairnIcons.Target
-    GrowthHub.RECALL -> CairnIcons.Brain
-    GrowthHub.LIBRARY -> CairnIcons.BookOpen
-    GrowthHub.EXPLORATION -> CairnIcons.Lightbulb
-    GrowthHub.COMPOUNDING -> CairnIcons.TrendingUp
-    GrowthHub.VIRTUES -> CairnIcons.Scale
-    GrowthHub.LIFE_ATLAS -> CairnIcons.LayoutGrid
 }
 
 private fun sanctuaryRouteForOwner(group: BottomNavGroupId): SanctuaryRoute = when (group) {

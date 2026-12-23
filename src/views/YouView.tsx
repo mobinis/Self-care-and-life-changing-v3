@@ -234,71 +234,43 @@ export const YouView: React.FC<{
               </div>
             </section>
 
-            {/* Quick Access Clearly Separating Personal Development, Money, and App Configuration */}
-            <section className="cairn-card space-y-2.5">
-              <div>
-                <h2 className="text-sm font-semibold text-[var(--text)]">
-                  Personal, Money &amp; App Configuration
-                </h2>
+            {/* Compact Quick Access Separating Personal Development, Money, and App Configuration */}
+            <section className="cairn-card space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] text-[var(--text-2)]">
-                  Development insights and financial records stay separate from app settings.
+                  Insights &amp; Money stay separate from app configuration.
                 </p>
+                <span className="font-mono-num text-[11px] text-[var(--text-2)]">
+                  Money:{' '}
+                  {primaryCurrencySummary
+                    ? formatMinor(
+                        primaryCurrencySummary.liquidCashMinor,
+                        primaryCurrencySummary.currencyCode,
+                        mp.privacyMasked,
+                        true
+                      )
+                    : mp.primaryCurrencyCode}{' '}
+                  · {moneySummary.activeVenturesCount} active
+                </span>
               </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => onChangeSection('insights')}
-                  className="cairn-sunken flex items-center justify-between p-3 text-left hover:border-[var(--ember)]"
-                >
-                  <div>
-                    <p className="text-xs font-semibold text-[var(--text)]">Insights &amp; Heatmap</p>
-                    <p className="text-[11px] text-[var(--text-2)]">Radar, adherence &amp; themes</p>
-                  </div>
-                  <ArrowRight className="h-3.5 w-3.5 text-[var(--text-3)]" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeSection('money')}
-                  className="cairn-sunken flex items-center justify-between p-3 text-left hover:border-[var(--ember)]"
-                >
-                  <div>
-                    <p className="text-xs font-semibold text-[var(--text)]">Money &amp; Ventures</p>
-                    <p className="font-mono-num text-[11px] text-[var(--text-2)]">
-                      {primaryCurrencySummary
-                        ? formatMinor(
-                            primaryCurrencySummary.liquidCashMinor,
-                            primaryCurrencySummary.currencyCode,
-                            mp.privacyMasked,
-                            true
-                          )
-                        : mp.primaryCurrencyCode}{' '}
-                      · {moneySummary.activeVenturesCount} active
-                    </p>
-                  </div>
-                  <ArrowRight className="h-3.5 w-3.5 text-[var(--text-3)]" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeSection('body')}
-                  className="cairn-sunken flex items-center justify-between p-3 text-left hover:border-[var(--ember)]"
-                >
-                  <div>
-                    <p className="text-xs font-semibold text-[var(--text)]">Body &amp; Character</p>
-                    <p className="text-[11px] text-[var(--text-2)]">Calisthenics &amp; Franklin Virtues</p>
-                  </div>
-                  <ArrowRight className="h-3.5 w-3.5 text-[var(--text-3)]" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeSection('settings')}
-                  className="cairn-sunken flex items-center justify-between p-3 text-left hover:border-[var(--ember)]"
-                >
-                  <div>
-                    <p className="text-xs font-semibold text-[var(--text)]">Settings, Alarms, AI &amp; Backups</p>
-                    <p className="text-[11px] text-[var(--text-2)]">Configuration &amp; extensions</p>
-                  </div>
-                  <ArrowRight className="h-3.5 w-3.5 text-[var(--text-3)]" />
-                </button>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'insights', label: 'Insights & Heatmap' },
+                    { id: 'money', label: 'Money & Ventures' },
+                    { id: 'body', label: 'Body & Character' },
+                    { id: 'settings', label: 'Settings & Tools' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onChangeSection(item.id)}
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
             </section>
           </div>
@@ -405,44 +377,39 @@ export const YouView: React.FC<{
       {/* SECTION E: APP SETTINGS, REMINDERS, AI HUB, PLUGINS, URGE SURFING & BACKUPS */}
       {section === 'settings' && (
         <div className="space-y-4">
-          <section className="cairn-card space-y-2.5">
-            <div>
-              <h2 className="text-sm font-semibold text-[var(--text)]">
-                App Configuration &amp; Tools
+          <section className="cairn-card space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-2)]">
+                App Tools &amp; Extensions
               </h2>
-              <p className="text-[11px] text-[var(--text-2)]">
-                System tools kept clearly separated from your personal profile and life areas
-              </p>
+              <span className="text-[11px] text-[var(--text-3)]">
+                Kept separate from personal data
+              </span>
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="flex flex-wrap gap-1.5">
               {[
                 {
-                  label: `Alarms & Reminders (${activeReminderCount})`,
-                  sub: 'Schedule UI preview (OS alarms are Android-only)',
+                  label: `Alarms (${activeReminderCount})`,
                   icon: Bell,
                   onClick: () => onNavigate('reminders'),
                 },
                 {
-                  label: 'AI Hub & Harness V3',
-                  sub: 'Offline prompt packager & proposal diffs',
+                  label: 'AI Hub',
                   icon: Bot,
                   onClick: () => onNavigate('ai_hub'),
                 },
                 {
-                  label: `Plugins & .cxext (${state.plugins.length})`,
-                  sub: 'Declarative offline extensions',
+                  label: `Plugins (${state.plugins.length})`,
                   icon: Puzzle,
                   onClick: () => onNavigate('plugins'),
                 },
                 {
-                  label: 'Urge Surfing & Anti-Goals',
-                  sub: 'Wave timer & protective boundaries',
+                  label: 'Urge Surfing',
                   icon: Shield,
                   onClick: () => onNavigate('urge'),
                 },
                 {
-                  label: 'Export & JSON Backups',
-                  sub: 'Download or restore localStorage state',
+                  label: 'JSON Backups',
                   icon: Lock,
                   onClick: onOpenBackupHub,
                 },
@@ -453,16 +420,10 @@ export const YouView: React.FC<{
                     key={tool.label}
                     type="button"
                     onClick={tool.onClick}
-                    className="cairn-sunken flex items-center justify-between gap-2 p-3 text-left hover:border-[var(--ember)]"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Icon className="h-4 w-4 shrink-0 text-[var(--ember-text)]" />
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-[var(--text)]">{tool.label}</p>
-                        <p className="truncate text-[10px] text-[var(--text-2)]">{tool.sub}</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-3)]" />
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--ember-text)]" />
+                    <span>{tool.label}</span>
                   </button>
                 );
               })}

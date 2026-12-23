@@ -135,9 +135,6 @@ private fun skyPhaseColor(style: SanctuaryStyleConfig, id: String): Color = when
     else -> style.skyNight
 }
 
-private fun categoryAccentColor(style: SanctuaryStyleConfig, categoryId: String): Color =
-    style.categoryPalette(TimeBlockingAlmanacEngine.canonicalCategoryKey(categoryId)).main
-
 private fun categoryIcon(categoryId: String): ImageVector =
     categoryIconVector(TimeBlockingAlmanacEngine.canonicalCategoryKey(categoryId))
 

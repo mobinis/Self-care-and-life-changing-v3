@@ -31,7 +31,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,18 +52,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.selfcarehero.nativeapp.domain.ActiveTimeBlockTimerSession
 import com.selfcarehero.nativeapp.domain.AllocationSegment
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.CanonicalBlockState
 import com.selfcarehero.nativeapp.domain.CategoryTag
-import com.selfcarehero.nativeapp.domain.CrossAppBlockIdea
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.DayTimeSpentOverview
 import com.selfcarehero.nativeapp.domain.DerivedBlockStateInfo
-import com.selfcarehero.nativeapp.domain.HierarchicalDayTimeline
-import com.selfcarehero.nativeapp.domain.QuickCreateBlockInput
-import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
@@ -72,7 +66,6 @@ import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingSettings
 import com.selfcarehero.nativeapp.domain.TimeBlockingState
 import com.selfcarehero.nativeapp.domain.TimelineAgendaEntry
-import com.selfcarehero.nativeapp.domain.UnifiedAgendaAndHorizonEngine
 import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
 import com.selfcarehero.nativeapp.domain.WeeklyTimeOverview
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -87,207 +80,7 @@ import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
-import kotlinx.coroutines.delay
 import kotlin.math.max
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun TimeBlockingNowSection(
-    timeline: HierarchicalDayTimeline,
-    nowMinutes: Int,
-    appState: AppState,
-    categoryMap: Map<String, CategoryTag>,
-    categoryFilter: String,
-    onClearCategoryFilter: () -> Unit,
-    onToggleLowEnergy: () -> Unit,
-    onQuickCreate: (QuickCreateBlockInput) -> Unit,
-    onStartBlock: (String) -> Unit,
-    onPauseBlock: (String) -> Unit,
-    onResumeBlock: (String) -> Unit,
-    onToggleComplete: (String) -> Unit,
-    onSkipBlock: (String) -> Unit,
-    onRescheduleBlock: (String, RescheduleTarget) -> Unit,
-    onStartFocus: (TimeBlockTask) -> Unit,
-    onEditBlock: (TimeBlockTask) -> Unit,
-    onOpenCreateNew: () -> Unit,
-    onOpenUnplannedLog: () -> Unit,
-    onOpenPlan: () -> Unit,
-    onOpenReview: () -> Unit = {},
-    onOpenPastLogForBlock: (TimeBlockTask) -> Unit = {},
-    activeTimer: ActiveTimeBlockTimerSession? = null,
-    onStartPersistedTimer: (blockId: String?, title: String, targetMinutes: Int, variant: String?) -> Unit = { _, _, _, _ -> },
-    onPauseTimer: () -> Unit = {},
-    onResumeTimer: () -> Unit = {},
-    onFinishTimer: () -> Unit = {},
-    onExtendTimer: (Int) -> Unit = {},
-    onStartRestTimer: (String, Int) -> Unit = { _, _ -> },
-    onResumeWorkFromRest: () -> Unit = {},
-    onOpenFullTimer: () -> Unit = {},
-    onDismissTimerRecovered: () -> Unit = {},
-    onCreateRecoveryAdaptation: (blockId: String, useMinVariant: Boolean) -> Unit = { _, _ -> },
-    onPauseOrRetirePlan: (blockId: String, action: String) -> Unit = { _, _ -> },
-    onJumpToToday: () -> Unit = {},
-    onOpenFieldbookGuide: ((guideId: String, blockId: String) -> Unit)? = null
-) {
-    val todayStr = remember { DateTimeUtils.todayStr() }
-    val tbSettings = appState.timeBlockingSettings ?: com.selfcarehero.nativeapp.domain.TimeBlockingSettings()
-    var liveEpochMs by remember { mutableStateOf(System.currentTimeMillis()) }
-    val isTimerRunning = activeTimer != null && activeTimer.phase != "paused" && activeTimer.phase != "ended"
-    LaunchedEffect(isTimerRunning, activeTimer?.sessionId) {
-        if (isTimerRunning) {
-            while (true) {
-                liveEpochMs = System.currentTimeMillis()
-                delay(1_000L)
-            }
-        } else {
-            liveEpochMs = System.currentTimeMillis()
-        }
-    }
-
-    val unifiedState = remember(timeline, activeTimer, nowMinutes, liveEpochMs, categoryMap) {
-        UnifiedAgendaAndHorizonEngine.buildUnifiedAgendaState(
-            timeline = timeline,
-            activeTimer = activeTimer,
-            nowMinutes = nowMinutes,
-            nowEpochMs = liveEpochMs,
-            categoryMap = categoryMap
-        )
-    }
-
-    UnifiedAgendaNowContent(
-        state = unifiedState,
-        todayStr = todayStr,
-        nowMinutes = nowMinutes,
-        startHour = tbSettings.startHour,
-        endHour = tbSettings.endHour,
-        onToggleLowEnergy = onToggleLowEnergy,
-        onJumpToToday = onJumpToToday,
-        onStartBlock = onStartBlock,
-        onPauseBlock = onPauseBlock,
-        onResumeBlock = onResumeBlock,
-        onToggleComplete = onToggleComplete,
-        onRescheduleBlock = onRescheduleBlock,
-        onStartFocus = onStartFocus,
-        onPauseTimer = onPauseTimer,
-        onResumeTimer = onResumeTimer,
-        onOpenFullTimer = onOpenFullTimer,
-        onQuickCreate = onQuickCreate,
-        onEditBlock = onEditBlock,
-        onOpenCreateModal = onOpenCreateNew,
-        onOpenPastLog = onOpenUnplannedLog,
-        onOpenPlan = onOpenPlan,
-        onOpenFieldbookGuide = onOpenFieldbookGuide
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun TimeBlockingPlanSection(
-    timeline: HierarchicalDayTimeline,
-    appState: AppState,
-    categoryMap: Map<String, CategoryTag>,
-    categoryFilter: String,
-    backlogQuery: String,
-    onBacklogQueryChange: (String) -> Unit,
-    onClearCategoryFilter: () -> Unit,
-    onStartBlock: (String) -> Unit,
-    onPauseBlock: (String) -> Unit,
-    onResumeBlock: (String) -> Unit,
-    onToggleComplete: (String) -> Unit,
-    onSkipBlock: (String) -> Unit,
-    onRescheduleBlock: (String, RescheduleTarget) -> Unit,
-    onStartFocus: (TimeBlockTask) -> Unit,
-    onEditBlock: (TimeBlockTask) -> Unit,
-    onCreateAtSlot: (String) -> Unit,
-    onOpenCreateNew: () -> Unit,
-    onOpenSplitRange: () -> Unit,
-    selectedCanvas: String = "wave",
-    onSelectCanvas: (String) -> Unit = {},
-    waveDialProjection: TimeBlockLifecycleEngine.WaveDialDayProjection? = null,
-    ambientGradientEnabled: Boolean = true,
-    onJumpToDate: (String) -> Unit = {},
-    onCopyDayPlan: (String, String) -> Unit = { _, _ -> },
-    onResizeBlock: (String, Int) -> Unit = { _, _ -> },
-    onDuplicateBlock: (String) -> Unit = {},
-    onCombineAdjacent: (String, String) -> Unit = { _, _ -> },
-    onSwitchVariant: (String, String) -> Unit = { _, _ -> },
-    onPauseOrRetirePlan: (String, String) -> Unit = { _, _ -> },
-    onSplitBlock: (String) -> Unit = {},
-    onAutoSlotToSky: (String) -> Unit = {},
-    circadianConfig: com.selfcarehero.nativeapp.domain.CircadianConfig = com.selfcarehero.nativeapp.domain.CircadianConfig(),
-    circadianFitPct: Int = 100,
-    scheduleStartHour: Int = 6,
-    scheduleEndHour: Int = 22,
-    nowMinutes: Int = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr()),
-    onJumpToNow: () -> Unit = {},
-    onQuickCreateFlexible: (String, Int) -> Unit = { _, _ -> },
-    onOpenSettings: () -> Unit = {},
-    crossAppIdeas: List<CrossAppBlockIdea> = emptyList(),
-    onScheduleCrossAppIdea: (CrossAppBlockIdea) -> Unit = {}
-) {
-    val todayStr = remember { DateTimeUtils.todayStr() }
-    val tomorrowStr = remember(todayStr) { DateTimeUtils.getTomorrowStr(todayStr) }
-    val allTasks = remember(appState) {
-        TimeBlockingEngine.syncTimeBlockingFromAppState(appState).tasks
-    }
-    val effectiveSettings = remember(appState.timeBlockingSettings, scheduleStartHour, scheduleEndHour) {
-        (appState.timeBlockingSettings ?: com.selfcarehero.nativeapp.domain.TimeBlockingSettings()).copy(
-            startHour = scheduleStartHour,
-            endHour = scheduleEndHour
-        )
-    }
-
-    val horizonState = remember(
-        allTasks,
-        timeline.selectedDate,
-        todayStr,
-        nowMinutes,
-        effectiveSettings,
-        circadianConfig,
-        categoryMap
-    ) {
-        UnifiedAgendaAndHorizonEngine.buildHorizonPlanState(
-            allTasks = allTasks,
-            selectedDate = timeline.selectedDate,
-            todayStr = todayStr,
-            nowMinutes = nowMinutes,
-            settings = effectiveSettings,
-            circadianConfig = circadianConfig,
-            categoryMap = categoryMap
-        )
-    }
-
-    HorizonPlanContent(
-        horizon = horizonState,
-        todayStr = todayStr,
-        tomorrowStr = tomorrowStr,
-        nowMinutes = nowMinutes,
-        allTasks = allTasks,
-        onSelectDate = onJumpToDate,
-        onJumpToNow = onJumpToNow,
-        onStartFocus = onStartFocus,
-        onEditBlock = onEditBlock,
-        onCreateAtSlot = onCreateAtSlot,
-        onQuickCreateFlexible = onQuickCreateFlexible,
-        onPlaceFlexibleInNextSlot = { taskId ->
-            onRescheduleBlock(
-                taskId,
-                RescheduleTarget.NextFree(
-                    dateStr = timeline.selectedDate,
-                    nowMinutes = nowMinutes,
-                    todayStr = todayStr,
-                    startHour = scheduleStartHour,
-                    endHour = scheduleEndHour
-                )
-            )
-        },
-        onCopyDayPlan = onCopyDayPlan,
-        onOpenSplitRange = onOpenSplitRange,
-        onOpenSettings = onOpenSettings,
-        crossAppIdeas = crossAppIdeas,
-        onScheduleCrossAppIdea = onScheduleCrossAppIdea
-    )
-}
 
 @Composable
 fun CanonicalStatePill(derived: DerivedBlockStateInfo) {

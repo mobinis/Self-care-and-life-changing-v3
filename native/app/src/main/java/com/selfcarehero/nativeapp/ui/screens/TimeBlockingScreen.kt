@@ -2,7 +2,6 @@ package com.selfcarehero.nativeapp.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,15 +14,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,11 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.selfcarehero.nativeapp.domain.CategoryTag
 import com.selfcarehero.nativeapp.domain.CircadianConfig
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
@@ -99,16 +93,13 @@ import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnListRow
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
-import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnStatusDot
 import com.selfcarehero.nativeapp.ui.components.CairnStatusTone
-import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.components.CairnTextButton
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import java.time.LocalTime
-import java.time.YearMonth
 import kotlin.math.max
 import kotlinx.coroutines.delay
 
@@ -918,279 +909,6 @@ fun TimeBlockingScreen(
     }
 }
 
-
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TimeBlockRowCard(
-    block: TimeBlockTask,
-    category: CategoryTag?,
-    onCheckIn: () -> Unit,
-    onEdit: () -> Unit,
-    onFocus: () -> Unit,
-    onAdjustMinutes: (Int) -> Unit,
-    onSendToPool: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val style = LocalSanctuaryStyle.current
-    val pva = remember(block) { TimeBlockingEngine.computeTaskPlannedVsActual(block) }
-    val isDone = block.completed || block.outcome == "completed"
-    CairnSunkenBox(
-        borderColor = if (isDone) style.ok.copy(alpha = 0.45f) else style.line
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = CairnIcons.forEmojiOrKey(category?.icon),
-                        contentDescription = null,
-                        tint = style.text2,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        "${block.scheduledTime}–${pva.plannedEndTime} · ${block.title}",
-                        fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = style.text,
-                        textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-                    )
-                }
-                Text(
-                    "Planned ${pva.plannedDurationMinutes}m · Actual ${pva.actualDurationMinutes}m (${pva.differenceLabel})",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                    color = style.text2
-                )
-            }
-            if (block.hardAlarmEnabled == true) {
-                Icon(CairnIcons.Bell, contentDescription = "Hard Alarm", tint = style.danger, modifier = Modifier.size(16.dp))
-            }
-        }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            IconButton(onClick = { onAdjustMinutes(-15) }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-                Icon(CairnIcons.Minus, contentDescription = "-15m", tint = style.text2, modifier = Modifier.size(16.dp))
-            }
-            IconButton(onClick = { onAdjustMinutes(15) }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-                Icon(CairnIcons.Plus, contentDescription = "+15m", tint = style.text2, modifier = Modifier.size(16.dp))
-            }
-            CairnSecondaryButton(
-                onClick = onFocus,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-            ) { Text("Focus", style = MaterialTheme.typography.labelSmall) }
-            CairnPrimaryButton(
-                onClick = onCheckIn,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Icon(CairnIcons.Check, contentDescription = null, modifier = Modifier.size(13.dp))
-                Spacer(Modifier.width(3.dp))
-                Text(if (isDone) "Update" else "Check In", style = MaterialTheme.typography.labelSmall)
-            }
-            IconButton(onClick = onEdit, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-                Icon(CairnIcons.Edit3, contentDescription = "Edit", tint = style.text2, modifier = Modifier.size(16.dp))
-            }
-            CairnSecondaryButton(
-                onClick = onSendToPool,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-            ) { Text("Pool", style = MaterialTheme.typography.labelSmall) }
-            IconButton(onClick = onDelete, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-                Icon(CairnIcons.Trash2, contentDescription = "Delete", tint = style.danger, modifier = Modifier.size(16.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun CalendarSubViewSection(
-    subView: String,
-    selectedDate: String,
-    tasks: List<TimeBlockTask>,
-    categoryMap: Map<String, CategoryTag>,
-    agendaQuery: String,
-    agendaStatus: String,
-    onAgendaQueryChange: (String) -> Unit,
-    onAgendaStatusChange: (String) -> Unit,
-    onSelectDate: (String) -> Unit,
-    onCheckIn: (TimeBlockTask) -> Unit
-) {
-    val style = LocalSanctuaryStyle.current
-    when (subView) {
-        "3day" -> {
-            val days = listOf(selectedDate, DateTimeUtils.addDays(selectedDate, 1), DateTimeUtils.addDays(selectedDate, 2))
-            SanctuarySectionCard(
-                title = "3-Day Multi-Column Schedule",
-                categoryKey = "deep-work",
-                icon = CairnIcons.Calendar
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    days.forEach { dStr ->
-                        val dTasks = TimeBlockingEngine.sortTimeBlockTasksChronologically(tasks.filter { it.date == dStr && it.inTimeline })
-                        CairnSunkenBox(
-                            modifier = Modifier.weight(1f).clickable { onSelectDate(dStr) },
-                            borderColor = if (dStr == selectedDate) style.ember else style.line,
-                            contentPadding = PaddingValues(8.dp)
-                        ) {
-                            Text(DateTimeUtils.getDayLabel(dStr), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall, color = style.text)
-                            if (dTasks.isEmpty()) {
-                                Text("No blocks", fontSize = 10.sp, color = style.text2)
-                            } else {
-                                dTasks.take(5).forEach { bt ->
-                                    Text("${bt.scheduledTime} ${bt.title}", fontSize = 10.sp, color = style.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        "week" -> {
-            val anchor = DateTimeUtils.parseDateISO(selectedDate)
-            val monday = anchor.minusDays(((anchor.dayOfWeek.value - 1).toLong()))
-            val weekDates = (0..6).map { monday.plusDays(it.toLong()) }
-            val workload = remember(tasks, weekDates) { TimeBlockingEngine.computeWeekWorkload(tasks, weekDates) }
-            SanctuarySectionCard(
-                title = "Week Workload (${workload.totalWeekHours}h planned · ${workload.completedWeekHours}h done)",
-                categoryKey = "systems",
-                icon = CairnIcons.BarChart3
-            ) {
-                if (workload.busiestDay != null) {
-                    Text("Busiest: ${workload.busiestDay} · Overloaded days: ${workload.overloadedDayCount}", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    workload.days.forEach { day ->
-                        Surface(
-                            modifier = Modifier.weight(1f).clickable { onSelectDate(day.date) },
-                            shape = RoundedCornerShape(style.smallCorner),
-                            color = if (day.date == selectedDate) style.emberSoft else style.surfaceSunken,
-                            border = BorderStroke(1.dp, if (day.date == selectedDate) style.ember else style.line),
-                            tonalElevation = 0.dp
-                        ) {
-                            Column(modifier = Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(day.dayName, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = style.text)
-                                Text("${day.totalHours}h", fontSize = 11.sp, fontFamily = CairnMonoFamily, fontWeight = FontWeight.SemiBold, color = style.text)
-                                Text("${day.completedCount}/${day.taskCount}", fontSize = 10.sp, fontFamily = CairnMonoFamily, color = style.text2)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        "month" -> {
-            val ym = YearMonth.from(DateTimeUtils.parseDateISO(selectedDate))
-            val daysInMonth = (1..ym.lengthOfMonth()).map { ym.atDay(it) }
-            val monthLabel = ym.month.name.lowercase().replaceFirstChar { it.uppercase() }
-            SanctuarySectionCard(
-                title = "Month Grid · $monthLabel ${ym.year}",
-                categoryKey = "learning",
-                icon = CairnIcons.CalendarCheck
-            ) {
-                daysInMonth.chunked(7).forEach { weekRow ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        weekRow.forEach { date ->
-                            val dIso = date.toString()
-                            val count = tasks.count { it.date == dIso && it.inTimeline }
-                            Surface(
-                                modifier = Modifier.weight(1f).clickable { onSelectDate(dIso) },
-                                shape = RoundedCornerShape(style.smallCorner),
-                                color = if (dIso == selectedDate) MaterialTheme.colorScheme.primary else style.surfaceSunken,
-                                tonalElevation = 0.dp
-                            ) {
-                                Column(modifier = Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        "${date.dayOfMonth}",
-                                        fontSize = 11.sp,
-                                        fontFamily = CairnMonoFamily,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (dIso == selectedDate) MaterialTheme.colorScheme.onPrimary else style.text
-                                    )
-                                    Text(
-                                        if (count > 0) "${count}b" else "·",
-                                        fontSize = 10.sp,
-                                        color = if (dIso == selectedDate) MaterialTheme.colorScheme.onPrimary else style.emberText
-                                    )
-                                }
-                            }
-                        }
-                        repeat(7 - weekRow.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
-        "schedule" -> {
-            val agenda = remember(tasks, agendaQuery, agendaStatus, selectedDate) {
-                TimeBlockingEngine.filterAgendaItems(tasks, query = agendaQuery, filter = agendaStatus, startDate = selectedDate)
-            }
-            SanctuarySectionCard(
-                title = "Chronological Schedule (${agenda.size})",
-                categoryKey = "deep-work",
-                icon = CairnIcons.Clock
-            ) {
-                OutlinedTextField(value = agendaQuery, onValueChange = onAgendaQueryChange, placeholder = { Text("Search schedule...") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("all", "pending", "completed").forEach { st ->
-                        CairnSelectChip(label = st, selected = agendaStatus == st, onClick = { onAgendaStatusChange(st) })
-                    }
-                }
-                agenda.take(15).forEach { bt ->
-                    val catIcon = categoryMap[bt.category]?.icon
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable { onCheckIn(bt) }
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = CairnIcons.forEmojiOrKey(catIcon),
-                                contentDescription = null,
-                                tint = style.text2,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text("${bt.date} ${bt.scheduledTime} · ${bt.title}", style = MaterialTheme.typography.bodySmall, color = style.text)
-                        }
-                        Text("${bt.estimatedDurationMinutes}m", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text2)
-                    }
-                }
-            }
-        }
-        else -> {
-            val dayList = TimeBlockingEngine.sortTimeBlockTasksChronologically(tasks.filter { it.date == selectedDate && it.inTimeline })
-            SanctuarySectionCard(
-                title = "Day Agenda (${dayList.size})",
-                categoryKey = "health",
-                icon = CairnIcons.Target
-            ) {
-                dayList.forEach { bt ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable { onCheckIn(bt) }
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("${bt.scheduledTime} · ${bt.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
-                        Text("${bt.estimatedDurationMinutes}m", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text2)
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 fun MetricMiniPill(
     label: String,
@@ -1243,24 +961,6 @@ fun MetricMiniPill(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-        }
-    }
-}
-
-@Composable
-private fun IdeaPullRow(title: String, minutes: Int, onAutoSchedule: (String) -> Unit) {
-    val style = LocalSanctuaryStyle.current
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(title, style = MaterialTheme.typography.bodySmall, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        CairnSecondaryButton(
-            onClick = { onAutoSchedule(title) },
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-        ) {
-            Text("Schedule ${minutes}m", style = MaterialTheme.typography.labelSmall)
         }
     }
 }

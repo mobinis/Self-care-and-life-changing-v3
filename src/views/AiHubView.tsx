@@ -582,20 +582,9 @@ export const AiHubView: React.FC = () => {
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-2 text-[11px] text-[var(--text-2)]">
-          <span className="rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono-num">
-            {hub.apiKeyHint ? 'Key hint saved' : 'Mode: Offline only'}
-          </span>
-          <span className="rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono-num">
-            Pending: {hub.proposals.length}
-          </span>
-          <span className="rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono-num">
-            Executed: {hub.executedActions.length}
-          </span>
-          <span className="rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono-num">
-            Denied: {hub.deniedFeedback.length}
-          </span>
-        </div>
+        <p className="font-mono-num text-[11px] text-[var(--text-2)]">
+          {hub.apiKeyHint ? 'Key hint saved' : 'Local harness only'} · Queue: {hub.proposals.length} pending · {hub.executedActions.length} applied · {hub.deniedFeedback.length} denied
+        </p>
 
         {/* 6-Tab Segment Bar */}
         <div

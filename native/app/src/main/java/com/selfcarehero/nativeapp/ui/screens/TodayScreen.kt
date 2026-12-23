@@ -79,7 +79,6 @@ import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.WholeLifeDomainEngine
-import com.selfcarehero.nativeapp.domain.TimelineAgendaEntry
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.domain.TodayScheduleStatus
 import com.selfcarehero.nativeapp.domain.ToolkitTab
@@ -3576,59 +3575,6 @@ private fun QuickAccessTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-        }
-    }
-}
-
-@Composable
-private fun PlannedTodayRow(
-    entry: TimelineAgendaEntry,
-    categoryIcon: String,
-    onToggle: () -> Unit,
-    onLogFriction: () -> Unit
-) {
-    val style = LocalSanctuaryStyle.current
-    CairnSunkenBox(
-        borderColor = if (entry.gapBeforeMinutes == 0 && entry.gapStartTime != null) {
-            style.warn.copy(alpha = 0.45f)
-        } else {
-            style.line
-        }
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = entry.derived.timeRangeLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                    color = style.emberText
-                )
-                Text(
-                    text = "$categoryIcon ${entry.block.title}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = style.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CairnSecondaryButton(
-                    onClick = onLogFriction,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Icon(CairnIcons.AlertTriangle, contentDescription = "Friction", modifier = Modifier.size(14.dp))
-                }
-                CairnSecondaryButton(
-                    onClick = onToggle,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Icon(CairnIcons.Check, contentDescription = "Done", modifier = Modifier.size(14.dp))
-                }
-            }
         }
     }
 }
