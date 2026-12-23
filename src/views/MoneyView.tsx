@@ -8,7 +8,6 @@ import {
   Landmark,
   Layers,
   Plus,
-  Rocket,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
@@ -1674,13 +1673,3 @@ export const MoneyView: React.FC = () => {
     </div>
   );
 };
-
-export const MoneyHeaderChip: React.FC<{ onClick: () => void }> = ({ onClick }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className="inline-flex items-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 py-1 text-xs font-medium text-[var(--ember-text)]"
-  >
-    <Rocket className="h-3.5 w-3.5" /> Money Pillar
-  </button>
-);

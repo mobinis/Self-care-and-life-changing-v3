@@ -155,50 +155,23 @@ export const PlanView: React.FC<{
           </div>
         </div>
 
-        {/* Interactive Summary Metrics */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <button
-            type="button"
-            onClick={() => onChangeSection('roadmap')}
-            className="cairn-sunken p-2.5 text-left transition-colors hover:border-[var(--ember)]"
-          >
-            <p className="text-[11px] text-[var(--text-2)]">Roadmap &amp; Cycles</p>
-            <p className="font-mono-num mt-0.5 text-sm font-semibold text-[var(--text)]">
-              {activeGoals.length} {activeGoals.length === 1 ? 'goal' : 'goals'} · {activeCycles.length}{' '}
-              {activeCycles.length === 1 ? 'cycle' : 'cycles'}
-            </p>
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeSection('targets')}
-            className="cairn-sunken p-2.5 text-left transition-colors hover:border-[var(--ember)]"
-          >
-            <p className="text-[11px] text-[var(--text-2)]">Measurable Targets</p>
-            <p className="font-mono-num mt-0.5 text-sm font-semibold text-[var(--text)]">
-              {activeTargets.length} active
-            </p>
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeSection('systems')}
-            className="cairn-sunken p-2.5 text-left transition-colors hover:border-[var(--ember)]"
-          >
-            <p className="text-[11px] text-[var(--text-2)]">Systems &amp; Habits</p>
-            <p className="font-mono-num mt-0.5 text-sm font-semibold text-[var(--text)]">
-              {activeSystems.length} sys · {habits.length} habits
-            </p>
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeSection('timeblocking')}
-            className="cairn-sunken p-2.5 text-left transition-colors hover:border-[var(--ember)]"
-          >
-            <p className="text-[11px] text-[var(--text-2)]">Today Sky &amp; Pool</p>
-            <p className="font-mono-num mt-0.5 text-sm font-semibold text-[var(--text)]">
-              {scheduledToday.length} blocks · {inboxPool.length} pool
-            </p>
-          </button>
-        </div>
+        {/* Compact Planning Telemetry Strip (avoids duplicating the 5 section tabs directly below) */}
+        <p className="font-mono-num flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[var(--text-2)]">
+          <span>
+            {activeGoals.length} {activeGoals.length === 1 ? 'goal' : 'goals'} · {activeCycles.length}{' '}
+            {activeCycles.length === 1 ? 'cycle' : 'cycles'}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>{activeTargets.length} targets</span>
+          <span aria-hidden="true">·</span>
+          <span>
+            {activeSystems.length} sys · {habits.length} habits
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            {scheduledToday.length} blocks today · {inboxPool.length} pool
+          </span>
+        </p>
 
         {/* Plan Section Switcher */}
         <div

@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { CairnButton, CairnSearchField, CairnStatusBanner } from '../components/DesignPrimitives';
+import { CairnButton, CairnSearchField } from '../components/DesignPrimitives';
 import { ResearchPackCard } from '../components/ResearchPackCard';
 import { projectExistingLibraryResources } from '../engines/curatedResourceEngine';
 import {
@@ -85,6 +85,7 @@ export const VaultView: React.FC<{
   const [showArchivedResources, setShowArchivedResources] = useState(false);
   const [showReviewQueueOnly, setShowReviewQueueOnly] = useState(false);
   const [expandedWhyId, setExpandedWhyId] = useState<string | null>(null);
+  const [storageInfoExpanded, setStorageInfoExpanded] = useState(false);
 
   const activeJournals = useMemo(
     () => state.jr.filter((j) => (j.folder ?? 'active') === 'active'),
@@ -180,12 +181,28 @@ export const VaultView: React.FC<{
           </div>
         </div>
 
-        {/* Honest Browser Persistence vs Native Keystore Notice */}
-        <CairnStatusBanner
-          tone="info"
-          title="Browser Storage Mode"
-          message="Web Vault saves directly in browser localStorage (cairn_unified_state_v28) without Android Keystore AES-256-GCM encryption or biometric gating. Android's standalone Fieldbook and Life Atlas databases remain native-only."
-        />
+        {/* Honest Browser Persistence vs Native Keystore Notice (compact inline disclosure) */}
+        <div className="rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-3 py-2 text-[11px] text-[var(--text-2)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong className="font-semibold text-[var(--text)]">Browser Storage Mode</strong> ·{' '}
+              Saves in browser <code>localStorage</code>; Android Keystore &amp; biometrics remain native-only.
+            </span>
+            <button
+              type="button"
+              onClick={() => setStorageInfoExpanded((v) => !v)}
+              aria-expanded={storageInfoExpanded}
+              className="font-semibold text-[var(--ember-text)] underline-offset-2 hover:underline"
+            >
+              {storageInfoExpanded ? 'Hide details' : 'Details'}
+            </button>
+          </div>
+          {storageInfoExpanded && (
+            <p className="mt-1.5 border-t border-[var(--line)] pt-1.5 text-[11px] text-[var(--text-2)]">
+              Web Vault writes to <code>cairn_unified_state_v28</code> without Android Keystore AES-256-GCM encryption or biometric gating. Android&apos;s standalone Fieldbook and Life Atlas databases remain native-only.
+            </p>
+          )}
+        </div>
 
         {/* 5 Vault Area Tabs */}
         <div
@@ -431,11 +448,6 @@ export const VaultView: React.FC<{
                     >
                       {showArchivedResources ? 'Hide Archived' : 'Show Archived'}
                     </button>
-                    {onOpenResourceCapture && (
-                      <CairnButton onClick={onOpenResourceCapture}>
-                        Add / Import
-                      </CairnButton>
-                    )}
                   </div>
                 </div>
 

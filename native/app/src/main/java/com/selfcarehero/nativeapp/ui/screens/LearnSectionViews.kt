@@ -112,7 +112,7 @@ fun LazyListScope.learnOverviewSection(
         }
     }
 
-    // Direct 1-tap destinations inside Learn (removes nested Growth -> Library hopping)
+    // Direct 1-tap destinations for studio/capture areas not directly represented by the section tabs above
     item(key = "learn_direct_destinations") {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -135,24 +135,6 @@ fun LazyListScope.learnOverviewSection(
                 selected = false,
                 onClick = onOpenMoneyLearn,
                 categoryKey = "systems"
-            )
-            CairnSelectChip(
-                label = "Books & Courses",
-                selected = false,
-                onClick = { onNavigateGrowth(GrowthHub.LIBRARY) },
-                categoryKey = "deep-work"
-            )
-            CairnSelectChip(
-                label = "Feynman Recall",
-                selected = false,
-                onClick = { onNavigateGrowth(GrowthHub.RECALL) },
-                categoryKey = "learning"
-            )
-            CairnSelectChip(
-                label = "Explorations",
-                selected = false,
-                onClick = { onNavigateGrowth(GrowthHub.EXPLORATION) },
-                categoryKey = "rest"
             )
             CairnSelectChip(
                 label = "Add / Import Resource",
@@ -667,17 +649,16 @@ fun LazyListScope.learnLibrarySection(
 
     item(key = "learn_library_filters") {
         val style = LocalSanctuaryStyle.current
+        var moreFiltersExpanded by rememberSaveable { mutableStateOf(false) }
+        val activeMoreCount = (if (completionFilter != LearnCompletionFilter.ALL) 1 else 0) +
+            (if (topicFilter != null) 1 else 0) +
+            (if (difficultyFilter != null) 1 else 0) +
+            (if (domainFilter != null) 1 else 0)
         CairnCard {
             CairnSearchField(
                 query = query,
                 onQueryChange = onQueryChange,
                 placeholder = "Search books, courses, .clx packs, videos…"
-            )
-            Text(
-                text = "Type",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = style.text2
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -692,99 +673,103 @@ fun LazyListScope.learnLibrarySection(
                     )
                 }
             }
-            Text(
-                text = "Completion",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = style.text2
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                LearnCompletionFilter.entries.forEach { c ->
-                    CairnSelectChip(
-                        label = c.label,
-                        selected = completionFilter == c,
-                        onClick = { onCompletionFilterChange(c) }
+            if (moreFiltersExpanded) {
+                CairnSunkenBox {
+                    Text(
+                        text = "Completion",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text2
                     )
-                }
-            }
-            if (snapshot.availableTopics.isNotEmpty()) {
-                Text(
-                    text = "Topic",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text2
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    CairnSelectChip(
-                        label = "All",
-                        selected = topicFilter == null,
-                        onClick = { onTopicFilterChange(null) }
-                    )
-                    snapshot.availableTopics.forEach { topic ->
-                        CairnSelectChip(
-                            label = topic,
-                            selected = topicFilter == topic,
-                            onClick = { onTopicFilterChange(if (topicFilter == topic) null else topic) }
-                        )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        LearnCompletionFilter.entries.forEach { c ->
+                            CairnSelectChip(
+                                label = c.label,
+                                selected = completionFilter == c,
+                                onClick = { onCompletionFilterChange(c) }
+                            )
+                        }
                     }
-                }
-            }
-            if (snapshot.availableDifficulties.isNotEmpty()) {
-                Text(
-                    text = "Difficulty",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text2
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    CairnSelectChip(
-                        label = "All",
-                        selected = difficultyFilter == null,
-                        onClick = { onDifficultyFilterChange(null) }
-                    )
-                    snapshot.availableDifficulties.forEach { diff ->
-                        CairnSelectChip(
-                            label = diff.replaceFirstChar { it.uppercase() },
-                            selected = difficultyFilter == diff,
-                            onClick = { onDifficultyFilterChange(if (difficultyFilter == diff) null else diff) }
+                    if (snapshot.availableTopics.isNotEmpty()) {
+                        Text(
+                            text = "Topic",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text2
                         )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CairnSelectChip(
+                                label = "All",
+                                selected = topicFilter == null,
+                                onClick = { onTopicFilterChange(null) }
+                            )
+                            snapshot.availableTopics.forEach { topic ->
+                                CairnSelectChip(
+                                    label = topic,
+                                    selected = topicFilter == topic,
+                                    onClick = { onTopicFilterChange(if (topicFilter == topic) null else topic) }
+                                )
+                            }
+                        }
                     }
-                }
-            }
-            if (availableDomains.isNotEmpty()) {
-                Text(
-                    text = "Learning Domain",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text2
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    CairnSelectChip(
-                        label = "All",
-                        selected = domainFilter == null,
-                        onClick = { onDomainFilterChange(null) }
-                    )
-                    availableDomains.forEach { domId ->
-                        val domTitle = snapshot.domainDetails
-                            .firstOrNull { it.snapshot.domain.id == domId }
-                            ?.snapshot?.domain?.shortTitle ?: domId
-                        CairnSelectChip(
-                            label = domTitle,
-                            selected = domainFilter == domId,
-                            onClick = { onDomainFilterChange(if (domainFilter == domId) null else domId) }
+                    if (snapshot.availableDifficulties.isNotEmpty()) {
+                        Text(
+                            text = "Difficulty",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text2
                         )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CairnSelectChip(
+                                label = "All",
+                                selected = difficultyFilter == null,
+                                onClick = { onDifficultyFilterChange(null) }
+                            )
+                            snapshot.availableDifficulties.forEach { diff ->
+                                CairnSelectChip(
+                                    label = diff.replaceFirstChar { it.uppercase() },
+                                    selected = difficultyFilter == diff,
+                                    onClick = { onDifficultyFilterChange(if (difficultyFilter == diff) null else diff) }
+                                )
+                            }
+                        }
+                    }
+                    if (availableDomains.isNotEmpty()) {
+                        Text(
+                            text = "Learning Domain",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text2
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CairnSelectChip(
+                                label = "All",
+                                selected = domainFilter == null,
+                                onClick = { onDomainFilterChange(null) }
+                            )
+                            availableDomains.forEach { domId ->
+                                val domTitle = snapshot.domainDetails
+                                    .firstOrNull { it.snapshot.domain.id == domId }
+                                    ?.snapshot?.domain?.shortTitle ?: domId
+                                CairnSelectChip(
+                                    label = domTitle,
+                                    selected = domainFilter == domId,
+                                    onClick = { onDomainFilterChange(if (domainFilter == domId) null else domId) }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -798,13 +783,15 @@ fun LazyListScope.learnLibrarySection(
                     style = MaterialTheme.typography.labelSmall,
                     color = style.text2
                 )
+                CairnSelectChip(
+                    label = if (activeMoreCount > 0) "More filters ($activeMoreCount)" else if (moreFiltersExpanded) "Hide filters" else "More filters",
+                    selected = moreFiltersExpanded || activeMoreCount > 0,
+                    onClick = { moreFiltersExpanded = !moreFiltersExpanded }
+                )
                 CairnPrimaryButton(onClick = onOpenResourceCapture) {
                     Text("Add / Import Resource")
                 }
-                if (query.isNotBlank() || typeFilter != LearnLibraryTypeFilter.ALL ||
-                    completionFilter != LearnCompletionFilter.ALL || topicFilter != null ||
-                    difficultyFilter != null || domainFilter != null
-                ) {
+                if (query.isNotBlank() || typeFilter != LearnLibraryTypeFilter.ALL || activeMoreCount > 0) {
                     CairnSecondaryButton(onClick = onClearFilters) {
                         Text("Clear Filters")
                     }

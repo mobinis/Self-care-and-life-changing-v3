@@ -112,17 +112,6 @@ export const LearnView: React.FC<{
             <button
               type="button"
               onClick={() => {
-                onChangeLibraryTab('voice');
-                onChangeSection('courses');
-              }}
-              className="flex min-h-[38px] items-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
-            >
-              <Mic className="h-3.5 w-3.5 text-[var(--ember-text)]" />
-              English Voice Studio
-            </button>
-            <button
-              type="button"
-              onClick={() => {
                 onChangeResourceMode('recall');
                 onChangeSection('resources');
               }}
@@ -138,38 +127,30 @@ export const LearnView: React.FC<{
                 className="flex min-h-[38px] items-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
               >
                 <Plus className="h-3.5 w-3.5 text-[var(--ember-text)]" />
-                Add / Import Resource
+                Add / Import
               </button>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="cairn-sunken p-2.5">
-            <p className="text-[11px] text-[var(--text-2)]">Whole-Life Evidence</p>
-            <p className="font-mono-num mt-0.5 text-sm font-semibold text-[var(--text)]">
-              {wlSummary.avgEvidenceIndexPct}% ({wlSummary.completedLessonsCount}/{wlSummary.totalLessonsCount})
-            </p>
-          </div>
-          <div className="cairn-sunken p-2.5">
-            <p className="text-[11px] text-[var(--text-2)]">.clx Packs</p>
-            <p className="font-mono-num mt-0.5 text-sm font-semibold text-[var(--text)]">
-              {clxPackages.length} loaded · {clxDoneCount}/{clxUnitCount} units
-            </p>
-          </div>
-          <div className="cairn-sunken p-2.5">
-            <p className="text-[11px] text-[var(--text-2)]">Money Literacy</p>
-            <p className="font-mono-num mt-0.5 text-sm font-semibold text-[var(--text)]">
-              {moneyPassedCount}/{MONEY_LESSONS.length} lessons
-            </p>
-          </div>
-          <div className="cairn-sunken p-2.5">
-            <p className="text-[11px] text-[var(--text-2)]">Books &amp; Courses</p>
-            <p className="font-mono-num mt-0.5 text-sm font-semibold text-[var(--text)]">
-              {state.bookResources.length} books · {state.videoResources.length} courses
-            </p>
-          </div>
-        </div>
+        <p className="font-mono-num flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[var(--text-2)]">
+          <span>
+            Evidence {wlSummary.avgEvidenceIndexPct}% ({wlSummary.completedLessonsCount}/
+            {wlSummary.totalLessonsCount})
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            {clxPackages.length} .clx ({clxDoneCount}/{clxUnitCount} units)
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            Money {moneyPassedCount}/{MONEY_LESSONS.length}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            {state.bookResources.length} books · {state.videoResources.length} courses
+          </span>
+        </p>
 
         {/* Section Tabs */}
         <div

@@ -20,6 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -691,6 +695,9 @@ fun LazyListScope.vaultResourcesSection(
 
     item(key = "vault_resources_header") {
         val style = LocalSanctuaryStyle.current
+        var moreFiltersExpanded by rememberSaveable { mutableStateOf(false) }
+        val activeMoreCount = (if (selectedStatus != VaultResourceStatusFilter.ALL) 1 else 0) +
+            (if (selectedTopic != null) 1 else 0)
         CairnCard(borderColor = style.categoryPalette("joy").border) {
             CairnSectionTitle(
                 title = "Saved Resources",
@@ -716,37 +723,46 @@ fun LazyListScope.vaultResourcesSection(
                         isEmberHighlight = selectedType == type
                     )
                 }
+                CairnSelectChip(
+                    label = if (activeMoreCount > 0) "More filters ($activeMoreCount)" else if (moreFiltersExpanded) "Hide filters" else "More filters",
+                    selected = moreFiltersExpanded || activeMoreCount > 0,
+                    onClick = { moreFiltersExpanded = !moreFiltersExpanded }
+                )
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                VaultResourceStatusFilter.entries.forEach { status ->
-                    CairnSelectChip(
-                        label = status.label,
-                        selected = selectedStatus == status,
-                        onClick = { onSelectStatus(status) }
-                    )
-                }
-            }
-            if (snapshot.availableResourceTopics.size > 1) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    CairnSelectChip(
-                        label = "All Topics",
-                        selected = selectedTopic == null,
-                        onClick = { onSelectTopic(null) }
-                    )
-                    snapshot.availableResourceTopics.take(8).forEach { topic ->
-                        CairnSelectChip(
-                            label = topic,
-                            selected = selectedTopic.equals(topic, ignoreCase = true),
-                            onClick = {
-                                onSelectTopic(if (selectedTopic.equals(topic, ignoreCase = true)) null else topic)
+            if (moreFiltersExpanded) {
+                CairnSunkenBox {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        VaultResourceStatusFilter.entries.forEach { status ->
+                            CairnSelectChip(
+                                label = status.label,
+                                selected = selectedStatus == status,
+                                onClick = { onSelectStatus(status) }
+                            )
+                        }
+                    }
+                    if (snapshot.availableResourceTopics.size > 1) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CairnSelectChip(
+                                label = "All Topics",
+                                selected = selectedTopic == null,
+                                onClick = { onSelectTopic(null) }
+                            )
+                            snapshot.availableResourceTopics.take(8).forEach { topic ->
+                                CairnSelectChip(
+                                    label = topic,
+                                    selected = selectedTopic.equals(topic, ignoreCase = true),
+                                    onClick = {
+                                        onSelectTopic(if (selectedTopic.equals(topic, ignoreCase = true)) null else topic)
+                                    }
+                                )
                             }
-                        )
+                        }
                     }
                 }
             }

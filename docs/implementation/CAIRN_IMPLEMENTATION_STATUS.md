@@ -452,6 +452,33 @@
 
 ---
 
-## 17. Exact Next Phase
-- **Next:** **Prompt 13** from `/public/assets/aistudio/cairn_implementation_prompt_pack_92d93764.md`.
+## 17. Prompt 13 Completed — Product-Wide Integration, Regression Closure & "Cut the Fat" Pass
 
+- **Status:** Web production build (`vite build`), TypeScript typecheck (`tsc --noEmit`), `166/166` Web unit tests (`28` files), `9/9` CI issue-sync tests, all `4` Python QA/UI/Bug-Radar self-tests, `verify_agent_skills.py`, Kotlin syntax (`391` files, `0` traps) & static quality (`247` main / `129` unit / `15` androidTest, `0` violations), test inventory validation (`1,259` JVM `@Test` + `93` `androidTest` `@Test` + `166` Web cases), and live headless Chromium (`playwright-cli`) multi-viewport audits (`1280×800` & `360×800`) **PASSED**. Android Gradle/JVM/Lint/emulator runs remain **`BLOCKED`** locally (no JDK 17 / Android SDK / `adb` / KVM).
+- **Dead Code Removed & Test-Contract Guardrails:**
+  - Deleted confirmed unreferenced legacy files already staged in `/native/scripts/deleted_legacy_files.txt`: `/native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/CloudAiHubDialogContent.kt` (`39.1 KB`) and `/native/app/src/main/res/drawable/ic_launcher_background.xml` (`330 B`).
+  - Removed unused `MoneyHeaderChip` and `Rocket` import from `/src/views/MoneyView.tsx` after an `O(N)` repository symbol pass.
+  - Intentionally retained `TimeBlockingWaveAndDial.kt` (`1,317` LOC) because `TimeBlockLifecycleParityTest.kt:689` and `WellnessAndNutritionAndWholeAppUiTest.kt:310` inspect its file text directly, preserving 100% existing test integrity.
+- **Evidence-Based UX Simplifications (Zero Feature Loss):**
+  - `/src/views/PlanView.tsx`: Replaced the redundant 4-card top grid (which duplicated the 5-tab `PLAN_SECTIONS` switcher directly beneath it) with a single-line monospace telemetry strip while preserving all 5 tabs and the 4-step `Command` planning chain.
+  - `/src/views/LearnView.tsx`: Collapsed 4 oversized top metric boxes into a compact single-line telemetry summary and streamlined header actions to primary `Recall (due)` + secondary `Add / Import` (eliminating redundant top-bar duplicate to `English Voice Studio`), bringing `Learn sections` tabs smoothly above the fold on `360px` mobile.
+  - `/src/views/VaultView.tsx`: Converted the ~105px always-expanded `Browser Storage Mode` status banner into a 1-line inline disclosure with an accessible `Details` toggle (`aria-expanded`), and removed the duplicate `Add / Import` button inside the Captured URLs toolbar.
+  - `/native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/LearnSectionViews.kt`: Streamlined Overview shortcut chips from 7 to the 4 distinct studio/capture entries (removing tab duplicates) and collapsed secondary Library filters (`Completion`, `Topic`, `Difficulty`, `Learning Domain`) inside a `"More filters (N)"` toggle.
+  - `/native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/VaultSectionViews.kt`: Collapsed secondary `Status` and `Topics` filter rows inside a `"More filters (N)"` drawer while keeping Search, primary `Type` chips, and CTAs directly accessible.
+- **Release Deliverables Published:**
+  - [`docs/quality/FINAL_RELEASE_QUALITY_AND_CUT_THE_FAT_REPORT.md`](../quality/FINAL_RELEASE_QUALITY_AND_CUT_THE_FAT_REPORT.md) — covers "Cut the Fat" evidence audit, final 16-route/14-hub + Web coverage, UX/Bug closure status, QA trust guarantees, research workflow & privacy boundary, narrow-screen measurements, and remaining-risk register (explicitly keeping Issue `#74` / `QA-RUN26-API34-LOCK-SYNC`, `N-BUG-35`/`N-BUG-36`, `CONTENT-SAMPLE-VIDEO-01`, `P3-VOICE-01`, and missing local JDK/SDK open & transparent).
+  - Updated [`docs/quality/TEST_GAPS.md`](../quality/TEST_GAPS.md) with exact current test inventory counts.
+- **Protected Invariants Verified Untouched:** Room schema `v5`, `AppState.v = 23`, `io.github.mobinis.cairn`, encryption/Keystore/PIN codec, Direct Boot alarms, `AndroidManifest.xml`, and `P3-DATA-01` files.
+- **Final Programme Verification Ledger (Run After Last Code Edit):**
+  - `compile_applet` (`vite build`): **PASS**
+  - `lint_applet` (`tsc --noEmit`): **PASS** (`0` errors)
+  - `npm test`: **PASS** (`28` TS test files, `166/166` cases)
+  - `node --test scripts/quality/sync-bugs-to-github-issues.test.js`: **PASS** (`9/9`)
+  - `generate-bug-report.py --self-test`, `verify_uiautomator_screen.py --self-test`, `state_aware_explorer.py --self-test`, `analyze_ui_layout_and_a11y.py --self-test`: **ALL PASS**
+  - `bash -n scripts/quality/*.sh` & `python3 .github/scripts/verify_agent_skills.py`: **PASS**
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`391` Kotlin files, `0` traps)
+  - `python3 native/scripts/check_static_quality.py`: **PASS** (`247` main, `129` unit, `15` androidTest, `0` violations)
+  - `python3 scripts/quality/validate-test-inventory.py`: **PASS** (`129` unit files / `1,259 @Test`, `15` androidTest files / `93 @Test` / `93` discovered, `28` TS files / `166` cases)
+  - `bash scripts/quality/run-qa.sh`: **PASS on `8/8` runnable Tier 3 checks**, **`SKIP_ENVIRONMENT` on `4` Android Gradle/emulator checks** (`OVERALL: PARTIAL`)
+  - Live Web Playwright verification (`1280×800` & `360×800` across `#/plan`, `#/learn`, `#/vault`, `#/today`, `#/you`, `#/ai-hub`, `#/settings`, `#/reminders`): **PASS** (`scrollWidth === clientWidth` on all routes, `0` unlabeled controls, `0` console errors/warnings)
+  - Android Gradle `:app:compileDebugKotlin`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease`, and Cloud Emulator instrumentation (`API 35 / 34 / 26`): **`BLOCKED`** locally (requires GitHub Actions CI execution).
