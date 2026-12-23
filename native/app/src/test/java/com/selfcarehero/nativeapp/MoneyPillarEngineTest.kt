@@ -14,11 +14,15 @@ import com.selfcarehero.nativeapp.domain.MoneyCompetencyStage
 import com.selfcarehero.nativeapp.domain.MoneyCurrencyHelper
 import com.selfcarehero.nativeapp.domain.MoneyCurrencyLedgerSummary
 import com.selfcarehero.nativeapp.domain.MoneyDeliveryStatus
+import com.selfcarehero.nativeapp.domain.MoneyEvidenceOutcome
+import com.selfcarehero.nativeapp.domain.MoneyEvidenceStrength
+import com.selfcarehero.nativeapp.domain.MoneyEvidenceType
 import com.selfcarehero.nativeapp.domain.MoneyFinanceScope
 import com.selfcarehero.nativeapp.domain.MoneyForecastInputs
 import com.selfcarehero.nativeapp.domain.MoneyFxReferenceRate
 import com.selfcarehero.nativeapp.domain.MoneyLead
 import com.selfcarehero.nativeapp.domain.MoneyLeadStage
+import com.selfcarehero.nativeapp.domain.MoneyOpportunityEvidence
 import com.selfcarehero.nativeapp.domain.MoneySelfAssessment
 import com.selfcarehero.nativeapp.domain.MoneyOpportunityScorecard
 import com.selfcarehero.nativeapp.domain.MoneyPillarCurriculumCatalog
@@ -28,6 +32,7 @@ import com.selfcarehero.nativeapp.domain.MoneyTransaction
 import com.selfcarehero.nativeapp.domain.MoneyTxDirection
 import com.selfcarehero.nativeapp.domain.MoneyTxStatus
 import com.selfcarehero.nativeapp.domain.MoneyUnitEconomicsInputs
+import com.selfcarehero.nativeapp.domain.MoneyValidationStage
 import com.selfcarehero.nativeapp.domain.MoneyVenture
 import com.selfcarehero.nativeapp.domain.MoneyVentureModelKind
 import com.selfcarehero.nativeapp.domain.MoneyVentureStatus
@@ -214,26 +219,27 @@ class MoneyPillarEngineTest {
     }
 
     @Test
-    fun opportunityScorerPenalizesMissingDemandEvidence() {
-        val unvalidated = MoneyPillarEngine.scoreOpportunity(
+    fun opportunityScorerTreatsRatingsAndTextNotesAsHypothesisOnly() {
+        val lowDemand = MoneyPillarEngine.scoreOpportunity(
             MoneyOpportunityScorecard(problemClarity = 5, demandEvidence = 1, skillFit = 5, timeFeasibility = 5, capitalRiskSafety = 5, marginPotential = 5)
         )
-        assertEquals("Unvalidated", unvalidated.tierLabel)
+        assertEquals("Hypothesis (Low Demand Rating)", lowDemand.tierLabel)
 
         val selfRatedOnly = MoneyPillarEngine.scoreOpportunity(
             MoneyOpportunityScorecard(
-                problemClarity = 4,
+                problemClarity = 5,
                 demandEvidence = 5,
-                skillFit = 4,
-                timeFeasibility = 4,
+                skillFit = 5,
+                timeFeasibility = 5,
                 capitalRiskSafety = 5,
-                marginPotential = 4,
+                marginPotential = 5,
                 evidenceNote = ""
             )
         )
-        assertEquals("Unvalidated / Self-Rated", selfRatedOnly.tierLabel)
+        assertEquals(100, selfRatedOnly.totalScore)
+        assertEquals("Hypothesis (Self-Rated)", selfRatedOnly.tierLabel)
 
-        val strong = MoneyPillarEngine.scoreOpportunity(
+        val longNoteStillHypothesis = MoneyPillarEngine.scoreOpportunity(
             MoneyOpportunityScorecard(
                 problemClarity = 4,
                 demandEvidence = 5,
@@ -241,11 +247,11 @@ class MoneyPillarEngineTest {
                 timeFeasibility = 4,
                 capitalRiskSafety = 5,
                 marginPotential = 4,
-                evidenceNote = "3 paid discovery calls and 2 repeat retainers confirmed."
+                evidenceNote = "3 paid discovery calls and 2 repeat retainers confirmed with detailed context and enthusiastic quotes."
             )
         )
-        assertEquals("Strong Candidate", strong.tierLabel)
-        assertTrue(strong.totalScore >= 78)
+        assertEquals("Hypothesis (Self-Rated)", longNoteStillHypothesis.tierLabel)
+        assertTrue(longNoteStillHypothesis.totalScore >= 78)
     }
 
     @Test
@@ -496,5 +502,226 @@ class MoneyPillarEngineTest {
 
         val existing = MoneyPillarEngine.sanitizeState(MoneyPillarState(activePathwayId = "prog_editing_90d"))
         assertEquals("prog_editing_90d", existing.activePathwayId)
+    }
+
+    @Test
+    fun opportunityValidation1To3_highRatingShortNoteAndLongNoteStayHypothesis() {
+        val today = "2026-12-20"
+        val highRated = MoneyVenture(
+            id = "v_hyp",
+            name = "Idea",
+            scorecard = MoneyOpportunityScorecard(5, 5, 5, 5, 5, 5, evidenceNote = "")
+        )
+        val resHigh = MoneyPillarEngine.evaluateOpportunityValidation(highRated, emptyList(), todayStr = today)
+        assertEquals(100, resHigh.selfRatedScore)
+        assertEquals(MoneyValidationStage.HYPOTHESIS, resHigh.stage)
+
+        val shortNote = highRated.copy(
+            scorecard = highRated.scorecard.copy(evidenceNote = "10+ buyers!")
+        )
+        val resShort = MoneyPillarEngine.evaluateOpportunityValidation(shortNote, emptyList(), todayStr = today)
+        assertEquals(MoneyValidationStage.HYPOTHESIS, resShort.stage)
+        assertTrue(resShort.summary.hasLegacyUnverifiedNote)
+
+        val longNote = highRated.copy(
+            scorecard = highRated.scorecard.copy(
+                evidenceNote = "I spoke with many friends and everyone loved the concept and said it will definitely sell millions once we launch next quarter."
+            )
+        )
+        val resLong = MoneyPillarEngine.evaluateOpportunityValidation(longNote, emptyList(), todayStr = today)
+        assertEquals(MoneyValidationStage.HYPOTHESIS, resLong.stage)
+        assertEquals(longNote.scorecard.evidenceNote, resLong.legacyUnverifiedNote)
+    }
+
+    @Test
+    fun opportunityValidation4_invalidEvidenceRecordsAreSurfacedAndNeverAdvanceStage() {
+        val today = "2026-12-20"
+        val v = MoneyVenture(id = "v_inv", name = "Test Opp")
+        val invalidRecords = listOf(
+            MoneyOpportunityEvidence("e1", "v_inv", MoneyEvidenceType.ACTUAL_SALE, "2026-02-31", "Direct", 1, MoneyEvidenceOutcome.POSITIVE, "Impossible date"),
+            MoneyOpportunityEvidence("e2", "v_inv", MoneyEvidenceType.PAID_PILOT, "2026-12-25", "DM", 1, MoneyEvidenceOutcome.POSITIVE, "Future date"),
+            MoneyOpportunityEvidence("e3", "v_inv", MoneyEvidenceType.CUSTOMER_INTERVIEW, "2026-12-10", "   ", 1, MoneyEvidenceOutcome.POSITIVE, "Blank channel"),
+            MoneyOpportunityEvidence("e4", "v_inv", MoneyEvidenceType.PRE_ORDER, "2026-12-10", "Web", 0, MoneyEvidenceOutcome.POSITIVE, "Zero count"),
+            MoneyOpportunityEvidence("e5", "v_inv", MoneyEvidenceType.LETTER_OF_INTENT, "2026-12-10", "Email", 1, MoneyEvidenceOutcome.POSITIVE, "Bad url", supportingLink = "javascript:alert(1)"),
+            MoneyOpportunityEvidence("e6", "v_inv", MoneyEvidenceType.DIRECT_FEEDBACK, "2026-12-10", "Call", 1, MoneyEvidenceOutcome.POSITIVE, "   ")
+        )
+        val res = MoneyPillarEngine.evaluateOpportunityValidation(v, invalidRecords, todayStr = today)
+        assertEquals(MoneyValidationStage.HYPOTHESIS, res.stage)
+        assertEquals(0, res.summary.validRecords)
+        assertEquals(6, res.summary.invalidRecords)
+        assertEquals(6, res.invalidEvidenceIssues.size)
+    }
+
+    @Test
+    fun opportunityValidation5_allEvidenceTypesClassifyAndRederiveStrength() {
+        val expectedStrength = mapOf(
+            MoneyEvidenceType.LEGACY_NOTE to MoneyEvidenceStrength.UNVERIFIED,
+            MoneyEvidenceType.DESK_RESEARCH to MoneyEvidenceStrength.UNVERIFIED,
+            MoneyEvidenceType.SOCIAL_ENGAGEMENT to MoneyEvidenceStrength.WEAK,
+            MoneyEvidenceType.VERBAL_INTEREST to MoneyEvidenceStrength.WEAK,
+            MoneyEvidenceType.CUSTOMER_INTERVIEW to MoneyEvidenceStrength.MODERATE,
+            MoneyEvidenceType.DIRECT_FEEDBACK to MoneyEvidenceStrength.MODERATE,
+            MoneyEvidenceType.QUALIFIED_LEAD to MoneyEvidenceStrength.MODERATE,
+            MoneyEvidenceType.WAITLIST_SIGNUP to MoneyEvidenceStrength.MODERATE,
+            MoneyEvidenceType.LETTER_OF_INTENT to MoneyEvidenceStrength.STRONG,
+            MoneyEvidenceType.EXISTING_COMMITMENT to MoneyEvidenceStrength.STRONG,
+            MoneyEvidenceType.PRE_ORDER to MoneyEvidenceStrength.STRONG,
+            MoneyEvidenceType.PAID_PILOT to MoneyEvidenceStrength.STRONG,
+            MoneyEvidenceType.ACTUAL_SALE to MoneyEvidenceStrength.OPERATIONAL,
+            MoneyEvidenceType.REPEAT_PURCHASE to MoneyEvidenceStrength.OPERATIONAL,
+            MoneyEvidenceType.RETENTION_USAGE to MoneyEvidenceStrength.OPERATIONAL
+        )
+        assertEquals(MoneyEvidenceType.entries.size, expectedStrength.size)
+        for ((type, strength) in expectedStrength) {
+            val forged = MoneyOpportunityEvidence(
+                id = "t_${type.id}",
+                opportunityId = "v1",
+                type = type,
+                observedDateStr = "2026-12-10",
+                sourceChannel = "Channel",
+                observationCount = 1,
+                outcome = MoneyEvidenceOutcome.POSITIVE,
+                note = "Test note",
+                strength = MoneyEvidenceStrength.OPERATIONAL
+            )
+            val clean = MoneyPillarEngine.sanitizeOpportunityEvidence(forged)
+            assertEquals(strength, clean.strength)
+        }
+    }
+
+    @Test
+    fun opportunityValidation6And8_persistenceRoundTripAndLegacyJsonMigration() {
+        val legacyVentureJson = """
+            {
+              "ventures": [{
+                "id": "v_old",
+                "name": "Legacy Venture",
+                "scorecard": {
+                  "problemClarity": 5,
+                  "demandEvidence": 5,
+                  "skillFit": 4,
+                  "timeFeasibility": 4,
+                  "capitalRiskSafety": 5,
+                  "marginPotential": 4,
+                  "evidenceNote": "Old free-text claim exceeding ten characters"
+                }
+              }]
+            }
+        """.trimIndent()
+        val decodedLegacy = json.decodeFromString<MoneyPillarState>(legacyVentureJson)
+        val legacySanitized = MoneyPillarEngine.sanitizeState(decodedLegacy)
+        assertEquals("v_old", legacySanitized.ventures.first().id)
+        assertTrue(legacySanitized.opportunityEvidence.isEmpty())
+        val legacyEval = MoneyPillarEngine.evaluateOpportunityValidation(
+            legacySanitized.ventures.first(),
+            legacySanitized.opportunityEvidence,
+            todayStr = "2026-12-20"
+        )
+        assertEquals(MoneyValidationStage.HYPOTHESIS, legacyEval.stage)
+        assertEquals("Old free-text claim exceeding ten characters", legacyEval.legacyUnverifiedNote)
+
+        val ev = MoneyOpportunityEvidence(
+            id = "mev_1",
+            opportunityId = "v_old",
+            type = MoneyEvidenceType.CUSTOMER_INTERVIEW,
+            observedDateStr = "2026-12-18",
+            sourceChannel = "DM outreach",
+            observationCount = 3,
+            outcome = MoneyEvidenceOutcome.MIXED,
+            note = "3 calls completed; 2 cited turnaround bottleneck.",
+            strength = MoneyEvidenceStrength.OPERATIONAL, // forged
+            isExperiment = true,
+            experimentTitle = "Sample edit test",
+            experimentCriteria = "2 paid pilots in 7 days"
+        )
+        val withEv = MoneyPillarEngine.addOpportunityEvidence(legacySanitized, ev, nowMs = 5000L)
+        val encoded = json.encodeToString(withEv)
+        val decoded = MoneyPillarEngine.sanitizeState(json.decodeFromString<MoneyPillarState>(encoded))
+        val saved = decoded.opportunityEvidence.first()
+        assertEquals("2026-12-18", saved.observedDateStr)
+        assertEquals(3, saved.observationCount)
+        assertEquals(MoneyEvidenceOutcome.MIXED, saved.outcome)
+        assertEquals(MoneyEvidenceStrength.MODERATE, saved.strength) // re-derived
+        assertTrue(saved.isExperiment)
+        assertEquals("Sample edit test", saved.experimentTitle)
+    }
+
+    @Test
+    fun opportunityValidation7_settledSalesSeparatedFromHypotheticalMultiCurrencyRevenue() {
+        val today = "2026-12-20"
+        val v = MoneyVenture(id = "v_rev", name = "Studio")
+        val txs = listOf(
+            MoneyTransaction(id = "t_bdt_ok", dateStr = "2026-12-10", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.INCOME, status = MoneyTxStatus.RECEIVED, amountMinor = 100_000L, currencyCode = "BDT", ventureId = "v_rev"),
+            MoneyTransaction(id = "t_usd_exp", dateStr = "2026-12-12", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.INCOME, status = MoneyTxStatus.EXPECTED, amountMinor = 50_000L, currencyCode = "USD", ventureId = "v_rev"),
+            MoneyTransaction(id = "t_usd_inv", dateStr = "2026-12-13", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.INCOME, status = MoneyTxStatus.INVOICED, amountMinor = 25_000L, currencyCode = "USD", ventureId = "v_rev"),
+            MoneyTransaction(id = "t_cancelled", dateStr = "2026-12-14", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.INCOME, status = MoneyTxStatus.CANCELLED, amountMinor = 999_000L, currencyCode = "BDT", ventureId = "v_rev"),
+            MoneyTransaction(id = "t_personal", dateStr = "2026-12-15", scope = MoneyFinanceScope.PERSONAL, direction = MoneyTxDirection.INCOME, status = MoneyTxStatus.RECEIVED, amountMinor = 500_000L, currencyCode = "BDT", ventureId = "v_rev")
+        )
+        val leads = listOf(
+            MoneyLead(id = "l1", ventureId = "v_rev", name = "Lead", stage = MoneyLeadStage.PROPOSAL_SENT, estimatedValueMinor = 200_000L, currencyCode = "BDT")
+        )
+        val onlyHyp = MoneyPillarEngine.evaluateOpportunityValidation(v, emptyList(), txs.filter { it.id != "t_bdt_ok" }, leads, todayStr = today)
+        assertEquals(MoneyValidationStage.HYPOTHESIS, onlyHyp.stage)
+        assertTrue(onlyHyp.actualRevenueByCurrency.isEmpty())
+        assertEquals(200_000L, onlyHyp.hypotheticalRevenueByCurrency.first { it.currencyCode == "BDT" }.amountMinor)
+        assertEquals(75_000L, onlyHyp.hypotheticalRevenueByCurrency.first { it.currencyCode == "USD" }.amountMinor)
+
+        val withSettled = MoneyPillarEngine.evaluateOpportunityValidation(v, emptyList(), txs, leads, todayStr = today)
+        assertEquals(MoneyValidationStage.OPERATIONALLY_DEMONSTRATED, withSettled.stage)
+        assertEquals(100_000L, withSettled.actualRevenueByCurrency.first { it.currencyCode == "BDT" }.amountMinor)
+        assertEquals(1, withSettled.summary.settledLinkedSalesCount)
+    }
+
+    @Test
+    fun opportunityValidation9And10_stageProgressionEditDeleteAndNoPmfClaim() {
+        val today = "2026-12-20"
+        val v = MoneyVenture(id = "v_prog", name = "Editing Offer")
+        var st = MoneyPillarState(
+            ventures = listOf(v),
+            transactions = listOf(
+                MoneyTransaction(id = "tx_keep", dateStr = "2026-12-10", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.EXPENSE, status = MoneyTxStatus.PAID, amountMinor = 10_000L, currencyCode = "BDT", ventureId = "v_prog")
+            )
+        )
+
+        // Social likes -> RESEARCHING only
+        val likes = MoneyOpportunityEvidence("e_likes", "v_prog", MoneyEvidenceType.SOCIAL_ENGAGEMENT, "2026-12-10", "Shorts", 500, MoneyEvidenceOutcome.POSITIVE, "500 likes on clip")
+        st = MoneyPillarEngine.addOpportunityEvidence(st, likes, 1000L)
+        assertEquals(MoneyValidationStage.RESEARCHING, MoneyPillarEngine.evaluateOpportunityValidation(v, st.opportunityEvidence, todayStr = today).stage)
+
+        // Waitlist signup -> EVIDENCE_COLLECTED only (not purchase/limited test)
+        val wait = MoneyOpportunityEvidence("e_wait", "v_prog", MoneyEvidenceType.WAITLIST_SIGNUP, "2026-12-11", "Landing Page", 1, MoneyEvidenceOutcome.POSITIVE, "1 email opt-in")
+        st = MoneyPillarEngine.addOpportunityEvidence(st, wait, 1100L)
+        assertEquals(MoneyValidationStage.EVIDENCE_COLLECTED, MoneyPillarEngine.evaluateOpportunityValidation(v, st.opportunityEvidence, todayStr = today).stage)
+
+        // 1 positive pilot with count=1 -> TESTING first? Wait: wait+pilot gives 2 total positive obs -> VALIDATED_FOR_LIMITED_TEST!
+        // Single strong record alone without moderate observation stays TESTING.
+        val pilot = MoneyOpportunityEvidence("e_pilot", "v_prog", MoneyEvidenceType.PAID_PILOT, "2026-12-12", "DM", 1, MoneyEvidenceOutcome.POSITIVE, "1 paid trial", isExperiment = true, experimentTitle = "Trial offer")
+        assertEquals(MoneyValidationStage.TESTING, MoneyPillarEngine.evaluateOpportunityValidation(v, listOf(pilot), todayStr = today).stage)
+
+        st = MoneyPillarEngine.addOpportunityEvidence(st, pilot, 1200L)
+        val limitedRes = MoneyPillarEngine.evaluateOpportunityValidation(v, st.opportunityEvidence, todayStr = today)
+        assertEquals(MoneyValidationStage.VALIDATED_FOR_LIMITED_TEST, limitedRes.stage)
+        assertFalse(limitedRes.stage.label.lowercase().contains("product-market fit"))
+
+        // Actual sale -> OPERATIONALLY_DEMONSTRATED
+        val sale = MoneyOpportunityEvidence("e_sale", "v_prog", MoneyEvidenceType.ACTUAL_SALE, "2026-12-15", "Invoice", 1, MoneyEvidenceOutcome.POSITIVE, "Settled retainer")
+        st = MoneyPillarEngine.addOpportunityEvidence(st, sale, 1300L)
+        assertEquals(MoneyValidationStage.OPERATIONALLY_DEMONSTRATED, MoneyPillarEngine.evaluateOpportunityValidation(v, st.opportunityEvidence, todayStr = today).stage)
+
+        // Deleting sale reverts downward safely to VALIDATED_FOR_LIMITED_TEST
+        st = MoneyPillarEngine.deleteOpportunityEvidence(st, "e_sale", 1400L)
+        assertEquals(MoneyValidationStage.VALIDATED_FOR_LIMITED_TEST, MoneyPillarEngine.evaluateOpportunityValidation(v, st.opportunityEvidence, todayStr = today).stage)
+
+        // Editing pilot to invalid date excludes it and drops stage back to EVIDENCE_COLLECTED
+        st = MoneyPillarEngine.updateOpportunityEvidence(st, pilot.copy(observedDateStr = "bad-date"), 1500L)
+        val afterInvalidEdit = MoneyPillarEngine.evaluateOpportunityValidation(v, st.opportunityEvidence, todayStr = today)
+        assertEquals(MoneyValidationStage.EVIDENCE_COLLECTED, afterInvalidEdit.stage)
+        assertEquals(1, afterInvalidEdit.summary.invalidRecords)
+
+        // Deleting venture clears draft evidence while preserving ledger transaction
+        val afterDelVenture = MoneyPillarEngine.deleteVenturePreservingLedger(st, "v_prog", 1600L)
+        assertTrue(afterDelVenture.opportunityEvidence.isEmpty())
+        assertEquals(1, afterDelVenture.transactions.size)
+        assertNull(afterDelVenture.transactions.first().ventureId)
     }
 }

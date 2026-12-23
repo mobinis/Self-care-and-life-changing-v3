@@ -387,7 +387,38 @@ fun SanctuaryViewModel.updateMoneyVentureScorecard(ventureId: String, scorecard:
             }
         )
     }
-    showToast("Opportunity scorecard saved")
+    showToast("Self-rated scorecard saved")
+}
+
+fun SanctuaryViewModel.addMoneyOpportunityEvidence(evidence: MoneyOpportunityEvidence): List<String> {
+    val today = DateTimeUtils.todayStr()
+    val sanitized = MoneyPillarEngine.sanitizeOpportunityEvidence(evidence)
+    val issues = MoneyPillarEngine.validateOpportunityEvidenceRecord(sanitized, today)
+    mutateMoney { m, now -> MoneyPillarEngine.addOpportunityEvidence(m, sanitized, now) }
+    if (issues.isEmpty()) {
+        showToast("Evidence recorded")
+    } else {
+        showToast("Saved with issues — excluded from stage advancement")
+    }
+    return issues
+}
+
+fun SanctuaryViewModel.updateMoneyOpportunityEvidence(evidence: MoneyOpportunityEvidence): List<String> {
+    val today = DateTimeUtils.todayStr()
+    val sanitized = MoneyPillarEngine.sanitizeOpportunityEvidence(evidence)
+    val issues = MoneyPillarEngine.validateOpportunityEvidenceRecord(sanitized, today)
+    mutateMoney { m, now -> MoneyPillarEngine.updateOpportunityEvidence(m, sanitized, now) }
+    if (issues.isEmpty()) {
+        showToast("Evidence updated")
+    } else {
+        showToast("Updated with issues — excluded from stage advancement")
+    }
+    return issues
+}
+
+fun SanctuaryViewModel.deleteMoneyOpportunityEvidence(evidenceId: String) {
+    mutateMoney { m, now -> MoneyPillarEngine.deleteOpportunityEvidence(m, evidenceId, now) }
+    showToast("Evidence record removed")
 }
 
 fun SanctuaryViewModel.updateMoneyVentureOperations(

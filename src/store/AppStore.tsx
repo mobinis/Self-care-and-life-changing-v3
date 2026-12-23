@@ -46,20 +46,25 @@ import {
   sanitizeImportedSnapshot,
 } from '../engines/stateSanitizer';
 import {
+  addOpportunityEvidence,
   attemptSetVentureStatus,
   convertWonLeadToDelivery,
   createLinkedMoneyRoadmapGoal,
   deleteDeliveryPreservingLedger,
+  deleteOpportunityEvidence,
   deleteVenturePreservingLedger,
   evaluateMoneyExercise,
   logCommitmentAsTransaction,
   logDeliveryFeeToLedger,
   normalizeCurrencyCode,
   sanitizeMoneyPillarState,
+  sanitizeOpportunityEvidence,
   saveMoneyConceptToRecall,
   saveProgrammeRetro,
   scheduleMoneyTimeBlockInAppState,
   toggleProgrammeMilestone,
+  updateOpportunityEvidence,
+  validateOpportunityEvidenceRecord,
   type MoneyWipTransitionResult,
 } from '../engines/moneyPillarEngine';
 import {
@@ -109,6 +114,7 @@ import type {
   MoneyForecastInputs,
   MoneyLeadStage,
   MoneyMilestone,
+  MoneyOpportunityEvidence,
   MoneyOpportunityScorecard,
   MoneyPillarState,
   MoneyTabId,
@@ -428,6 +434,11 @@ interface AppContextValue {
     overrideWipWithReason?: string | null
   ) => MoneyWipTransitionResult;
   updateMoneyVentureScorecard: (ventureId: string, patch: Partial<MoneyOpportunityScorecard>) => void;
+  addMoneyOpportunityEvidence: (
+    evidence: Omit<MoneyOpportunityEvidence, 'id' | 'strength' | 'createdAtMs' | 'updatedAtMs'>
+  ) => string[];
+  updateMoneyOpportunityEvidence: (evidence: MoneyOpportunityEvidence) => string[];
+  deleteMoneyOpportunityEvidence: (evidenceId: string) => void;
   updateMoneyVentureOperations: (
     ventureId: string,
     patch: { systemsAndSopNote?: string; delegationNote?: string; weeklyHoursBudget?: number }
@@ -3350,6 +3361,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [mutateMoney]
   );
 
+  const addMoneyOpportunityEvidence: AppContextValue['addMoneyOpportunityEvidence'] = useCallback(
+    (evidence) => {
+      const normalized = sanitizeOpportunityEvidence({
+        ...evidence,
+        id: nextId('mev'),
+      });
+      const issues = validateOpportunityEvidenceRecord(normalized, todayStr());
+      mutateMoney((mp) => addOpportunityEvidence(mp, normalized));
+      showToast(
+        issues.length === 0
+          ? 'Evidence recorded'
+          : 'Saved with issues — excluded from stage advancement'
+      );
+      return issues;
+    },
+    [mutateMoney, nextId, showToast]
+  );
+
+  const updateMoneyOpportunityEvidence: AppContextValue['updateMoneyOpportunityEvidence'] =
+    useCallback(
+      (evidence) => {
+        const normalized = sanitizeOpportunityEvidence(evidence);
+        const issues = validateOpportunityEvidenceRecord(normalized, todayStr());
+        mutateMoney((mp) => updateOpportunityEvidence(mp, normalized));
+        showToast(
+          issues.length === 0
+            ? 'Evidence updated'
+            : 'Updated with issues — excluded from stage advancement'
+        );
+        return issues;
+      },
+      [mutateMoney, showToast]
+    );
+
+  const deleteMoneyOpportunityEvidence: AppContextValue['deleteMoneyOpportunityEvidence'] =
+    useCallback(
+      (evidenceId) => {
+        mutateMoney((mp) => deleteOpportunityEvidence(mp, evidenceId));
+        showToast('Evidence record removed');
+      },
+      [mutateMoney, showToast]
+    );
+
   const updateMoneyVentureOperations: AppContextValue['updateMoneyVentureOperations'] = useCallback(
     (ventureId, patch) => {
       mutateMoney((mp) => ({
@@ -4315,6 +4369,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createMoneyVenture,
         trySetMoneyVentureStatus,
         updateMoneyVentureScorecard,
+        addMoneyOpportunityEvidence,
+        updateMoneyOpportunityEvidence,
+        deleteMoneyOpportunityEvidence,
         updateMoneyVentureOperations,
         deleteMoneyVenturePreservingLedger,
         addMoneyOffer,

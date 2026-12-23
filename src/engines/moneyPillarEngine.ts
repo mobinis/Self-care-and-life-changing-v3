@@ -5,10 +5,14 @@ import type {
   MoneyBudgetCap,
   MoneyClientDelivery,
   MoneyCurrencySpec,
+  MoneyEvidenceOutcome,
+  MoneyEvidenceStrength,
+  MoneyEvidenceType,
   MoneyExerciseAttempt,
   MoneyFinanceScope,
   MoneyForecastInputs,
   MoneyFxReferenceRate,
+  MoneyOpportunityEvidence,
   MoneyOpportunityScorecard,
   MoneyPillarState,
   MoneyProgrammeProgress,
@@ -17,6 +21,7 @@ import type {
   MoneyTransaction,
   MoneyTxStatus,
   MoneyUnitEconomicsInputs,
+  MoneyValidationStage,
   MoneyVenture,
   MoneyVentureStatus,
   RoadmapGoal,
@@ -182,6 +187,7 @@ export function createDefaultMoneyPillarState(): MoneyPillarState {
     budgetCaps: [],
     optInFxRates: [],
     ventures: [],
+    opportunityEvidence: [],
     offers: [],
     leads: [],
     deliveries: [],
@@ -356,6 +362,14 @@ export function sanitizeMoneyPillarState(raw?: Partial<MoneyPillarState> | null)
     budgetCaps: Array.isArray(clean.budgetCaps) ? clean.budgetCaps.filter((b) => !!b && typeof b === 'object') : [],
     optInFxRates: Array.isArray(clean.optInFxRates) ? clean.optInFxRates.filter((r) => !!r && typeof r === 'object') : [],
     ventures,
+    opportunityEvidence: Array.isArray(clean.opportunityEvidence)
+      ? clean.opportunityEvidence
+          .filter(
+            (e): e is MoneyOpportunityEvidence =>
+              !!e && typeof e === 'object' && typeof e.id === 'string'
+          )
+          .map((e) => sanitizeOpportunityEvidence(e))
+      : [],
     offers: Array.isArray(clean.offers) ? clean.offers.filter((o) => !!o && typeof o === 'object') : [],
     leads: Array.isArray(clean.leads) ? clean.leads.filter((l) => !!l && typeof l === 'object') : [],
     deliveries: Array.isArray(clean.deliveries) ? clean.deliveries.filter((d) => !!d && typeof d === 'object') : [],
@@ -846,12 +860,361 @@ export function computeForecast(inputs: MoneyForecastInputs): MoneyForecastMonth
   return rows;
 }
 
+export const MONEY_EVIDENCE_STRENGTH_META: Record<
+  MoneyEvidenceStrength,
+  { rank: number; label: string }
+> = {
+  unverified: { rank: 0, label: 'Unverified Note / Research' },
+  weak: { rank: 1, label: 'Weak Signal' },
+  moderate: { rank: 2, label: 'Observed Customer Signal' },
+  strong: { rank: 3, label: 'Commitment / Pilot' },
+  operational: { rank: 4, label: 'Operational / Paid Result' },
+};
+
+export const MONEY_EVIDENCE_TYPE_META: Record<
+  MoneyEvidenceType,
+  { label: string; strength: MoneyEvidenceStrength; description: string }
+> = {
+  legacy_note: {
+    label: 'Historical Note (Unverified)',
+    strength: 'unverified',
+    description: 'Unstructured note migrated from legacy scorecard; cannot advance validation.',
+  },
+  desk_research: {
+    label: 'Research Activity / Desk Study',
+    strength: 'unverified',
+    description: 'Secondary research, market reading, or competitor notes — not customer demand evidence.',
+  },
+  social_engagement: {
+    label: 'Social Likes / Views / Shares',
+    strength: 'weak',
+    description: 'Attention metric only — does not prove willingness to pay.',
+  },
+  verbal_interest: {
+    label: 'Verbal Interest / Compliment',
+    strength: 'weak',
+    description: "Casual praise or 'sounds cool' — weaker than structured interviews or commitments.",
+  },
+  customer_interview: {
+    label: 'Customer Interview',
+    strength: 'moderate',
+    description: 'Direct structured conversation documenting a real problem or current workaround.',
+  },
+  direct_feedback: {
+    label: 'Direct Customer Feedback',
+    strength: 'moderate',
+    description: 'Specific response from a target user about a prototype, sample, or offer.',
+  },
+  qualified_lead: {
+    label: 'Qualified Lead',
+    strength: 'moderate',
+    description: 'Prospective buyer matching target audience with a stated need and active reply.',
+  },
+  waitlist_signup: {
+    label: 'Waitlist Registration',
+    strength: 'moderate',
+    description: 'Opt-in interest signal — does not prove a purchase.',
+  },
+  letter_of_intent: {
+    label: 'Letter of Intent (LOI)',
+    strength: 'strong',
+    description: 'Written commitment to evaluate or buy under stated terms.',
+  },
+  existing_commitment: {
+    label: 'Existing Commitment',
+    strength: 'strong',
+    description: 'Confirmed schedule, scope agreement, or verbal/written booking with clear terms.',
+  },
+  pre_order: {
+    label: 'Pre-Order / Deposit',
+    strength: 'strong',
+    description: 'Upfront payment or refundable deposit before full delivery.',
+  },
+  paid_pilot: {
+    label: 'Paid Pilot',
+    strength: 'strong',
+    description: 'Time-boxed paid trial testing delivery and real buyer willingness to pay.',
+  },
+  actual_sale: {
+    label: 'Actual Paid Sale',
+    strength: 'operational',
+    description: 'Completed commercial sale with payment received.',
+  },
+  repeat_purchase: {
+    label: 'Repeat Purchase',
+    strength: 'operational',
+    description: 'Returning customer purchasing again after initial delivery.',
+  },
+  retention_usage: {
+    label: 'Retention / Repeated Usage',
+    strength: 'operational',
+    description: 'Observed ongoing usage or active renewal across separate periods.',
+  },
+};
+
+export const MONEY_EVIDENCE_OUTCOME_META: Record<MoneyEvidenceOutcome, { label: string }> = {
+  positive: { label: 'Positive' },
+  mixed: { label: 'Mixed' },
+  negative: { label: 'Negative' },
+  inconclusive: { label: 'Inconclusive' },
+};
+
+export const MONEY_VALIDATION_STAGE_META: Record<
+  MoneyValidationStage,
+  { rank: number; label: string; shortSummary: string; explicitCriteria: string }
+> = {
+  hypothesis: {
+    rank: 0,
+    label: 'Hypothesis',
+    shortSummary: 'No meaningful observed evidence yet.',
+    explicitCriteria:
+      'Default stage. High self-ratings, legacy text notes, and invalid records always stay here.',
+  },
+  researching: {
+    rank: 1,
+    label: 'Researching',
+    shortSummary: 'Research has begun, but evidence is not sufficient.',
+    explicitCriteria:
+      'At least 1 valid research/weak-signal record (or non-positive customer observation) with date, channel, and count >= 1.',
+  },
+  evidence_collected: {
+    rank: 2,
+    label: 'Evidence collected',
+    shortSummary: 'Relevant customer observations have been recorded.',
+    explicitCriteria:
+      'At least 1 valid positive customer observation (interview, direct feedback, qualified lead, or waitlist).',
+  },
+  testing: {
+    rank: 3,
+    label: 'Testing',
+    shortSummary: 'A real-world experiment is underway.',
+    explicitCriteria:
+      'At least 1 valid structured experiment record or commitment/pilot record not yet meeting limited-test criteria.',
+  },
+  validated_for_limited_test: {
+    rank: 4,
+    label: 'Validated for a limited test',
+    shortSummary: 'Meets documented criteria for a small operational test (not product-market fit).',
+    explicitCriteria:
+      'At least 1 valid positive commitment/pilot/pre-order/commercial record AND >= 2 total positive customer/commitment observations.',
+  },
+  operationally_demonstrated: {
+    rank: 5,
+    label: 'Operationally demonstrated',
+    shortSummary: 'Actual delivery or commercial outcomes have been observed (not proof of product-market fit).',
+    explicitCriteria:
+      'At least 1 valid positive operational record (actual sale, repeat purchase, retention) or settled business income transaction.',
+  },
+};
+
+export const ALL_MONEY_EVIDENCE_TYPES = Object.keys(MONEY_EVIDENCE_TYPE_META) as MoneyEvidenceType[];
+export const ALL_MONEY_EVIDENCE_OUTCOMES: MoneyEvidenceOutcome[] = [
+  'positive',
+  'mixed',
+  'negative',
+  'inconclusive',
+];
+export const ALL_MONEY_VALIDATION_STAGES: MoneyValidationStage[] = [
+  'hypothesis',
+  'researching',
+  'evidence_collected',
+  'testing',
+  'validated_for_limited_test',
+  'operationally_demonstrated',
+];
+
+const ISO_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Strictly validates a real calendar ISO date string (YYYY-MM-DD).
+ * Rejects impossible dates like 2026-02-31 and rejects future dates when todayStr is supplied.
+ */
+export function isValidObservedIsoDate(dateStr: string, todayStr?: string | null): boolean {
+  const trimmed = (dateStr ?? '').trim();
+  const match = ISO_DATE_REGEX.exec(trimmed);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() + 1 !== month ||
+    dt.getUTCDate() !== day
+  ) {
+    return false;
+  }
+  if (todayStr && ISO_DATE_REGEX.test(todayStr.trim()) && trimmed > todayStr.trim()) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Strictly allows only http:// or https:// absolute URLs with a non-empty host
+ * and no whitespace or ASCII control characters.
+ */
+export function isSafeHttpUrl(raw: string): boolean {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return false;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const code = trimmed.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f) return false;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const proto = parsed.protocol.toLowerCase();
+    return (proto === 'http:' || proto === 'https:') && parsed.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+function normalizeEvidenceType(raw: unknown): MoneyEvidenceType {
+  if (typeof raw === 'string' && raw in MONEY_EVIDENCE_TYPE_META) {
+    return raw as MoneyEvidenceType;
+  }
+  return 'legacy_note';
+}
+
+function normalizeEvidenceOutcome(raw: unknown): MoneyEvidenceOutcome {
+  if (raw === 'positive' || raw === 'mixed' || raw === 'negative' || raw === 'inconclusive') {
+    return raw;
+  }
+  return 'inconclusive';
+}
+
+/**
+ * Always re-derives `strength` from `type` so tampered payloads cannot forge higher strength.
+ * Invalid fields are preserved so validation surfaces them honestly instead of hiding them.
+ */
+export function sanitizeOpportunityEvidence(ev: Partial<MoneyOpportunityEvidence> & { id: string }): MoneyOpportunityEvidence {
+  const type = normalizeEvidenceType(ev.type);
+  const rawCount = typeof ev.observationCount === 'number' ? ev.observationCount : Number(ev.observationCount);
+  const observationCount = Number.isFinite(rawCount) ? Math.trunc(rawCount) : 0;
+  return {
+    id: ev.id.trim(),
+    opportunityId: typeof ev.opportunityId === 'string' ? ev.opportunityId.trim() : '',
+    type,
+    observedDateStr: typeof ev.observedDateStr === 'string' ? ev.observedDateStr.trim() : '',
+    sourceChannel: typeof ev.sourceChannel === 'string' ? ev.sourceChannel.trim() : '',
+    observationCount,
+    outcome: normalizeEvidenceOutcome(ev.outcome),
+    note: typeof ev.note === 'string' ? ev.note.trim() : '',
+    strength: MONEY_EVIDENCE_TYPE_META[type].strength,
+    supportingLink: typeof ev.supportingLink === 'string' ? ev.supportingLink.trim() : '',
+    isExperiment: Boolean(ev.isExperiment),
+    experimentTitle: typeof ev.experimentTitle === 'string' ? ev.experimentTitle.trim() : '',
+    experimentCriteria: typeof ev.experimentCriteria === 'string' ? ev.experimentCriteria.trim() : '',
+    linkedTransactionId:
+      typeof ev.linkedTransactionId === 'string' && ev.linkedTransactionId.trim().length > 0
+        ? ev.linkedTransactionId.trim()
+        : null,
+    createdAtMs: Number.isFinite(ev.createdAtMs) ? Number(ev.createdAtMs) : 0,
+    updatedAtMs: Number.isFinite(ev.updatedAtMs) ? Number(ev.updatedAtMs) : 0,
+  };
+}
+
+/**
+ * Validates a single structured evidence record and returns explicit issue descriptions.
+ * Records with any non-empty issue list are preserved for inspection but NEVER advance validation stage.
+ */
+export function validateOpportunityEvidenceRecord(
+  ev: MoneyOpportunityEvidence,
+  todayStr?: string | null
+): string[] {
+  const reasons: string[] = [];
+  if (!ev.opportunityId.trim()) {
+    reasons.push('Missing opportunity ID.');
+  }
+  const dateRaw = (ev.observedDateStr ?? '').trim();
+  if (!dateRaw) {
+    reasons.push('Missing observation date (expected YYYY-MM-DD).');
+  } else if (!ISO_DATE_REGEX.test(dateRaw)) {
+    reasons.push('Observation date must be valid ISO format YYYY-MM-DD.');
+  } else if (!isValidObservedIsoDate(dateRaw, null)) {
+    reasons.push('Observation date is not a real calendar date.');
+  } else if (!isValidObservedIsoDate(dateRaw, todayStr)) {
+    reasons.push('Observation date cannot be in the future.');
+  }
+  if (!ev.sourceChannel.trim()) {
+    reasons.push('Missing source or channel.');
+  }
+  if (
+    !Number.isFinite(ev.observationCount) ||
+    ev.observationCount < 1 ||
+    ev.observationCount > 1_000_000
+  ) {
+    reasons.push('Observation count must be between 1 and 1,000,000.');
+  }
+  if (!ev.note.trim() && !(ev.experimentTitle ?? '').trim()) {
+    reasons.push('Provide a concise observation note or experiment title.');
+  }
+  const link = (ev.supportingLink ?? '').trim();
+  if (link.length > 0 && !isSafeHttpUrl(link)) {
+    reasons.push('Supporting link must be a valid http:// or https:// URL.');
+  }
+  return reasons;
+}
+
+export interface MoneyCurrencyAmount {
+  currencyCode: string;
+  amountMinor: number;
+}
+
+export interface MoneyOpportunityEvidenceIssue {
+  evidenceId: string;
+  reasons: string[];
+}
+
+export interface MoneyOpportunityEvidenceSummary {
+  totalRecords: number;
+  validRecords: number;
+  invalidRecords: number;
+  unverifiedOrResearchCount: number;
+  weakSignalCount: number;
+  moderateCustomerCount: number;
+  strongCommitmentCount: number;
+  operationalRecordCount: number;
+  positiveCustomerObservations: number;
+  experimentCount: number;
+  settledLinkedSalesCount: number;
+  hasLegacyUnverifiedNote: boolean;
+}
+
+export interface MoneyOpportunityValidationResult {
+  opportunityId: string;
+  selfRatedScore: number;
+  selfRatedBand: string;
+  selfRatedDemandRating: number;
+  stage: MoneyValidationStage;
+  stageCriteriaMet: string;
+  summary: MoneyOpportunityEvidenceSummary;
+  validEvidence: MoneyOpportunityEvidence[];
+  invalidEvidenceIssues: MoneyOpportunityEvidenceIssue[];
+  legacyUnverifiedNote: string;
+  actualRevenueByCurrency: MoneyCurrencyAmount[];
+  hypotheticalRevenueByCurrency: MoneyCurrencyAmount[];
+  latestExperiment: MoneyOpportunityEvidence | null;
+  latestOutcomeSummary: string;
+  missingEvidence: string[];
+  nextValidationAction: string;
+  confidenceLimitations: string[];
+  recommendation: string;
+}
+
 export interface MoneyOpportunityScoreResult {
   totalScore: number;
   tierLabel: string;
   recommendation: string;
 }
 
+/**
+ * Weighted self-rated opportunity rubric ONLY.
+ * Text notes (including legacy evidenceNote) NEVER validate market demand or promote an opportunity.
+ * Use `evaluateOpportunityValidation` for structured evidence and validation stage evaluation.
+ */
 export function scoreOpportunity(card: MoneyOpportunityScorecard): MoneyOpportunityScoreResult {
   const prob = Math.max(1, Math.min(5, Math.round(card.problemClarity)));
   const demand = Math.max(1, Math.min(5, Math.round(card.demandEvidence)));
@@ -862,40 +1225,392 @@ export function scoreOpportunity(card: MoneyOpportunityScorecard): MoneyOpportun
   const weighted = prob * 15 + demand * 25 + fit * 15 + time * 15 + riskSafety * 15 + margin * 15;
   const totalScore = Math.max(0, Math.min(100, Math.round(weighted / 5)));
 
-  const hasObservedEvidence = (card.evidenceNote ?? '').trim().length >= 10;
   if (demand <= 2) {
     return {
       totalScore,
-      tierLabel: 'Unvalidated',
-      recommendation: 'Gather real buyer evidence before investing heavy time or money.',
-    };
-  }
-  if (!hasObservedEvidence) {
-    return {
-      totalScore,
-      tierLabel: 'Unvalidated / Self-Rated',
-      recommendation:
-        'Self-rated scores alone do not validate demand. Record concrete observed evidence (interviews, pre-orders, or paid pilots) before committing.',
-    };
-  }
-  if (totalScore >= 78) {
-    return {
-      totalScore,
-      tierLabel: 'Strong Candidate',
-      recommendation: 'Run a small time-boxed pilot with clear success/stop criteria.',
-    };
-  }
-  if (totalScore >= 58) {
-    return {
-      totalScore,
-      tierLabel: 'Worth Testing',
-      recommendation: 'Keep in Validating with one cheap experiment to de-risk the lowest score.',
+      tierLabel: 'Hypothesis (Low Demand Rating)',
+      recommendation: `Self-rated attractiveness is ${totalScore}/100, not validated demand. Log structured customer evidence before investing heavy time or money.`,
     };
   }
   return {
     totalScore,
-    tierLabel: 'Hold / Rethink',
-    recommendation: 'Park in Evaluating — current fit, risk, or evidence looks too weak.',
+    tierLabel: 'Hypothesis (Self-Rated)',
+    recommendation: `Self-rated attractiveness is ${totalScore}/100. Written notes and ratings alone do not verify buyer demand; log structured customer evidence, experiments, or settled sales.`,
+  };
+}
+
+/**
+ * Evaluates an opportunity's validation stage honestly by separating:
+ * 1) Self-rated attractiveness score (rubric only)
+ * 2) Legacy unstructured note (preserved as unverified, NEVER advances stage)
+ * 3) Structured validated evidence records (invalid records surfaced, NEVER advance stage)
+ * 4) Real-world experiments
+ * 5) Settled business income transactions vs expected/invoiced/pipeline hypothetical revenue (read-only)
+ *
+ * Never claims product-market fit.
+ */
+export function evaluateOpportunityValidation(
+  venture: MoneyVenture,
+  allEvidence: MoneyOpportunityEvidence[],
+  transactions: MoneyTransaction[] = [],
+  leads: MoneyPillarState['leads'] = [],
+  deliveries: MoneyClientDelivery[] = [],
+  todayStr?: string | null
+): MoneyOpportunityValidationResult {
+  const selfScore = scoreOpportunity(venture.scorecard);
+  const selfBand =
+    selfScore.totalScore >= 78
+      ? 'High Self-Rated Attractiveness'
+      : selfScore.totalScore >= 58
+        ? 'Moderate Self-Rated Attractiveness'
+        : 'Low Self-Rated Attractiveness';
+  const legacyNote = (venture.scorecard.evidenceNote ?? '').trim();
+  const hasLegacyNote = legacyNote.length > 0;
+
+  const oppEvidence = allEvidence
+    .filter((e) => (e.opportunityId ?? '').trim() === venture.id)
+    .map((e) => sanitizeOpportunityEvidence(e));
+
+  const validEvidence: MoneyOpportunityEvidence[] = [];
+  const invalidEvidenceIssues: MoneyOpportunityEvidenceIssue[] = [];
+  for (const ev of oppEvidence) {
+    const reasons = validateOpportunityEvidenceRecord(ev, todayStr);
+    if (reasons.length === 0) {
+      validEvidence.push(ev);
+    } else {
+      invalidEvidenceIssues.push({ evidenceId: ev.id, reasons });
+    }
+  }
+
+  // Read-only ledger inspection: strictly separate settled business income from hypothetical revenue
+  const actualByCurr = new Map<string, number>();
+  const hypotheticalByCurr = new Map<string, number>();
+  const settledTxIds = new Set<string>();
+
+  for (const tx of transactions) {
+    if (tx.ventureId !== venture.id) continue;
+    if (tx.scope !== 'business' || tx.direction !== 'income') continue;
+    if (tx.status === 'cancelled') continue;
+    const amt = Math.abs(clampSafeInt(tx.amountMinor));
+    if (amt <= 0) continue;
+    const curr = normalizeCurrencyCode(tx.currencyCode);
+    const isSettled =
+      (tx.status === 'received' || tx.status === 'paid') &&
+      isValidObservedIsoDate(tx.dateStr, todayStr);
+    if (isSettled) {
+      settledTxIds.add(tx.id);
+      actualByCurr.set(curr, safeAdd(actualByCurr.get(curr) ?? 0, amt));
+    } else {
+      hypotheticalByCurr.set(curr, safeAdd(hypotheticalByCurr.get(curr) ?? 0, amt));
+    }
+  }
+
+  for (const lead of leads) {
+    if (lead.ventureId !== venture.id) continue;
+    if (lead.stage === 'lost') continue;
+    const amt = Math.max(0, clampSafeInt(lead.estimatedValueMinor));
+    if (amt <= 0) continue;
+    const curr = normalizeCurrencyCode(lead.currencyCode);
+    hypotheticalByCurr.set(curr, safeAdd(hypotheticalByCurr.get(curr) ?? 0, amt));
+  }
+
+  const deliveriesWithSettledTx = new Set(
+    transactions
+      .filter(
+        (tx) =>
+          tx.ventureId === venture.id &&
+          tx.deliveryId &&
+          (tx.status === 'received' || tx.status === 'paid')
+      )
+      .map((tx) => tx.deliveryId as string)
+  );
+  for (const del of deliveries) {
+    if (del.ventureId !== venture.id) continue;
+    if (del.status === 'cancelled') continue;
+    if (deliveriesWithSettledTx.has(del.id)) continue;
+    const amt = Math.max(0, clampSafeInt(del.agreedFeeMinor));
+    if (amt <= 0) continue;
+    const curr = normalizeCurrencyCode(del.currencyCode);
+    hypotheticalByCurr.set(curr, safeAdd(hypotheticalByCurr.get(curr) ?? 0, amt));
+  }
+
+  const actualRevenueByCurrency: MoneyCurrencyAmount[] = Array.from(actualByCurr.entries()).map(
+    ([currencyCode, amountMinor]) => ({ currencyCode, amountMinor })
+  );
+  const hypotheticalRevenueByCurrency: MoneyCurrencyAmount[] = Array.from(
+    hypotheticalByCurr.entries()
+  ).map(([currencyCode, amountMinor]) => ({ currencyCode, amountMinor }));
+
+  const hasUnlinkedOperationalPositive = validEvidence.some(
+    (ev) =>
+      ev.strength === 'operational' &&
+      ev.outcome === 'positive' &&
+      (!ev.linkedTransactionId || !settledTxIds.has(ev.linkedTransactionId))
+  );
+  const hasOperationalEvidence =
+    hasUnlinkedOperationalPositive ||
+    settledTxIds.size > 0 ||
+    validEvidence.some((ev) => ev.strength === 'operational' && ev.outcome === 'positive');
+
+  const unverifiedOrResearchCount = validEvidence.filter((e) => e.strength === 'unverified').length;
+  const weakSignalCount = validEvidence.filter((e) => e.strength === 'weak').length;
+  const moderateCustomerCount = validEvidence.filter((e) => e.strength === 'moderate').length;
+  const strongCommitmentCount = validEvidence.filter((e) => e.strength === 'strong').length;
+  const operationalRecordCount = validEvidence.filter((e) => e.strength === 'operational').length;
+
+  const positiveCustomerObservations = validEvidence
+    .filter(
+      (e) =>
+        e.outcome === 'positive' &&
+        MONEY_EVIDENCE_STRENGTH_META[e.strength].rank >= MONEY_EVIDENCE_STRENGTH_META.moderate.rank
+    )
+    .reduce((acc, e) => acc + Math.max(1, e.observationCount), 0);
+
+  const byRecent = [...validEvidence].sort((a, b) => {
+    if (a.observedDateStr !== b.observedDateStr) {
+      return b.observedDateStr.localeCompare(a.observedDateStr);
+    }
+    return b.updatedAtMs - a.updatedAtMs;
+  });
+  const experiments = byRecent.filter((e) => Boolean(e.isExperiment));
+  const latestExperiment = experiments[0] ?? null;
+  const latestValid = byRecent[0] ?? null;
+
+  const hasPositiveStrongOrHigher = validEvidence.some(
+    (e) =>
+      e.outcome === 'positive' &&
+      MONEY_EVIDENCE_STRENGTH_META[e.strength].rank >= MONEY_EVIDENCE_STRENGTH_META.strong.rank
+  );
+  const hasPositiveModerate = validEvidence.some(
+    (e) => e.outcome === 'positive' && e.strength === 'moderate'
+  );
+  const hasAnyValidStrongOrHigher = validEvidence.some(
+    (e) => MONEY_EVIDENCE_STRENGTH_META[e.strength].rank >= MONEY_EVIDENCE_STRENGTH_META.strong.rank
+  );
+  const hasResearchOrWeakOrNonPositiveObs = validEvidence.some(
+    (e) =>
+      e.type === 'desk_research' ||
+      e.type === 'social_engagement' ||
+      e.type === 'verbal_interest' ||
+      (MONEY_EVIDENCE_STRENGTH_META[e.strength].rank >= MONEY_EVIDENCE_STRENGTH_META.moderate.rank &&
+        e.outcome !== 'positive')
+  );
+
+  let stage: MoneyValidationStage = 'hypothesis';
+  if (hasOperationalEvidence) {
+    stage = 'operationally_demonstrated';
+  } else if (hasPositiveStrongOrHigher && positiveCustomerObservations >= 2) {
+    stage = 'validated_for_limited_test';
+  } else if (experiments.length > 0 || hasAnyValidStrongOrHigher) {
+    stage = 'testing';
+  } else if (hasPositiveModerate) {
+    stage = 'evidence_collected';
+  } else if (hasResearchOrWeakOrNonPositiveObs) {
+    stage = 'researching';
+  }
+
+  const stageMeta = MONEY_VALIDATION_STAGE_META[stage];
+
+  const missingEvidence: string[] = [];
+  if (stageMeta.rank < MONEY_VALIDATION_STAGE_META.researching.rank) {
+    missingEvidence.push(
+      'Structured desk research or initial problem-discovery activity with date and source.'
+    );
+  }
+  if (
+    moderateCustomerCount === 0 &&
+    strongCommitmentCount === 0 &&
+    operationalRecordCount === 0 &&
+    settledTxIds.size === 0
+  ) {
+    missingEvidence.push(
+      'Direct positive customer observation (interview, direct feedback, qualified lead, or waitlist).'
+    );
+  }
+  if (experiments.length === 0) {
+    missingEvidence.push('A defined real-world experiment with explicit success/stop criteria.');
+  }
+  if (!hasPositiveStrongOrHigher) {
+    missingEvidence.push('Commitment proof (LOI, existing commitment, pre-order, or paid pilot).');
+  } else if (positiveCustomerObservations < 2) {
+    missingEvidence.push(
+      'At least 2 total positive customer/commitment observations to reduce single-sample bias.'
+    );
+  }
+  if (!hasOperationalEvidence) {
+    missingEvidence.push(
+      'Observed operational result (settled business sale, repeat purchase, or retention/usage).'
+    );
+  }
+
+  const confidenceLimitations: string[] = [
+    'Validation stage never claims product-market fit; it tracks documented evidence strength only.',
+    `Self-rated attractiveness (${selfScore.totalScore}/100) reflects belief and fit, not verified market demand.`,
+  ];
+  if (hasLegacyNote) {
+    confidenceLimitations.push(
+      'Legacy evidence note is preserved as unverified history and does not advance validation.'
+    );
+  }
+  if (invalidEvidenceIssues.length > 0) {
+    confidenceLimitations.push(
+      `${invalidEvidenceIssues.length} evidence record(s) have validation issues and are excluded from stage progression.`
+    );
+  }
+  if (weakSignalCount > 0 && positiveCustomerObservations === 0) {
+    confidenceLimitations.push(
+      'Social engagement and verbal interest do not establish willingness to pay.'
+    );
+  }
+  if (hypotheticalRevenueByCurrency.length > 0 && actualRevenueByCurrency.length === 0) {
+    confidenceLimitations.push(
+      'Expected/invoiced amounts and lead estimates are hypothetical and do not count as actual sales.'
+    );
+  }
+  if (
+    validEvidence.some((e) => e.type === 'waitlist_signup') &&
+    !hasPositiveStrongOrHigher &&
+    !hasOperationalEvidence
+  ) {
+    confidenceLimitations.push('Waitlist signups show opt-in interest, not proven purchase intent.');
+  }
+
+  let nextValidationAction: string;
+  let recommendation: string;
+  switch (stage) {
+    case 'hypothesis':
+      nextValidationAction =
+        'Run 2–3 structured buyer problem interviews and log dated observations (source, count, outcome).';
+      recommendation = `Treat this as a hypothesis (${selfBand}, ${selfScore.totalScore}/100). Gather real evidence before spending heavily.`;
+      break;
+    case 'researching':
+      nextValidationAction =
+        'Convert desk research or weak signals into at least 1 direct customer interview or offer test.';
+      recommendation =
+        'Early research only — do not treat likes, views, or verbal compliments as buyer demand.';
+      break;
+    case 'evidence_collected':
+      nextValidationAction =
+        'Design a small time-boxed real-world experiment with explicit success and stop criteria.';
+      recommendation =
+        'Customer signals exist, but willingness to pay is still unproven. Test with a bounded offer.';
+      break;
+    case 'testing':
+      nextValidationAction =
+        'Record experiment outcome and test real commitment (LOI, deposit/pre-order, or paid pilot).';
+      recommendation =
+        'Active experiment stage — gather stronger commitment before expanding scope or hours.';
+      break;
+    case 'validated_for_limited_test':
+      nextValidationAction =
+        'Run a limited delivery test and record settled payment or repeat-usage outcome in Ledger.';
+      recommendation =
+        'Meets criteria for a limited operational test only — keep downside capped and verify delivery.';
+      break;
+    case 'operationally_demonstrated':
+      nextValidationAction =
+        'Track retention, repeat purchases, fulfillment margin, and hidden hours before scaling.';
+      recommendation =
+        'Real operational outcomes observed — verify repeatability and unit margin before scaling.';
+      break;
+  }
+
+  let latestOutcomeSummary = 'No valid observation recorded yet.';
+  if (latestExperiment) {
+    const title =
+      latestExperiment.experimentTitle?.trim() || MONEY_EVIDENCE_TYPE_META[latestExperiment.type].label;
+    latestOutcomeSummary = `${title} — ${MONEY_EVIDENCE_OUTCOME_META[latestExperiment.outcome].label} (${latestExperiment.observedDateStr})`;
+  } else if (latestValid) {
+    latestOutcomeSummary = `${MONEY_EVIDENCE_TYPE_META[latestValid.type].label} — ${MONEY_EVIDENCE_OUTCOME_META[latestValid.outcome].label} (${latestValid.observedDateStr})`;
+  } else if (settledTxIds.size > 0) {
+    latestOutcomeSummary = `${settledTxIds.size} settled business income transaction(s) recorded in Ledger.`;
+  }
+
+  return {
+    opportunityId: venture.id,
+    selfRatedScore: selfScore.totalScore,
+    selfRatedBand: selfBand,
+    selfRatedDemandRating: Math.max(1, Math.min(5, Math.round(venture.scorecard.demandEvidence))),
+    stage,
+    stageCriteriaMet: stageMeta.explicitCriteria,
+    summary: {
+      totalRecords: oppEvidence.length,
+      validRecords: validEvidence.length,
+      invalidRecords: invalidEvidenceIssues.length,
+      unverifiedOrResearchCount,
+      weakSignalCount,
+      moderateCustomerCount,
+      strongCommitmentCount,
+      operationalRecordCount,
+      positiveCustomerObservations,
+      experimentCount: experiments.length,
+      settledLinkedSalesCount: settledTxIds.size,
+      hasLegacyUnverifiedNote: hasLegacyNote,
+    },
+    validEvidence: byRecent,
+    invalidEvidenceIssues,
+    legacyUnverifiedNote: legacyNote,
+    actualRevenueByCurrency,
+    hypotheticalRevenueByCurrency,
+    latestExperiment,
+    latestOutcomeSummary,
+    missingEvidence,
+    nextValidationAction,
+    confidenceLimitations,
+    recommendation,
+  };
+}
+
+export function addOpportunityEvidence(
+  state: MoneyPillarState,
+  evidence: Omit<MoneyOpportunityEvidence, 'id' | 'strength' | 'createdAtMs' | 'updatedAtMs'> & {
+    id?: string;
+    strength?: MoneyEvidenceStrength;
+    createdAtMs?: number;
+    updatedAtMs?: number;
+  },
+  nowMs = Date.now()
+): MoneyPillarState {
+  const clean = sanitizeMoneyPillarState(state);
+  const normalized = sanitizeOpportunityEvidence({
+    ...evidence,
+    id: evidence.id?.trim() || nextMoneyId('mev', nowMs),
+    createdAtMs: evidence.createdAtMs && evidence.createdAtMs > 0 ? evidence.createdAtMs : nowMs,
+    updatedAtMs: nowMs,
+  });
+  return {
+    ...clean,
+    opportunityEvidence: [normalized, ...(clean.opportunityEvidence ?? [])],
+    lastUpdatedMs: nowMs,
+  };
+}
+
+export function updateOpportunityEvidence(
+  state: MoneyPillarState,
+  evidence: MoneyOpportunityEvidence,
+  nowMs = Date.now()
+): MoneyPillarState {
+  const clean = sanitizeMoneyPillarState(state);
+  const normalized = sanitizeOpportunityEvidence({ ...evidence, updatedAtMs: nowMs });
+  return {
+    ...clean,
+    opportunityEvidence: (clean.opportunityEvidence ?? []).map((e) =>
+      e.id === normalized.id ? normalized : e
+    ),
+    lastUpdatedMs: nowMs,
+  };
+}
+
+export function deleteOpportunityEvidence(
+  state: MoneyPillarState,
+  evidenceId: string,
+  nowMs = Date.now()
+): MoneyPillarState {
+  const clean = sanitizeMoneyPillarState(state);
+  return {
+    ...clean,
+    opportunityEvidence: (clean.opportunityEvidence ?? []).filter((e) => e.id !== evidenceId),
+    lastUpdatedMs: nowMs,
   };
 }
 
@@ -978,6 +1693,7 @@ export function deleteVenturePreservingLedger(
   return {
     ...clean,
     ventures: remainingVentures,
+    opportunityEvidence: (clean.opportunityEvidence ?? []).filter((e) => e.opportunityId !== ventureId),
     offers: clean.offers.filter((o) => o.ventureId !== ventureId),
     leads: clean.leads.filter((l) => l.ventureId !== ventureId),
     deliveries: clean.deliveries.filter((d) => d.ventureId !== ventureId),
@@ -1309,6 +2025,7 @@ export function repairMoneyReferentialIntegrity(appState: AppState): AppState {
   const accountIds = new Set(raw.accounts.map((a) => a.id));
   const ventureIds = new Set(raw.ventures.map((v) => v.id));
   const deliveryIds = new Set(raw.deliveries.map((d) => d.id));
+  const txIds = new Set(raw.transactions.map((t) => t.id));
 
   return {
     ...appState,
@@ -1344,6 +2061,15 @@ export function repairMoneyReferentialIntegrity(appState: AppState): AppState {
         ventureId: tx.ventureId && ventureIds.has(tx.ventureId) ? tx.ventureId : null,
         deliveryId: tx.deliveryId && deliveryIds.has(tx.deliveryId) ? tx.deliveryId : null,
       })),
+      opportunityEvidence: (raw.opportunityEvidence ?? []).map((ev) =>
+        sanitizeOpportunityEvidence({
+          ...ev,
+          linkedTransactionId:
+            ev.linkedTransactionId && txIds.has(ev.linkedTransactionId)
+              ? ev.linkedTransactionId
+              : null,
+        })
+      ),
     },
   };
 }

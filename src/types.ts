@@ -913,13 +913,74 @@ export interface MoneyBudgetCap {
   note: string;
 }
 
+export type MoneyEvidenceStrength =
+  | 'unverified'
+  | 'weak'
+  | 'moderate'
+  | 'strong'
+  | 'operational';
+
+export type MoneyEvidenceType =
+  | 'legacy_note'
+  | 'desk_research'
+  | 'social_engagement'
+  | 'verbal_interest'
+  | 'customer_interview'
+  | 'direct_feedback'
+  | 'qualified_lead'
+  | 'waitlist_signup'
+  | 'letter_of_intent'
+  | 'existing_commitment'
+  | 'pre_order'
+  | 'paid_pilot'
+  | 'actual_sale'
+  | 'repeat_purchase'
+  | 'retention_usage';
+
+export type MoneyEvidenceOutcome = 'positive' | 'mixed' | 'negative' | 'inconclusive';
+
+export type MoneyValidationStage =
+  | 'hypothesis'
+  | 'researching'
+  | 'evidence_collected'
+  | 'testing'
+  | 'validated_for_limited_test'
+  | 'operationally_demonstrated';
+
+/**
+ * Structured, privacy-minimal validation evidence linked to a MoneyVenture opportunity.
+ * Avoid storing third-party personal data (emails, phone numbers, home addresses, full names).
+ */
+export interface MoneyOpportunityEvidence {
+  id: string;
+  opportunityId: string;
+  type: MoneyEvidenceType;
+  observedDateStr: string;
+  sourceChannel: string;
+  observationCount: number;
+  outcome: MoneyEvidenceOutcome;
+  note: string;
+  /** Always re-derived from `type` on sanitize/evaluation to prevent tampering. */
+  strength: MoneyEvidenceStrength;
+  supportingLink?: string;
+  isExperiment?: boolean;
+  experimentTitle?: string;
+  experimentCriteria?: string;
+  linkedTransactionId?: string | null;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
 export interface MoneyOpportunityScorecard {
+  /** Self-rated 1..5 attractiveness rating (does NOT validate market demand alone). */
   problemClarity: number;
+  /** Self-rated 1..5 estimate (does NOT validate market demand alone). */
   demandEvidence: number;
   skillFit: number;
   timeFeasibility: number;
   capitalRiskSafety: number;
   marginPotential: number;
+  /** Legacy unstructured note preserved as unverified history; never advances stage. */
   evidenceNote: string;
   biggestRisk: string;
   nextValidationTest: string;
@@ -1124,6 +1185,7 @@ export interface MoneyPillarState {
   budgetCaps: MoneyBudgetCap[];
   optInFxRates: MoneyFxReferenceRate[];
   ventures: MoneyVenture[];
+  opportunityEvidence?: MoneyOpportunityEvidence[];
   offers: MoneyOffer[];
   leads: MoneyLead[];
   deliveries: MoneyClientDelivery[];

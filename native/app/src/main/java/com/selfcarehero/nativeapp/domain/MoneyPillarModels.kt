@@ -329,14 +329,206 @@ data class MoneyBudgetCap(
 )
 
 @Serializable
+enum class MoneyEvidenceStrength(val rank: Int, val id: String, val label: String) {
+    UNVERIFIED(0, "unverified", "Unverified Note / Research"),
+    WEAK(1, "weak", "Weak Signal"),
+    MODERATE(2, "moderate", "Observed Customer Signal"),
+    STRONG(3, "strong", "Commitment / Pilot"),
+    OPERATIONAL(4, "operational", "Operational / Paid Result")
+}
+
+@Serializable
+enum class MoneyEvidenceType(
+    val id: String,
+    val label: String,
+    val strength: MoneyEvidenceStrength,
+    val description: String
+) {
+    LEGACY_NOTE(
+        "legacy_note",
+        "Historical Note (Unverified)",
+        MoneyEvidenceStrength.UNVERIFIED,
+        "Unstructured note migrated from legacy scorecard; cannot advance validation."
+    ),
+    DESK_RESEARCH(
+        "desk_research",
+        "Research Activity / Desk Study",
+        MoneyEvidenceStrength.UNVERIFIED,
+        "Secondary research, market reading, or competitor notes — not customer demand evidence."
+    ),
+    SOCIAL_ENGAGEMENT(
+        "social_engagement",
+        "Social Likes / Views / Shares",
+        MoneyEvidenceStrength.WEAK,
+        "Attention metric only — does not prove willingness to pay."
+    ),
+    VERBAL_INTEREST(
+        "verbal_interest",
+        "Verbal Interest / Compliment",
+        MoneyEvidenceStrength.WEAK,
+        "Casual praise or 'sounds cool' — weaker than structured interviews or commitments."
+    ),
+    CUSTOMER_INTERVIEW(
+        "customer_interview",
+        "Customer Interview",
+        MoneyEvidenceStrength.MODERATE,
+        "Direct structured conversation documenting a real problem or current workaround."
+    ),
+    DIRECT_FEEDBACK(
+        "direct_feedback",
+        "Direct Customer Feedback",
+        MoneyEvidenceStrength.MODERATE,
+        "Specific response from a target user about a prototype, sample, or offer."
+    ),
+    QUALIFIED_LEAD(
+        "qualified_lead",
+        "Qualified Lead",
+        MoneyEvidenceStrength.MODERATE,
+        "Prospective buyer matching target audience with a stated need and active reply."
+    ),
+    WAITLIST_SIGNUP(
+        "waitlist_signup",
+        "Waitlist Registration",
+        MoneyEvidenceStrength.MODERATE,
+        "Opt-in interest signal — does not prove a purchase."
+    ),
+    LETTER_OF_INTENT(
+        "letter_of_intent",
+        "Letter of Intent (LOI)",
+        MoneyEvidenceStrength.STRONG,
+        "Written commitment to evaluate or buy under stated terms."
+    ),
+    EXISTING_COMMITMENT(
+        "existing_commitment",
+        "Existing Commitment",
+        MoneyEvidenceStrength.STRONG,
+        "Confirmed schedule, scope agreement, or verbal/written booking with clear terms."
+    ),
+    PRE_ORDER(
+        "pre_order",
+        "Pre-Order / Deposit",
+        MoneyEvidenceStrength.STRONG,
+        "Upfront payment or refundable deposit before full delivery."
+    ),
+    PAID_PILOT(
+        "paid_pilot",
+        "Paid Pilot",
+        MoneyEvidenceStrength.STRONG,
+        "Time-boxed paid trial testing delivery and real buyer willingness to pay."
+    ),
+    ACTUAL_SALE(
+        "actual_sale",
+        "Actual Paid Sale",
+        MoneyEvidenceStrength.OPERATIONAL,
+        "Completed commercial sale with payment received."
+    ),
+    REPEAT_PURCHASE(
+        "repeat_purchase",
+        "Repeat Purchase",
+        MoneyEvidenceStrength.OPERATIONAL,
+        "Returning customer purchasing again after initial delivery."
+    ),
+    RETENTION_USAGE(
+        "retention_usage",
+        "Retention / Repeated Usage",
+        MoneyEvidenceStrength.OPERATIONAL,
+        "Observed ongoing usage or active renewal across separate periods."
+    )
+}
+
+@Serializable
+enum class MoneyEvidenceOutcome(val id: String, val label: String) {
+    POSITIVE("positive", "Positive"),
+    MIXED("mixed", "Mixed"),
+    NEGATIVE("negative", "Negative"),
+    INCONCLUSIVE("inconclusive", "Inconclusive")
+}
+
+@Serializable
+enum class MoneyValidationStage(
+    val rank: Int,
+    val id: String,
+    val label: String,
+    val shortSummary: String,
+    val explicitCriteria: String
+) {
+    HYPOTHESIS(
+        0,
+        "hypothesis",
+        "Hypothesis",
+        "No meaningful observed evidence yet.",
+        "Default stage. High self-ratings, legacy text notes, and invalid records always stay here."
+    ),
+    RESEARCHING(
+        1,
+        "researching",
+        "Researching",
+        "Research has begun, but evidence is not sufficient.",
+        "At least 1 valid research/weak-signal record (or non-positive customer observation) with date, channel, and count >= 1."
+    ),
+    EVIDENCE_COLLECTED(
+        2,
+        "evidence_collected",
+        "Evidence collected",
+        "Relevant customer observations have been recorded.",
+        "At least 1 valid positive customer observation (interview, direct feedback, qualified lead, or waitlist)."
+    ),
+    TESTING(
+        3,
+        "testing",
+        "Testing",
+        "A real-world experiment is underway.",
+        "At least 1 valid structured experiment record or commitment/pilot record not yet meeting limited-test criteria."
+    ),
+    VALIDATED_FOR_LIMITED_TEST(
+        4,
+        "validated_for_limited_test",
+        "Validated for a limited test",
+        "Meets documented criteria for a small operational test (not product-market fit).",
+        "At least 1 valid positive commitment/pilot/pre-order/commercial record AND >= 2 total positive customer/commitment observations."
+    ),
+    OPERATIONALLY_DEMONSTRATED(
+        5,
+        "operationally_demonstrated",
+        "Operationally demonstrated",
+        "Actual delivery or commercial outcomes have been observed (not proof of product-market fit).",
+        "At least 1 valid positive operational record (actual sale, repeat purchase, retention) or settled business income transaction."
+    )
+}
+
+/**
+ * Structured, privacy-minimal validation evidence linked to a MoneyVenture opportunity.
+ * Avoid storing third-party personal data (emails, phone numbers, home addresses, full names).
+ */
+@Serializable
+data class MoneyOpportunityEvidence(
+    val id: String = "",
+    val opportunityId: String = "",
+    val type: MoneyEvidenceType = MoneyEvidenceType.CUSTOMER_INTERVIEW,
+    val observedDateStr: String = "",
+    val sourceChannel: String = "",
+    val observationCount: Int = 1,
+    val outcome: MoneyEvidenceOutcome = MoneyEvidenceOutcome.INCONCLUSIVE,
+    val note: String = "",
+    val strength: MoneyEvidenceStrength = MoneyEvidenceStrength.UNVERIFIED,
+    val supportingLink: String = "",
+    val isExperiment: Boolean = false,
+    val experimentTitle: String = "",
+    val experimentCriteria: String = "",
+    val linkedTransactionId: String? = null,
+    val createdAtMs: Long = 0L,
+    val updatedAtMs: Long = 0L
+)
+
+@Serializable
 data class MoneyOpportunityScorecard(
-    val problemClarity: Int = 3,       // 1..5
-    val demandEvidence: Int = 2,       // 1..5 (requires observed signal, not guesswork)
+    val problemClarity: Int = 3,       // 1..5 (self-rated attractiveness)
+    val demandEvidence: Int = 2,       // 1..5 (self-rated; does NOT validate demand alone)
     val skillFit: Int = 3,             // 1..5
     val timeFeasibility: Int = 3,      // 1..5
     val capitalRiskSafety: Int = 3,    // 1..5 (5 = very low capital at risk)
     val marginPotential: Int = 3,      // 1..5
-    val evidenceNote: String = "",
+    val evidenceNote: String = "",     // Legacy unstructured note (unverified; never advances stage)
     val biggestRisk: String = "",
     val nextValidationTest: String = "",
     val evaluatedDateStr: String = ""
@@ -554,6 +746,7 @@ data class MoneyPillarState(
     val budgetCaps: List<MoneyBudgetCap> = emptyList(),
     val optInFxRates: List<MoneyFxReferenceRate> = emptyList(),
     val ventures: List<MoneyVenture> = emptyList(),
+    val opportunityEvidence: List<MoneyOpportunityEvidence> = emptyList(),
     val offers: List<MoneyOffer> = emptyList(),
     val leads: List<MoneyLead> = emptyList(),
     val deliveries: List<MoneyClientDelivery> = emptyList(),

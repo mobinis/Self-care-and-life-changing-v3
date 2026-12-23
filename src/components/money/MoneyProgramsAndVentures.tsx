@@ -18,13 +18,16 @@ import {
   SUPPORTED_CURRENCIES,
 } from '../../engines/moneyCurriculumData';
 import {
+  MONEY_VALIDATION_STAGE_META,
   computeActiveWeeklyVentureHours,
+  evaluateOpportunityValidation,
   formatMinor,
   parseToMinorUnits,
   sanitizeMoneyPillarState,
   scoreOpportunity,
   ventureCountsTowardWip,
 } from '../../engines/moneyPillarEngine';
+import { MoneyOpportunityValidationPanel } from './MoneyOpportunityValidationPanel';
 import { useAppStore } from '../../store/AppStore';
 import type {
   MoneyContentStage,
@@ -608,6 +611,16 @@ export const MoneyVenturesSection: React.FC = () => {
             {(() => {
               const sc = selectedVenture.scorecard;
               const result = scoreOpportunity(sc);
+              const nowDt = new Date();
+              const todayLocal = `${nowDt.getFullYear()}-${String(nowDt.getMonth() + 1).padStart(2, '0')}-${String(nowDt.getDate()).padStart(2, '0')}`;
+              const valSnap = evaluateOpportunityValidation(
+                selectedVenture,
+                mp.opportunityEvidence ?? [],
+                mp.transactions,
+                mp.leads,
+                mp.deliveries,
+                todayLocal
+              );
               const factors: Array<{
                 key:
                   | 'problemClarity'
@@ -619,88 +632,92 @@ export const MoneyVenturesSection: React.FC = () => {
                 label: string;
               }> = [
                 { key: 'problemClarity', label: 'Problem Clarity' },
-                { key: 'demandEvidence', label: 'Demand Evidence' },
+                { key: 'demandEvidence', label: 'Demand Rating (self)' },
                 { key: 'skillFit', label: 'Skill Fit' },
                 { key: 'timeFeasibility', label: 'Time Feasibility' },
                 { key: 'capitalRiskSafety', label: 'Low Capital Risk' },
                 { key: 'marginPotential', label: 'Margin Potential' },
               ];
               return (
-                <div className="cairn-sunken space-y-2.5 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[var(--text)]">
-                      6-Factor Opportunity Scorecard
-                    </span>
-                    <span className="font-mono-num rounded-[var(--radius-small)] bg-[var(--ember-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ember-text)]">
-                      {result.totalScore}/100 · {result.tierLabel}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[var(--text-2)]">{result.recommendation}</p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {factors.map((f) => (
-                      <div key={f.key} className="flex items-center justify-between gap-2 rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs">
-                        <span className="text-[var(--text)]">{f.label}</span>
-                        <div className="flex gap-1">
-                          {[1, 2, 3, 4, 5].map((n) => (
-                            <button
-                              key={n}
-                              type="button"
-                              onClick={() =>
-                                updateMoneyVentureScorecard(selectedVenture.id, {
-                                  [f.key]: n,
-                                })
-                              }
-                              className={`h-6 w-6 rounded text-[11px] font-mono-num font-semibold ${
-                                sc[f.key] === n
-                                  ? 'bg-[var(--ember)] text-[var(--on-ember)]'
-                                  : 'bg-[var(--surface-sunken)] text-[var(--text-2)]'
-                              }`}
-                            >
-                              {n}
-                            </button>
-                          ))}
+                <div className="space-y-3">
+                  <div className="cairn-sunken space-y-2.5 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[var(--text)]">
+                        6-Factor Self-Rated Attractiveness Rubric
+                      </span>
+                      <span className="font-mono-num rounded-[var(--radius-small)] bg-[var(--ember-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ember-text)]">
+                        {result.totalScore}/100 self-rated · Stage:{' '}
+                        {MONEY_VALIDATION_STAGE_META[valSnap.stage].label}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--text-2)]">{result.recommendation}</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {factors.map((f) => (
+                        <div key={f.key} className="flex items-center justify-between gap-2 rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs">
+                          <span className="text-[var(--text)]">{f.label}</span>
+                          <div className="flex gap-1">
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <button
+                                key={n}
+                                type="button"
+                                onClick={() =>
+                                  updateMoneyVentureScorecard(selectedVenture.id, {
+                                    [f.key]: n,
+                                  })
+                                }
+                                className={`h-6 w-6 rounded text-[11px] font-mono-num font-semibold ${
+                                  sc[f.key] === n
+                                    ? 'bg-[var(--ember)] text-[var(--on-ember)]'
+                                    : 'bg-[var(--surface-sunken)] text-[var(--text-2)]'
+                                }`}
+                              >
+                                {n}
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <input
+                        type="text"
+                        aria-label="Legacy evidence note (unverified)"
+                        value={sc.evidenceNote}
+                        onChange={(e) =>
+                          updateMoneyVentureScorecard(selectedVenture.id, {
+                            evidenceNote: e.target.value,
+                          })
+                        }
+                        placeholder="Legacy note (unverified — does not validate)..."
+                        className="rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)]"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Biggest risk"
+                        value={sc.biggestRisk}
+                        onChange={(e) =>
+                          updateMoneyVentureScorecard(selectedVenture.id, {
+                            biggestRisk: e.target.value,
+                          })
+                        }
+                        placeholder="Biggest risk or assumption..."
+                        className="rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)]"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Next cheap test"
+                        value={sc.nextValidationTest}
+                        onChange={(e) =>
+                          updateMoneyVentureScorecard(selectedVenture.id, {
+                            nextValidationTest: e.target.value,
+                          })
+                        }
+                        placeholder="Next 7-day validation test..."
+                        className="rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)]"
+                      />
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    <input
-                      type="text"
-                      aria-label="Evidence observed"
-                      value={sc.evidenceNote}
-                      onChange={(e) =>
-                        updateMoneyVentureScorecard(selectedVenture.id, {
-                          evidenceNote: e.target.value,
-                        })
-                      }
-                      placeholder="Demand evidence observed..."
-                      className="rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)]"
-                    />
-                    <input
-                      type="text"
-                      aria-label="Biggest risk"
-                      value={sc.biggestRisk}
-                      onChange={(e) =>
-                        updateMoneyVentureScorecard(selectedVenture.id, {
-                          biggestRisk: e.target.value,
-                        })
-                      }
-                      placeholder="Biggest risk or assumption..."
-                      className="rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)]"
-                    />
-                    <input
-                      type="text"
-                      aria-label="Next cheap test"
-                      value={sc.nextValidationTest}
-                      onChange={(e) =>
-                        updateMoneyVentureScorecard(selectedVenture.id, {
-                          nextValidationTest: e.target.value,
-                        })
-                      }
-                      placeholder="Next 7-day validation test..."
-                      className="rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)]"
-                    />
-                  </div>
+                  <MoneyOpportunityValidationPanel venture={selectedVenture} mp={mp} />
                 </div>
               );
             })()}

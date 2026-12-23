@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { MoneyPillarState } from '../../types';
 import { createSeedState } from '../../data/seedState';
 import {
   MONEY_BUSINESS_MODEL_PLAYBOOKS,
@@ -8,6 +9,10 @@ import {
   MONEY_TRACKS,
 } from '../moneyCurriculumData';
 import {
+  ALL_MONEY_EVIDENCE_TYPES,
+  MONEY_EVIDENCE_TYPE_META,
+  MONEY_VALIDATION_STAGE_META,
+  addOpportunityEvidence,
   attemptSetVentureStatus,
   buildMoneyOverviewSummary,
   computeAccountBalanceMinor,
@@ -24,18 +29,22 @@ import {
   createDefaultMoneyPillarState,
   createLinkedMoneyRoadmapGoal,
   deleteDeliveryPreservingLedger,
+  deleteOpportunityEvidence,
   deleteVenturePreservingLedger,
   evaluateMoneyExercise,
+  evaluateOpportunityValidation,
   formatMinor,
   logCommitmentAsTransaction,
   logDeliveryFeeToLedger,
   parseToMinorUnits,
   sanitizeMoneyPillarState,
+  sanitizeOpportunityEvidence,
   saveMoneyConceptToRecall,
   saveProgrammeRetro,
   scheduleMoneyTimeBlockInAppState,
   scoreOpportunity,
   toggleProgrammeMilestone,
+  updateOpportunityEvidence,
 } from '../moneyPillarEngine';
 import { sanitizeImportedSnapshot } from '../stateSanitizer';
 
@@ -439,8 +448,8 @@ test('workflow conversions, unit economics, forecast, scorecard, exercises & pro
     nextValidationTest: '',
     evaluatedDateStr: '',
   });
-  // Unproven demand overrides high weighted score
-  assert.equal(opp.tierLabel, 'Unvalidated');
+  // Unproven demand stays strictly at Hypothesis (Low Demand Rating)
+  assert.equal(opp.tierLabel, 'Hypothesis (Low Demand Rating)');
 
   const exWrong = evaluateMoneyExercise(base, 'ml_awareness_01', { selectedOptionIndex: 0 }, '2026-12-15', 3999);
   assert.ok(exWrong);
@@ -545,7 +554,7 @@ test('personal runway and savings rate strictly exclude business cash, un-eviden
     nextValidationTest: '',
     evaluatedDateStr: '',
   });
-  assert.equal(selfRated.tierLabel, 'Unvalidated / Self-Rated');
+  assert.equal(selfRated.tierLabel, 'Hypothesis (Self-Rated)');
 
   const evidenced = scoreOpportunity({
     problemClarity: 4,
@@ -559,7 +568,7 @@ test('personal runway and savings rate strictly exclude business cash, un-eviden
     nextValidationTest: '',
     evaluatedDateStr: '',
   });
-  assert.equal(evidenced.tierLabel, 'Strong Candidate');
+  assert.equal(evidenced.tierLabel, 'Hypothesis (Self-Rated)');
 
   const seed = createSeedState();
   const isolatedOverview = buildMoneyOverviewSummary(
@@ -665,5 +674,343 @@ test('personal runway and savings rate strictly exclude business cash, un-eviden
   assert.ok(Math.abs((isolatedOverview.actualSavingsRatePercent ?? 0) - 20) < 0.01);
   assert.equal(isolatedOverview.hasSelectedProgramme, false);
   assert.equal(isolatedOverview.activeProgrammeTitle, 'No pathway selected');
+});
+
+test('opportunity validation 1-3: high self-rating, short note, and long unsupported note stay hypothesis', () => {
+  const today = '2026-12-20';
+  const baseVenture = {
+    id: 'v_hyp',
+    name: 'Idea',
+    modelKind: 'freelancing_services' as const,
+    status: 'evaluating' as const,
+    currencyCode: 'BDT',
+    problemStatement: '',
+    targetAudience: '',
+    distributionChannel: '',
+    weeklyHoursBudget: 5,
+    monthlyBudgetMinor: 0,
+    systemsAndSopNote: '',
+    delegationNote: '',
+    pauseOrOverrideReason: '',
+    scorecard: {
+      problemClarity: 5,
+      demandEvidence: 5,
+      skillFit: 5,
+      timeFeasibility: 5,
+      capitalRiskSafety: 5,
+      marginPotential: 5,
+      evidenceNote: '',
+      biggestRisk: '',
+      nextValidationTest: '',
+      evaluatedDateStr: '',
+    },
+    linkedGoalId: null,
+    linkedRoadmapGoalId: null,
+    linkedSkillId: null,
+    createdAtMs: 1,
+    updatedAtMs: 1,
+  };
+
+  const resHigh = evaluateOpportunityValidation(baseVenture, [], [], [], [], today);
+  assert.equal(resHigh.selfRatedScore, 100);
+  assert.equal(resHigh.stage, 'hypothesis');
+
+  const shortNote = {
+    ...baseVenture,
+    scorecard: { ...baseVenture.scorecard, evidenceNote: '10+ buyers!' },
+  };
+  const resShort = evaluateOpportunityValidation(shortNote, [], [], [], [], today);
+  assert.equal(resShort.stage, 'hypothesis');
+  assert.equal(resShort.summary.hasLegacyUnverifiedNote, true);
+
+  const longNote = {
+    ...baseVenture,
+    scorecard: {
+      ...baseVenture.scorecard,
+      evidenceNote:
+        'I spoke with many friends and everyone loved the concept and said it will definitely sell millions once we launch next quarter.',
+    },
+  };
+  const resLong = evaluateOpportunityValidation(longNote, [], [], [], [], today);
+  assert.equal(resLong.stage, 'hypothesis');
+  assert.equal(resLong.legacyUnverifiedNote, longNote.scorecard.evidenceNote);
+});
+
+test('opportunity validation 4: invalid evidence records are surfaced and never advance stage', () => {
+  const today = '2026-12-20';
+  const v = {
+    id: 'v_inv',
+    name: 'Test Opp',
+    modelKind: 'freelancing_services' as const,
+    status: 'evaluating' as const,
+    currencyCode: 'BDT',
+    problemStatement: '',
+    targetAudience: '',
+    distributionChannel: '',
+    weeklyHoursBudget: 5,
+    monthlyBudgetMinor: 0,
+    systemsAndSopNote: '',
+    delegationNote: '',
+    pauseOrOverrideReason: '',
+    scorecard: {
+      problemClarity: 3,
+      demandEvidence: 3,
+      skillFit: 3,
+      timeFeasibility: 3,
+      capitalRiskSafety: 3,
+      marginPotential: 3,
+      evidenceNote: '',
+      biggestRisk: '',
+      nextValidationTest: '',
+      evaluatedDateStr: '',
+    },
+    linkedGoalId: null,
+    linkedRoadmapGoalId: null,
+    linkedSkillId: null,
+    createdAtMs: 1,
+    updatedAtMs: 1,
+  };
+
+  const invalidRecords = [
+    { id: 'e1', opportunityId: 'v_inv', type: 'actual_sale' as const, observedDateStr: '2026-02-31', sourceChannel: 'Direct', observationCount: 1, outcome: 'positive' as const, note: 'Impossible date', strength: 'operational' as const, createdAtMs: 1, updatedAtMs: 1 },
+    { id: 'e2', opportunityId: 'v_inv', type: 'paid_pilot' as const, observedDateStr: '2026-12-25', sourceChannel: 'DM', observationCount: 1, outcome: 'positive' as const, note: 'Future date', strength: 'strong' as const, createdAtMs: 1, updatedAtMs: 1 },
+    { id: 'e3', opportunityId: 'v_inv', type: 'customer_interview' as const, observedDateStr: '2026-12-10', sourceChannel: '   ', observationCount: 1, outcome: 'positive' as const, note: 'Blank channel', strength: 'moderate' as const, createdAtMs: 1, updatedAtMs: 1 },
+    { id: 'e4', opportunityId: 'v_inv', type: 'pre_order' as const, observedDateStr: '2026-12-10', sourceChannel: 'Web', observationCount: 0, outcome: 'positive' as const, note: 'Zero count', strength: 'strong' as const, createdAtMs: 1, updatedAtMs: 1 },
+    { id: 'e5', opportunityId: 'v_inv', type: 'letter_of_intent' as const, observedDateStr: '2026-12-10', sourceChannel: 'Email', observationCount: 1, outcome: 'positive' as const, note: 'Bad URL', supportingLink: 'javascript:alert(1)', strength: 'strong' as const, createdAtMs: 1, updatedAtMs: 1 },
+    { id: 'e6', opportunityId: 'v_inv', type: 'direct_feedback' as const, observedDateStr: '2026-12-10', sourceChannel: 'Call', observationCount: 1, outcome: 'positive' as const, note: '   ', strength: 'moderate' as const, createdAtMs: 1, updatedAtMs: 1 },
+  ];
+
+  const res = evaluateOpportunityValidation(v, invalidRecords, [], [], [], today);
+  assert.equal(res.stage, 'hypothesis');
+  assert.equal(res.summary.validRecords, 0);
+  assert.equal(res.summary.invalidRecords, 6);
+  assert.equal(res.invalidEvidenceIssues.length, 6);
+});
+
+test('opportunity validation 5: all 15 evidence types classify and re-derive strength', () => {
+  assert.equal(ALL_MONEY_EVIDENCE_TYPES.length, 15);
+  const expected: Record<string, string> = {
+    legacy_note: 'unverified',
+    desk_research: 'unverified',
+    social_engagement: 'weak',
+    verbal_interest: 'weak',
+    customer_interview: 'moderate',
+    direct_feedback: 'moderate',
+    qualified_lead: 'moderate',
+    waitlist_signup: 'moderate',
+    letter_of_intent: 'strong',
+    existing_commitment: 'strong',
+    pre_order: 'strong',
+    paid_pilot: 'strong',
+    actual_sale: 'operational',
+    repeat_purchase: 'operational',
+    retention_usage: 'operational',
+  };
+  for (const type of ALL_MONEY_EVIDENCE_TYPES) {
+    assert.equal(MONEY_EVIDENCE_TYPE_META[type].strength, expected[type]);
+    const cleaned = sanitizeOpportunityEvidence({
+      id: `t_${type}`,
+      opportunityId: 'v1',
+      type,
+      observedDateStr: '2026-12-10',
+      sourceChannel: 'Channel',
+      observationCount: 1,
+      outcome: 'positive',
+      note: 'Test note',
+      strength: 'operational', // forged
+    });
+    assert.equal(cleaned.strength, expected[type]);
+  }
+});
+
+test('opportunity validation 6 & 8: JSON round-trip persistence and legacy snapshot migration', () => {
+  const legacyRaw = {
+    ventures: [
+      {
+        id: 'v_old',
+        name: 'Legacy Venture',
+        scorecard: {
+          problemClarity: 5,
+          demandEvidence: 5,
+          skillFit: 4,
+          timeFeasibility: 4,
+          capitalRiskSafety: 5,
+          marginPotential: 4,
+          evidenceNote: 'Old free-text claim exceeding ten characters',
+        },
+      },
+    ],
+  };
+  const legacySanitized = sanitizeMoneyPillarState(legacyRaw as unknown as Parameters<typeof sanitizeMoneyPillarState>[0]);
+  assert.equal(legacySanitized.ventures[0].id, 'v_old');
+  assert.deepEqual(legacySanitized.opportunityEvidence, []);
+  const legacyEval = evaluateOpportunityValidation(
+    legacySanitized.ventures[0],
+    legacySanitized.opportunityEvidence ?? [],
+    [],
+    [],
+    [],
+    '2026-12-20'
+  );
+  assert.equal(legacyEval.stage, 'hypothesis');
+  assert.equal(legacyEval.legacyUnverifiedNote, 'Old free-text claim exceeding ten characters');
+
+  const withEv = addOpportunityEvidence(
+    legacySanitized,
+    {
+      id: 'mev_1',
+      opportunityId: 'v_old',
+      type: 'customer_interview',
+      observedDateStr: '2026-12-18',
+      sourceChannel: 'DM outreach',
+      observationCount: 3,
+      outcome: 'mixed',
+      note: '3 calls completed; 2 cited turnaround bottleneck.',
+      strength: 'operational', // forged
+      isExperiment: true,
+      experimentTitle: 'Sample edit test',
+      experimentCriteria: '2 paid pilots in 7 days',
+    },
+    5000
+  );
+  const roundTripped = sanitizeMoneyPillarState(JSON.parse(JSON.stringify(withEv)));
+  const saved = (roundTripped.opportunityEvidence ?? [])[0];
+  assert.equal(saved.observedDateStr, '2026-12-18');
+  assert.equal(saved.observationCount, 3);
+  assert.equal(saved.outcome, 'mixed');
+  assert.equal(saved.strength, 'moderate');
+  assert.equal(saved.isExperiment, true);
+  assert.equal(saved.experimentTitle, 'Sample edit test');
+});
+
+test('opportunity validation 7: settled sales separated from hypothetical multi-currency revenue', () => {
+  const today = '2026-12-20';
+  const v = {
+    id: 'v_rev',
+    name: 'Studio',
+    modelKind: 'freelancing_services' as const,
+    status: 'evaluating' as const,
+    currencyCode: 'BDT',
+    problemStatement: '',
+    targetAudience: '',
+    distributionChannel: '',
+    weeklyHoursBudget: 5,
+    monthlyBudgetMinor: 0,
+    systemsAndSopNote: '',
+    delegationNote: '',
+    pauseOrOverrideReason: '',
+    scorecard: {
+      problemClarity: 3,
+      demandEvidence: 3,
+      skillFit: 3,
+      timeFeasibility: 3,
+      capitalRiskSafety: 3,
+      marginPotential: 3,
+      evidenceNote: '',
+      biggestRisk: '',
+      nextValidationTest: '',
+      evaluatedDateStr: '',
+    },
+    linkedGoalId: null,
+    linkedRoadmapGoalId: null,
+    linkedSkillId: null,
+    createdAtMs: 1,
+    updatedAtMs: 1,
+  };
+  const txs = [
+    { id: 't_bdt_ok', dateStr: '2026-12-10', scope: 'business' as const, direction: 'income' as const, status: 'received' as const, amountMinor: 100_000, currencyCode: 'BDT', category: 'Client', accountId: null, toAccountId: null, ventureId: 'v_rev', deliveryId: null, counterparty: '', note: '', isEssential: false, createdAtMs: 1, updatedAtMs: 1 },
+    { id: 't_usd_exp', dateStr: '2026-12-12', scope: 'business' as const, direction: 'income' as const, status: 'expected' as const, amountMinor: 50_000, currencyCode: 'USD', category: 'Client', accountId: null, toAccountId: null, ventureId: 'v_rev', deliveryId: null, counterparty: '', note: '', isEssential: false, createdAtMs: 1, updatedAtMs: 1 },
+    { id: 't_usd_inv', dateStr: '2026-12-13', scope: 'business' as const, direction: 'income' as const, status: 'invoiced' as const, amountMinor: 25_000, currencyCode: 'USD', category: 'Client', accountId: null, toAccountId: null, ventureId: 'v_rev', deliveryId: null, counterparty: '', note: '', isEssential: false, createdAtMs: 1, updatedAtMs: 1 },
+    { id: 't_cancelled', dateStr: '2026-12-14', scope: 'business' as const, direction: 'income' as const, status: 'cancelled' as const, amountMinor: 999_000, currencyCode: 'BDT', category: 'Client', accountId: null, toAccountId: null, ventureId: 'v_rev', deliveryId: null, counterparty: '', note: '', isEssential: false, createdAtMs: 1, updatedAtMs: 1 },
+    { id: 't_personal', dateStr: '2026-12-15', scope: 'personal' as const, direction: 'income' as const, status: 'received' as const, amountMinor: 500_000, currencyCode: 'BDT', category: 'Salary', accountId: null, toAccountId: null, ventureId: 'v_rev', deliveryId: null, counterparty: '', note: '', isEssential: false, createdAtMs: 1, updatedAtMs: 1 },
+  ];
+  const leads = [
+    { id: 'l1', ventureId: 'v_rev', name: 'Lead', channel: 'DM', stage: 'proposal_sent' as const, offerId: null, estimatedValueMinor: 200_000, currencyCode: 'BDT', nextFollowUpDateStr: '', lastContactDateStr: '', note: '', linkedContactId: null, createdAtMs: 1, updatedAtMs: 1 },
+  ];
+
+  const onlyHyp = evaluateOpportunityValidation(v, [], txs.filter((t) => t.id !== 't_bdt_ok'), leads, [], today);
+  assert.equal(onlyHyp.stage, 'hypothesis');
+  assert.equal(onlyHyp.actualRevenueByCurrency.length, 0);
+  assert.equal(onlyHyp.hypotheticalRevenueByCurrency.find((x) => x.currencyCode === 'BDT')?.amountMinor, 200_000);
+  assert.equal(onlyHyp.hypotheticalRevenueByCurrency.find((x) => x.currencyCode === 'USD')?.amountMinor, 75_000);
+
+  const withSettled = evaluateOpportunityValidation(v, [], txs, leads, [], today);
+  assert.equal(withSettled.stage, 'operationally_demonstrated');
+  assert.equal(withSettled.actualRevenueByCurrency.find((x) => x.currencyCode === 'BDT')?.amountMinor, 100_000);
+  assert.equal(withSettled.summary.settledLinkedSalesCount, 1);
+});
+
+test('opportunity validation 9 & 10: stage progression parity, edit/delete regression, and no PMF claim', () => {
+  const today = '2026-12-20';
+  const v = {
+    id: 'v_prog',
+    name: 'Editing Offer',
+    modelKind: 'freelancing_services' as const,
+    status: 'evaluating' as const,
+    currencyCode: 'BDT',
+    problemStatement: '',
+    targetAudience: '',
+    distributionChannel: '',
+    weeklyHoursBudget: 5,
+    monthlyBudgetMinor: 0,
+    systemsAndSopNote: '',
+    delegationNote: '',
+    pauseOrOverrideReason: '',
+    scorecard: {
+      problemClarity: 3,
+      demandEvidence: 3,
+      skillFit: 3,
+      timeFeasibility: 3,
+      capitalRiskSafety: 3,
+      marginPotential: 3,
+      evidenceNote: '',
+      biggestRisk: '',
+      nextValidationTest: '',
+      evaluatedDateStr: '',
+    },
+    linkedGoalId: null,
+    linkedRoadmapGoalId: null,
+    linkedSkillId: null,
+    createdAtMs: 1,
+    updatedAtMs: 1,
+  };
+
+  let st: MoneyPillarState = {
+    ...createDefaultMoneyPillarState(),
+    ventures: [v],
+    transactions: [
+      { id: 'tx_keep', dateStr: '2026-12-10', scope: 'business' as const, direction: 'expense' as const, status: 'paid' as const, amountMinor: 10_000, currencyCode: 'BDT', category: 'Tools', accountId: null, toAccountId: null, ventureId: 'v_prog', deliveryId: null, counterparty: '', note: '', isEssential: false, createdAtMs: 1, updatedAtMs: 1 },
+    ],
+  };
+
+  st = addOpportunityEvidence(st, { id: 'e_likes', opportunityId: 'v_prog', type: 'social_engagement', observedDateStr: '2026-12-10', sourceChannel: 'Shorts', observationCount: 500, outcome: 'positive', note: '500 likes on clip' }, 1000);
+  assert.equal(evaluateOpportunityValidation(v, st.opportunityEvidence ?? [], [], [], [], today).stage, 'researching');
+
+  st = addOpportunityEvidence(st, { id: 'e_wait', opportunityId: 'v_prog', type: 'waitlist_signup', observedDateStr: '2026-12-11', sourceChannel: 'Landing Page', observationCount: 1, outcome: 'positive', note: '1 opt-in' }, 1100);
+  assert.equal(evaluateOpportunityValidation(v, st.opportunityEvidence ?? [], [], [], [], today).stage, 'evidence_collected');
+
+  const pilot = { id: 'e_pilot', opportunityId: 'v_prog', type: 'paid_pilot' as const, observedDateStr: '2026-12-12', sourceChannel: 'DM', observationCount: 1, outcome: 'positive' as const, note: '1 paid trial', strength: 'strong' as const, isExperiment: true, experimentTitle: 'Trial offer', createdAtMs: 1200, updatedAtMs: 1200 };
+  assert.equal(evaluateOpportunityValidation(v, [pilot], [], [], [], today).stage, 'testing');
+
+  st = addOpportunityEvidence(st, pilot, 1200);
+  const limited = evaluateOpportunityValidation(v, st.opportunityEvidence ?? [], [], [], [], today);
+  assert.equal(limited.stage, 'validated_for_limited_test');
+  assert.equal(MONEY_VALIDATION_STAGE_META[limited.stage].label.toLowerCase().includes('product-market fit'), false);
+
+  st = addOpportunityEvidence(st, { id: 'e_sale', opportunityId: 'v_prog', type: 'actual_sale', observedDateStr: '2026-12-15', sourceChannel: 'Invoice', observationCount: 1, outcome: 'positive', note: 'Settled retainer' }, 1300);
+  assert.equal(evaluateOpportunityValidation(v, st.opportunityEvidence ?? [], [], [], [], today).stage, 'operationally_demonstrated');
+
+  st = deleteOpportunityEvidence(st, 'e_sale', 1400);
+  assert.equal(evaluateOpportunityValidation(v, st.opportunityEvidence ?? [], [], [], [], today).stage, 'validated_for_limited_test');
+
+  st = updateOpportunityEvidence(st, { ...pilot, observedDateStr: 'bad-date' }, 1500);
+  const afterInvalidEdit = evaluateOpportunityValidation(v, st.opportunityEvidence ?? [], [], [], [], today);
+  assert.equal(afterInvalidEdit.stage, 'evidence_collected');
+  assert.equal(afterInvalidEdit.summary.invalidRecords, 1);
+
+  const afterDelVenture = deleteVenturePreservingLedger(st, 'v_prog', 1600);
+  assert.equal((afterDelVenture.opportunityEvidence ?? []).length, 0);
+  assert.equal(afterDelVenture.transactions.length, 1);
+  assert.equal(afterDelVenture.transactions[0].ventureId, null);
 });
 

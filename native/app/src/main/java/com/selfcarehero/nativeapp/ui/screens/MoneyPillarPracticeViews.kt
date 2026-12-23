@@ -496,13 +496,20 @@ internal fun MoneyVenturesTab(money: MoneyPillarState, viewModel: SanctuaryViewM
         }
 
         items(money.ventures, key = { it.id }) { v ->
-            val score = MoneyPillarEngine.scoreOpportunity(v.scorecard)
+            val validation = MoneyPillarEngine.evaluateOpportunityValidation(
+                venture = v,
+                allEvidence = money.opportunityEvidence,
+                transactions = money.transactions,
+                leads = money.leads,
+                deliveries = money.deliveries,
+                todayStr = com.selfcarehero.nativeapp.domain.DateTimeUtils.todayStr()
+            )
             val isSelected = v.id == activeVenture?.id
             CairnCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(v.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = style.text)
-                        Text("${v.modelKind.label} · ${v.status.label} · ${v.weeklyHoursBudget}h/wk · Score ${score.totalScore}/100 (${score.tierLabel})", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                        Text("${v.modelKind.label} · ${v.status.label} · ${v.weeklyHoursBudget}h/wk · Self-rated ${validation.selfRatedScore}/100 · Stage: ${validation.stage.label}", style = MaterialTheme.typography.labelSmall, color = style.text2)
                     }
                     CairnSelectChip(
                         label = if (isSelected) "Selected" else "Inspect",
@@ -524,7 +531,7 @@ internal fun MoneyVenturesTab(money: MoneyPillarState, viewModel: SanctuaryViewM
                     }
                     CairnSelectChip(label = "Remove", selected = false, onClick = { viewModel.deleteMoneyVenturePreservingLedger(v.id) })
                 }
-                Text("Scorecard note: ${score.recommendation}", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                Text("Validation: ${validation.recommendation}", style = MaterialTheme.typography.labelSmall, color = style.text2)
             }
         }
 
@@ -540,7 +547,7 @@ internal fun MoneyVenturesTab(money: MoneyPillarState, viewModel: SanctuaryViewM
                         CairnSelectChip(label = "RiskSafe:$scoreRisk", selected = false, onClick = { scoreRisk = (scoreRisk % 5) + 1 })
                         CairnSelectChip(label = "Margin:$scoreMargin", selected = false, onClick = { scoreMargin = (scoreMargin % 5) + 1 })
                     }
-                    OutlinedTextField(value = scoreEvidenceNote, onValueChange = { scoreEvidenceNote = it }, label = { Text("Observed demand evidence") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = scoreEvidenceNote, onValueChange = { scoreEvidenceNote = it }, label = { Text("Legacy note (unverified — does not validate)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = scoreBiggestRisk, onValueChange = { scoreBiggestRisk = it }, label = { Text("Biggest risk") }, singleLine = true, modifier = Modifier.weight(1f))
                         OutlinedTextField(value = scoreNextTest, onValueChange = { scoreNextTest = it }, label = { Text("Next test") }, singleLine = true, modifier = Modifier.weight(1f))
@@ -586,6 +593,14 @@ internal fun MoneyVenturesTab(money: MoneyPillarState, viewModel: SanctuaryViewM
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Save Operations Plan") }
                 }
+            }
+
+            item(key = "ven-validation") {
+                MoneyOpportunityValidationCard(
+                    venture = activeVenture,
+                    money = money,
+                    viewModel = viewModel
+                )
             }
 
             item(key = "ven-offers-leads") {
