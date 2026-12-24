@@ -168,6 +168,7 @@ class ResearchDiscoveryEngineTest {
         val r2 = sampleResource(
             id = "res_2",
             status = "queued",
+            progressPercent = 0,
             createdAtMs = 300L,
             classification = ResourceClassificationState(
                 status = "needs_review",

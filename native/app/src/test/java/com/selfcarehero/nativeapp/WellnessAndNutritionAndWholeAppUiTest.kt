@@ -332,6 +332,7 @@ class WellnessAndNutritionAndWholeAppUiTest {
                     src.contains("CairnDomainTabStrip(") ||
                     src.contains("CairnSubTabBar(") ||
                     src.contains("categoryKey =") ||
+                    src.contains("style.categoryPalette(") ||
                     src.contains("CategoryIconTile(")
                 assertTrue("$rel should apply CairnDesignKit semantic styling", usesKit)
             }

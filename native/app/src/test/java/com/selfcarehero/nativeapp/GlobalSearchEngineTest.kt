@@ -355,7 +355,14 @@ class GlobalSearchEngineTest {
         val mainSrc = File(appDir, "src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").readText()
 
         assertTrue("Global Search trigger must exist in AppShellChrome", chromeSrc.contains("\"Global Search\""))
-        assertTrue("Primary destination routes must render header bar search", chromeSrc.contains("PRIMARY_DESTINATIONS"))
+        assertTrue(
+            "Primary destination routes must render header bar search",
+            chromeSrc.contains("isPrimaryShellDestination") &&
+                chromeSrc.contains("SanctuaryRoute.TODAY") &&
+                chromeSrc.contains("SanctuaryRoute.PLAN") &&
+                chromeSrc.contains("SanctuaryRoute.LEARN") &&
+                chromeSrc.contains("SanctuaryRoute.YOU")
+        )
         assertTrue("GlobalSearchOverlay must guard with ScreenSecurityEffect", overlaySrc.contains("ScreenSecurityEffect("))
         assertTrue("GlobalSearchOverlay must respect imePadding", overlaySrc.contains("imePadding()"))
         assertTrue("MainActivity must render GlobalSearchOverlay and wire BackHandler", mainSrc.contains("GlobalSearchOverlay(") && mainSrc.contains("showGlobalSearch ||"))

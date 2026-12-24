@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -109,6 +110,13 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
             .assertIsDisplayed()
         composeTestRule.onNode(verticalLazyScrollable())
             .performScrollToNode(hasText("NOT medical advice", substring = true))
+        composeTestRule.waitForIdle()
+        runCatching {
+            composeTestRule.onAllNodesWithText("NOT medical advice", substring = true)
+                .onFirst()
+                .performScrollTo()
+        }
+        composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithText("NOT medical advice", substring = true)
             .onFirst()
             .assertIsDisplayed()
@@ -186,6 +194,13 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNode(verticalLazyScrollable())
             .performScrollToNode(hasText("Optional", substring = true))
+        composeTestRule.waitForIdle()
+        runCatching {
+            composeTestRule.onAllNodesWithText("Optional", substring = true)
+                .onFirst()
+                .performScrollTo()
+        }
+        composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithText("Optional", substring = true)
             .onFirst()
             .assertIsDisplayed()
@@ -202,6 +217,13 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNode(verticalLazyScrollable())
             .performScrollToNode(hasText("Evidence", substring = true))
+        composeTestRule.waitForIdle()
+        runCatching {
+            composeTestRule.onAllNodesWithText("Evidence", substring = true)
+                .onFirst()
+                .performScrollTo()
+        }
+        composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithText("Evidence", substring = true)
             .onFirst()
             .assertIsDisplayed()

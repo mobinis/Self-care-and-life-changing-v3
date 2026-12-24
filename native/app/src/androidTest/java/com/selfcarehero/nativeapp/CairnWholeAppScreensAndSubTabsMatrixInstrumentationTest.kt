@@ -270,7 +270,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             // Deep Analytics horizon chips and focus sub-tabs
             CairnUiTestDriver.requireClickTab(composeRule, "Deep Analytics")
             listOf("7D", "14D", "30D", "90D").forEach { horizon ->
-                CairnUiTestDriver.requireClickText(composeRule, horizon)
+                CairnUiTestDriver.requireClickTab(composeRule, horizon)
             }
             listOf("All Insights", "Wellness & Fuel", "Habits & Mood", "Targets & Growth").forEach { sub ->
                 CairnUiTestDriver.requireClickTab(composeRule, sub)

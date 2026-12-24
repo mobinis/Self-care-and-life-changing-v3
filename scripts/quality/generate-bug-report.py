@@ -180,7 +180,13 @@ def parse_junit_dir(
                         had_failure = True
                         counts["failed"] += 1
                         err_type = node.attrib.get("type", "")
-                        msg = (node.attrib.get("message") or node.text or kind).strip().replace("\n", " ")
+                        attr_msg = (node.attrib.get("message") or "").strip()
+                        body_txt = (node.text or "").strip()
+                        if body_txt and (not attr_msg or attr_msg.endswith(":") or (len(attr_msg) < 80 and "\n" in body_txt)):
+                            body_head = body_txt.split("\n\tat ", 1)[0].strip()
+                            msg = (body_head or attr_msg or kind).replace("\n", " | ")
+                        else:
+                            msg = (attr_msg or body_txt or kind).replace("\n", " ")
                         is_crash = err_type == "ProcessCrash" or "process crashed" in msg.lower()
                         bugs.append(
                             make_bug(
@@ -445,7 +451,17 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
                 or (CAIRN_CODE_PREFIX in block_text)
                 or (pid is not None and pid in cairn_pids)
             )
-            if not other_process or has_cairn:
+            framework_tool_only = (
+                bool(
+                    re.search(
+                        r"\b(?:com\.android\.uiautomator\.|com\.android\.commands\.uiautomator|com\.android\.server\.wm\.)",
+                        block_text,
+                    )
+                )
+                and CAIRN_CODE_PREFIX not in block_text
+                and not (proc_match and proc_match.group(1).startswith(CAIRN_PKG))
+            )
+            if (not other_process or has_cairn) and not framework_tool_only:
                 cairn_frame = next(
                     (ln.strip() for ln in block_lines if CAIRN_CODE_PREFIX in ln),
                     "",
@@ -494,8 +510,10 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
 
             block_text = "\n".join(block_lines)
             other_pkg_in_stack = bool(
-                re.search(r"\b(?:com\.google\.android\.gms|com\.android\.systemui|system_server)\b", block_text)
-                and CAIRN_PKG not in block_text
+                re.search(
+                    r"(?:\b(?:com\.google\.android\.gms|com\.android\.systemui|system_server|com\.android\.server\.wm\.|com\.android\.uiautomator\.)|com\.android\.internal\.util\.FastPrintWriter|IInputMethodManager\$Stub\$Proxy\.startInputOrWindowGainedFocus)",
+                    block_text,
+                )
                 and CAIRN_CODE_PREFIX not in block_text
             )
             belongs_to_cairn = not other_pkg_in_stack and (
@@ -914,6 +932,16 @@ def _run_self_test() -> int:
             "12-20 10:00:02.002  9999  9999 E AndroidRuntime: java.lang.RuntimeException: gms flake\n"
             "12-20 10:00:02.200  8888  8888 D StrictMode: StrictMode policy violation; ~duration=18 ms: android.os.strictmode.DiskReadViolation\n"
             "12-20 10:00:02.201  8888  8888 D StrictMode: \tat com.google.android.gms.common.Util.read(Util.java:10)\n"
+            "12-20 10:00:02.250  7777  7777 E AndroidRuntime: FATAL EXCEPTION: main\n"
+            "12-20 10:00:02.251  7777  7777 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference\n"
+            "12-20 10:00:02.252  7777  7777 E AndroidRuntime: \tat com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:199)\n"
+            "12-20 10:00:02.300  5555  5555 D StrictMode: StrictMode policy violation; ~duration=228 ms: android.os.strictmode.DiskReadViolation\n"
+            "12-20 10:00:02.301  5555  5555 D StrictMode: \tat com.android.server.wm.TaskSnapshotLoader.loadTask(TaskSnapshotLoader.java:141)\n"
+            "12-20 10:00:02.350  5555  5555 D StrictMode: StrictMode policy violation; ~duration=1 ms: android.os.strictmode.DiskWriteViolation\n"
+            "12-20 10:00:02.351  5555  5555 D StrictMode: \tat java.io.FileOutputStream.write(FileOutputStream.java:348)\n"
+            "12-20 10:00:02.352  5555  5555 D StrictMode: \tat com.android.internal.util.FastPrintWriter.flushBytesLocked(FastPrintWriter.java:349)\n"
+            "12-20 10:00:02.400  5555  5555 D StrictMode: StrictMode policy violation: android.os.strictmode.UntaggedSocketViolation\n"
+            "12-20 10:00:02.401  5555  5555 D StrictMode: \tat com.android.internal.view.IInputMethodManager$Stub$Proxy.startInputOrWindowGainedFocus(IInputMethodManager.java:1200)\n"
             "12-20 10:00:02.500  5555  5560 E System  : java.lang.IllegalStateException: Binder has been finalized!\n"
             "12-20 10:00:03.000  5555  5555 E AndroidRuntime: FATAL EXCEPTION: main\n"
             "12-20 10:00:03.001  5555  5555 E AndroidRuntime: Process: io.github.mobinis.cairn, PID: 5555\n"
@@ -980,10 +1008,14 @@ def _run_self_test() -> int:
         strict_bugs = [b for b in report["bugs"] if b["category"] == "STRICT_MODE"]
         assert len(strict_bugs) == 1, strict_bugs
         assert "DiskReadViolation" in strict_bugs[0]["signature"]
-        # Verify GMS noise, non-fatal Binder finalizer noise, & Lint warning ignored
+        # Verify GMS, framework/uiautomator, non-fatal Binder finalizer noise, & Lint warning ignored
         all_msgs = " ".join(b["message"] + " " + b["signature"] for b in report["bugs"])
         assert "gms flake" not in all_msgs
         assert "common.Util.read" not in all_msgs
+        assert "AccessibilityNodeInfoDumper" not in all_msgs
+        assert "TaskSnapshotLoader" not in all_msgs
+        assert "FastPrintWriter" not in all_msgs
+        assert "startInputOrWindowGainedFocus" not in all_msgs
         assert "Binder has been finalized!" not in all_msgs
         assert "UnusedResources" not in all_msgs
         assert "broken state" in all_msgs
@@ -1152,6 +1184,25 @@ def _run_self_test() -> int:
         skip_report = json.loads((skip_out / "bug-log.json").read_text(encoding="utf-8"))
         assert skip_report["counts"]["passed"] == 1 and skip_report["counts"]["skipped"] == 1, skip_report["counts"]
         assert skip_report["run_metadata"]["static_only"] is True
+
+        # Verify multiline AssertionError details ending in ':' preserve body details (#298 blind spot)
+        ml_xml_dir = tmp_path / "ml_junit"
+        ml_xml_dir.mkdir()
+        (ml_xml_dir / "TEST-A11y.xml").write_text(
+            """<?xml version="1.0" encoding="utf-8"?>
+<testsuite name="com.selfcarehero.nativeapp.A11yTest" tests="1" failures="1" errors="0" skipped="0">
+  <testcase classname="com.selfcarehero.nativeapp.A11yTest" name="primaryRoutesHaveAccessibleLabels">
+    <failure type="java.lang.AssertionError" message="java.lang.AssertionError: Accessibility label issues detected:">java.lang.AssertionError: Accessibility label issues detected:
+Today: unlabeled clickable at (10,20,60,70)
+\tat com.selfcarehero.nativeapp.A11yTest.primaryRoutesHaveAccessibleLabels(A11yTest.kt:109)</failure>
+  </testcase>
+</testsuite>""",
+            encoding="utf-8",
+        )
+        ml_out = tmp_path / "ml_out"
+        main(["--android-xml-dir", str(ml_xml_dir), "--require-tests", "--output-dir", str(ml_out)])
+        ml_report = json.loads((ml_out / "bug-log.json").read_text(encoding="utf-8"))
+        assert "unlabeled clickable at (10,20,60,70)" in ml_report["bugs"][0]["message"], ml_report["bugs"][0]["message"]
 
     print("[self-test] PASS: generate-bug-report.py (Bug Radar v4 counts/class/coverage/gradle root-cause checks passed)")
     return 0

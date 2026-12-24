@@ -170,8 +170,8 @@ class TodayAndNavigationParityTest {
 
         // Empty-history deterministic fallbacks
         val urgeBack = TodayNavigationEngine.resolveBackDestination(emptyList(), NavDestinationRecord("urge"))
-        assertEquals(NavDestinationRecord("reflect"), urgeBack.target)
-        assertEquals("Back to Reflect & Journal", TodayNavigationEngine.getBackButtonLabel(urgeBack.target))
+        assertEquals(NavDestinationRecord("today"), urgeBack.target)
+        assertEquals("Back to Home", TodayNavigationEngine.getBackButtonLabel(urgeBack.target))
 
         val settingsBack = TodayNavigationEngine.resolveBackDestination(emptyList(), NavDestinationRecord("settings"))
         assertEquals(NavDestinationRecord("today"), settingsBack.target)

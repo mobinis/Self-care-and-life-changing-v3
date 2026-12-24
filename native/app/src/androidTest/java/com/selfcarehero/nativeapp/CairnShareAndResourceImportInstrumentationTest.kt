@@ -45,9 +45,9 @@ class CairnShareAndResourceImportInstrumentationTest {
 
         ActivityScenario.launch<MainActivity>(shareIntent).use {
             composeRule.waitUntilAtLeastOneExists(hasText("Add & Import Resources"), timeoutMillis = 12_000L)
-            composeRule.waitUntilAtLeastOneExists(hasText("Shared Attention Paper"), timeoutMillis = 6_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Shared Attention Paper", substring = true, timeoutMs = 8_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Commit Staged Resources")
-            composeRule.waitUntilAtLeastOneExists(hasText("Saved to Library"), timeoutMillis = 8_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Saved to Library", substring = true, timeoutMs = 8_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Open Saved Resources")
             composeRule.waitUntilAtLeastOneExists(hasText("Courses & Library Studio"), timeoutMillis = 6_000L)
         }
@@ -80,19 +80,20 @@ class CairnShareAndResourceImportInstrumentationTest {
             composeRule.onNodeWithText("Add Resource").performClick()
 
             composeRule.waitUntilAtLeastOneExists(hasText("Add & Import Resources"), timeoutMillis = 6_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Resource URL (https:// or http://)", timeoutMs = 6_000L)
             composeRule.onNodeWithText("Resource URL (https:// or http://)")
                 .performTextInput("https://example.com/study-guide")
             CairnUiTestDriver.requireClickText(composeRule, "Stage Local Only")
             CairnUiTestDriver.requireTextVisible(composeRule, "Commit Staged Resources", timeoutMs = 6_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Commit Staged Resources")
-            composeRule.waitUntilAtLeastOneExists(hasText("Saved to Library (1 added", substring = true), timeoutMillis = 6_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Saved to Library (1 added", substring = true, timeoutMs = 8_000L)
 
             // Re-stage the exact same URL -> duplicate warning + idempotent skip on commit
             CairnUiTestDriver.requireClickText(composeRule, "Capture Another")
             CairnUiTestDriver.requireClickText(composeRule, "Stage Local Only")
             CairnUiTestDriver.requireTextVisible(composeRule, "Skip duplicate", timeoutMs = 6_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Commit Staged Resources")
-            composeRule.waitUntilAtLeastOneExists(hasText("1 skipped", substring = true), timeoutMillis = 6_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "1 skipped", substring = true, timeoutMs = 8_000L)
         }
     }
 }

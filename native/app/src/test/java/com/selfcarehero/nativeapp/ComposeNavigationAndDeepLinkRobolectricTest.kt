@@ -114,6 +114,7 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
         composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
 
         composeTestRule.onNodeWithContentDescription("Learn").performClick()
+        scrollVerticalLazyToText("Continue Learning")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Continue Learning"), timeoutMillis = 5_000L)
         scrollVerticalLazyToText("Personal Development & Psychology")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Personal Development & Psychology"), timeoutMillis = 5_000L)
@@ -158,6 +159,7 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
         composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
 
         composeTestRule.onNodeWithContentDescription("Learn").performClick()
+        scrollVerticalLazyToText("Continue Learning")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Continue Learning"), timeoutMillis = 5_000L)
         scrollVerticalLazyToText("Personal Development & Psychology")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Personal Development & Psychology"), timeoutMillis = 5_000L)

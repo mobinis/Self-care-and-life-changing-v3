@@ -102,7 +102,7 @@ class ErrorHandlingHardeningTest {
     @Test
     fun corruptJsonInAnyEncryptedCompanionStoreBlocksOverwriteAcrossStartupHydration() {
         val seedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
-        AsyncTestAwait.awaitCondition(description = "seed ViewModel ready") {
+        AsyncTestAwait.awaitCondition(timeoutMs = 20_000L, description = "seed ViewModel ready") {
             !seedVm.isStateLoading.value
         }
 

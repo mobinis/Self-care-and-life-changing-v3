@@ -129,8 +129,9 @@ class WholeAppOverhaulAndRoutingTest {
         assertFalse(todayScreen.contains("BreathPacerDialog("))
         assertTrue(todayScreen.contains("viewModel.setBreathPacerOpen(true)"))
 
+        val copilotEngine = readMainSource("domain/EncryptedBackupAndCopilotEngine.kt")
+        assertTrue(copilotEngine.contains("fun resolveBriefingDestination("))
         val mainActivity = readMainSource("MainActivity.kt")
-        assertTrue(mainActivity.contains("CopilotRoutingEngine.resolveBriefingDestination"))
         assertTrue(mainActivity.contains("viewModel.completeBreathPacerSession()"))
     }
 

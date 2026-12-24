@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp
 
 import android.app.Application
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -140,21 +141,21 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
             .assertIsDisplayed()
 
         // Switch to Speaking Practice tab and confirm honest manifest-gated notice & countdown
-        composeTestRule.onNodeWithText("Speak", substring = true).performClick()
+        clickStudioTab("Speak")
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithText("Speaking Practice Studio", substring = true)
             .onFirst()
             .assertIsDisplayed()
 
         // Switch to Dialogues tab and verify multi-turn scenario works
-        composeTestRule.onNodeWithText("Dialogues", substring = true).performClick()
+        clickStudioTab("Dialogues")
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithText("Choose how you respond:", substring = true)
             .onFirst()
             .assertIsDisplayed()
 
         // Switch to Review tab and verify all 16 Playbook scripts & Evidence sections appear
-        composeTestRule.onNodeWithText("Review", substring = true).performClick()
+        clickStudioTab("Review", substring = true)
         composeTestRule.waitForIdle()
         scrollToText("Real-Life Playbook Scripts (16)")
         composeTestRule.onAllNodesWithText("Real-Life Playbook Scripts (16)", substring = true)
@@ -188,5 +189,12 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
         composeTestRule.onAllNodesWithText("6-Level Learning Path", substring = true)
             .onFirst()
             .assertIsDisplayed()
+    }
+
+    private fun clickStudioTab(label: String, substring: Boolean = false) {
+        composeTestRule.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and
+                hasText(label, substring = substring)
+        ).performClick()
     }
 }

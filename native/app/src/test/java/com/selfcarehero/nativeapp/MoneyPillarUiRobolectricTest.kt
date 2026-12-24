@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -84,6 +85,8 @@ class MoneyPillarUiRobolectricTest {
         if (!alreadyVisible) {
             composeTestRule.onAllNodes(verticalLazyScrollable()).onFirst()
                 .performScrollToNode(matcher)
+            composeTestRule.waitForIdle()
+            runCatching { composeTestRule.onAllNodes(matcher).onFirst().performScrollTo() }
             composeTestRule.waitForIdle()
         }
     }
@@ -262,8 +265,8 @@ class MoneyPillarUiRobolectricTest {
         val ventures = vm.appState.value.moneyPillar?.ventures.orEmpty()
         assertEquals(1, ventures.size)
         assertEquals("ventures", vm.appState.value.moneyPillar?.activeTab)
-        scrollToText("Validation & Evidence")
-        composeTestRule.onAllNodesWithText("Validation & Evidence", substring = true)
+        scrollToText("Validation Status —")
+        composeTestRule.onAllNodesWithText("Validation Status —", substring = true)
             .onFirst()
             .assertIsDisplayed()
     }
@@ -311,6 +314,7 @@ class MoneyPillarUiRobolectricTest {
         scrollToText("Save Essential Burn Baseline", substring = false)
         composeTestRule.onNodeWithText("Save Essential Burn Baseline").assertIsDisplayed()
         scrollToText("Unit Economics Calculator")
+        scrollToText("Calculate Unit Economics", substring = false)
         composeTestRule.onNodeWithText("Calculate Unit Economics").assertIsDisplayed()
     }
 

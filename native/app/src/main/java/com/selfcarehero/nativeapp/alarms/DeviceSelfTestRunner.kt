@@ -342,6 +342,7 @@ class DeviceSelfTestRunner(
     }
 
     private fun deleteTestDatabaseCleanly(testDb: AppDatabase, dbName: String) {
+        runCatching { testDb.openHelper.close() }
         runCatching { testDb.close() }
         if (!dbName.startsWith("__selftest_") || dbName == "selfcare_hero_sanctuary.db") {
             return
