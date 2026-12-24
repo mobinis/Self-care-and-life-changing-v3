@@ -107,6 +107,30 @@ jobs:
         with:
           cache-cleanup: on-success
 
+      - name: Configure runner-aware Gradle & Kotlin JVM memory
+        shell: bash
+        run: |
+          set -euo pipefail
+          MEM_MB=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 7168)
+          GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$GRADLE_HOME_DIR"
+          if [ "$MEM_MB" -ge 12000 ]; then
+            GRADLE_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+            KOTLIN_JVM_ARGS="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+            echo "CAIRN_UNIT_TEST_MAX_HEAP=2048m" >> "$GITHUB_ENV"
+            echo "CAIRN_UNIT_TEST_MAX_FORKS=2" >> "$GITHUB_ENV"
+          else
+            GRADLE_JVM_ARGS="-Xmx2048m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+            KOTLIN_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+            echo "CAIRN_UNIT_TEST_MAX_HEAP=1536m" >> "$GITHUB_ENV"
+            echo "CAIRN_UNIT_TEST_MAX_FORKS=1" >> "$GITHUB_ENV"
+          fi
+          cat > "${GRADLE_HOME_DIR}/gradle.properties" <<EOF
+          org.gradle.jvmargs=${GRADLE_JVM_ARGS}
+          kotlin.daemon.jvmargs=${KOTLIN_JVM_ARGS}
+          EOF
+          echo "Detected runner RAM: ${MEM_MB} MB"
+
       - name: Assemble debug app APK (independent of androidTest)
         shell: bash
         env:
@@ -123,6 +147,7 @@ jobs:
           (
             ./gradlew :app:assembleDebug \
               --no-daemon \
+              --max-workers=1 \
               --console=plain \
               --stacktrace 2>&1
             echo $? > app/build/reports/cairn-app-build/gradle-app-build.rc
@@ -131,6 +156,11 @@ jobs:
           if [ "$RC" -eq 0 ]; then
             echo "CAIRN_BUILD_TIME_UTC=$CAIRN_BUILD_TIME_UTC" >> "$GITHUB_ENV"
             echo "CAIRN_RESOLVED_MARKER=$CAIRN_DEBUG_MARKER" >> "$GITHUB_ENV"
+          else
+            python3 ../.github/scripts/report_gradle_errors.py \
+              --log app/build/reports/cairn-app-build/gradle-app-build.log \
+              --title "App Debug APK Build" \
+              --level error || true
           fi
           exit "$RC"
 
@@ -262,6 +292,26 @@ jobs:
         with:
           cache-cleanup: on-success
 
+      - name: Configure runner-aware Gradle & Kotlin JVM memory
+        shell: bash
+        run: |
+          set -euo pipefail
+          MEM_MB=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 7168)
+          GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$GRADLE_HOME_DIR"
+          if [ "$MEM_MB" -ge 12000 ]; then
+            GRADLE_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+            KOTLIN_JVM_ARGS="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+          else
+            GRADLE_JVM_ARGS="-Xmx2048m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+            KOTLIN_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+          fi
+          cat > "${GRADLE_HOME_DIR}/gradle.properties" <<EOF
+          org.gradle.jvmargs=${GRADLE_JVM_ARGS}
+          kotlin.daemon.jvmargs=${KOTLIN_JVM_ARGS}
+          EOF
+          echo "Detected runner RAM: ${MEM_MB} MB"
+
       - name: Assemble debug androidTest APK (independent of app exploration)
         shell: bash
         env:
@@ -278,6 +328,7 @@ jobs:
           (
             ./gradlew :app:assembleDebugAndroidTest \
               --no-daemon \
+              --max-workers=1 \
               --console=plain \
               --stacktrace 2>&1
             echo $? > app/build/reports/cairn-test-build/gradle-test-build.rc
@@ -286,6 +337,11 @@ jobs:
           if [ "$RC" -eq 0 ]; then
             echo "CAIRN_BUILD_TIME_UTC=$CAIRN_BUILD_TIME_UTC" >> "$GITHUB_ENV"
             echo "CAIRN_RESOLVED_MARKER=$CAIRN_DEBUG_MARKER" >> "$GITHUB_ENV"
+          else
+            python3 ../.github/scripts/report_gradle_errors.py \
+              --log app/build/reports/cairn-test-build/gradle-test-build.log \
+              --title "Instrumentation Test APK Build" \
+              --level error || true
           fi
           exit "$RC"
 
@@ -372,8 +428,11 @@ jobs:
           python3 scripts/quality/validate-test-inventory.py
           bash -n scripts/quality/*.sh
           python3 scripts/quality/run-android-instrumentation-fast.py --self-test
+          python3 scripts/quality/verify_apk_build_identity.py --self-test
           python3 scripts/quality/generate-bug-report.py --self-test
           python3 scripts/quality/verify_uiautomator_screen.py --self-test
+          python3 scripts/quality/state_aware_explorer.py --self-test
+          python3 scripts/quality/analyze_ui_layout_and_a11y.py --self-test
           bash scripts/quality/run-aggressive-emulator-chaos.test.sh
           node --check scripts/quality/sync-bugs-to-github-issues.js
           node --test scripts/quality/sync-bugs-to-github-issues.test.js
@@ -449,6 +508,30 @@ jobs:
         with:
           cache-cleanup: on-success
 
+      - name: Configure runner-aware Gradle & Kotlin JVM memory
+        shell: bash
+        run: |
+          set -euo pipefail
+          MEM_MB=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 7168)
+          GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$GRADLE_HOME_DIR"
+          if [ "$MEM_MB" -ge 12000 ]; then
+            GRADLE_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+            KOTLIN_JVM_ARGS="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+            echo "CAIRN_UNIT_TEST_MAX_HEAP=2048m" >> "$GITHUB_ENV"
+            echo "CAIRN_UNIT_TEST_MAX_FORKS=2" >> "$GITHUB_ENV"
+          else
+            GRADLE_JVM_ARGS="-Xmx2048m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+            KOTLIN_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+            echo "CAIRN_UNIT_TEST_MAX_HEAP=1536m" >> "$GITHUB_ENV"
+            echo "CAIRN_UNIT_TEST_MAX_FORKS=1" >> "$GITHUB_ENV"
+          fi
+          cat > "${GRADLE_HOME_DIR}/gradle.properties" <<EOF
+          org.gradle.jvmargs=${GRADLE_JVM_ARGS}
+          kotlin.daemon.jvmargs=${KOTLIN_JVM_ARGS}
+          EOF
+          echo "Detected runner RAM: ${MEM_MB} MB"
+
       - name: Run JVM unit tests, JaCoCo coverage, Android Lint, and QA Report
         id: jvm_gradle
         shell: bash
@@ -460,12 +543,20 @@ jobs:
           chmod +x ./gradlew
           (
             ./gradlew :app:testDebugUnitTest :app:jacocoTestDebugUnitTestReport :app:lintDebug :app:cairnQaReport \
+              --continue \
               --no-daemon \
+              --max-workers=1 \
               --console=plain \
               --stacktrace 2>&1
             echo $? > app/build/reports/cairn-qa/gradle-unit.rc
           ) | tee app/build/reports/cairn-qa/gradle-unit.log
           RC=$(cat app/build/reports/cairn-qa/gradle-unit.rc 2>/dev/null || echo "1")
+          if [ "$RC" -ne 0 ]; then
+            python3 ../.github/scripts/report_gradle_errors.py \
+              --log app/build/reports/cairn-qa/gradle-unit.log \
+              --title "JVM Unit Tests, Lint & QA Report" \
+              --level error || true
+          fi
           exit "$RC"
 
       - name: Publish JVM QA summary and deduplicated BUG_LOG.md (Bug Radar v3)
@@ -574,7 +665,7 @@ jobs:
             -cores 4
             -no-metrics
           script: |
-            SHUFFLE_ORDER=1 MONKEY_SEED=20261434 bash scripts/quality/run-cairn-emulator-exploration.sh native/app/build/reports/cairn-exploration "${{ inputs.monkey_events || '2500' }}" prebuilt-app-apk
+            env SHUFFLE_ORDER=1 MONKEY_SEED=20261434 bash scripts/quality/run-cairn-emulator-exploration.sh native/app/build/reports/cairn-exploration "${{ inputs.monkey_events || '2500' }}" prebuilt-app-apk
 
       - name: Publish App Exploration Bug Radar report
         if: always()
@@ -715,15 +806,19 @@ jobs:
           if [ -f "$DIAG_DIR/test-timings.md" ]; then
             cat "$DIAG_DIR/test-timings.md" >> "$GITHUB_STEP_SUMMARY"
           fi
+          set +e
           python3 native/scripts/summarize_android_tests.py \
             --results-dir "$XML_DIR" \
             --android-test-src native/app/src/androidTest/java \
             --output-dir "$DIAG_DIR" \
             --min-tests 80 \
             --require-all-discovered
+          SUM_RC=$?
+          set -e
           if [ -f "$DIAG_DIR/instrumentation-summary.md" ]; then
             cat "$DIAG_DIR/instrumentation-summary.md" >> "$GITHUB_STEP_SUMMARY"
           fi
+          exit "$SUM_RC"
 
       - name: Auto-log unique Instrumentation/Logcat bugs to GitHub Issues
         if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -767,6 +862,7 @@ jobs:
             shuffle_seed: "20261485"
             font_scale: "0.85"
     env:
+      EMU_API: "31"
       EXPECTED_COMMIT_SHA: ${{ github.sha }}
       EXPECTED_RUN_ID: ${{ github.run_id }}
       EXPECTED_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}
@@ -834,12 +930,15 @@ jobs:
             --timings-json "$DIAG_DIR/test-timings.json" \
             --require-tests \
             --output-dir "$DIAG_DIR"
+          set +e
           python3 native/scripts/summarize_android_tests.py \
             --results-dir "$XML_DIR" \
             --android-test-src native/app/src/androidTest/java \
             --output-dir "$DIAG_DIR" \
             --min-tests 80 \
             --require-all-discovered
+          SUM_RC=$?
+          set -e
           if [ -f "$DIAG_DIR/BUG_LOG.md" ]; then
             cat "$DIAG_DIR/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -849,6 +948,7 @@ jobs:
           if [ -f "$DIAG_DIR/instrumentation-summary.md" ]; then
             cat "$DIAG_DIR/instrumentation-summary.md" >> "$GITHUB_STEP_SUMMARY"
           fi
+          exit "$SUM_RC"
 
       - name: Auto-log unique Variation bugs to GitHub Issues
         if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)

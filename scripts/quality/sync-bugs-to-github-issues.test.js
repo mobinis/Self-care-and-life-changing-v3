@@ -528,5 +528,68 @@ test('historical open Issue #74 (API 26 run #50816074584, fingerprint 835dc367dd
   }
 });
 
+test('malformed bug-log.json warns and returns zero counts instead of crashing the CI step', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-sync-badjson-'));
+  try {
+    const bugJsonPath = path.join(tmpDir, 'bug-log.json');
+    fs.writeFileSync(bugJsonPath, '{truncated', 'utf8');
+    const warnings = [];
+    const mock = createMockGitHub({});
+    mock.core.warning = (msg) => warnings.push(msg);
 
+    const result = await syncBugsToGitHubIssues({
+      ...mock,
+      bugJsonPath,
+      jobLabel: 'Malformed JSON Test',
+    });
 
+    assert.deepEqual(result, {
+      created: 0,
+      commented: 0,
+      cleanNoted: 0,
+      closed: 0,
+      candidateClosures: [],
+      skipped: 0,
+    });
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /Could not parse/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('null/non-Error rejection in createLabel warns safely without throwing TypeError', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-sync-nullerr-'));
+  try {
+    const bugJsonPath = writeTempBugReport(tmpDir, {
+      status: 'BUGS_FOUND',
+      bugs: [
+        {
+          severity: 'HIGH',
+          category: 'TEST_FAILURE',
+          source: 'android_emulator',
+          signature: 'SampleFailure',
+          location: 'SampleTest.kt:1',
+          message: 'Sample failure detail',
+        },
+      ],
+    });
+    const warnings = [];
+    const mock = createMockGitHub({});
+    mock.core.warning = (msg) => warnings.push(msg);
+    mock.github.rest.issues.createLabel = async () => {
+      throw null;
+    };
+
+    const result = await syncBugsToGitHubIssues({
+      ...mock,
+      bugJsonPath,
+      jobLabel: 'Null Error Label Test',
+    });
+
+    assert.equal(result.created, 1);
+    assert.equal(warnings.length, 2);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

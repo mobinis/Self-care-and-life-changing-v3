@@ -81,25 +81,36 @@ run_check "Cairn static quality policy" python3 native/scripts/check_static_qual
 run_check "Test inventory integrity" python3 scripts/quality/validate-test-inventory.py
 run_check "Quality shell syntax (bash -n)" bash -n scripts/quality/*.sh
 run_check "Bug Radar self-tests" python3 scripts/quality/generate-bug-report.py --self-test
+run_check "Fast ADB runner self-tests" python3 scripts/quality/run-android-instrumentation-fast.py --self-test
+run_check "APK identity verifier self-tests" python3 scripts/quality/verify_apk_build_identity.py --self-test
 run_check "UIAutomator verifier self-tests" python3 scripts/quality/verify_uiautomator_screen.py --self-test
+run_check "State explorer self-tests" python3 scripts/quality/state_aware_explorer.py --self-test
+run_check "Layout/A11y analyzer self-tests" python3 scripts/quality/analyze_ui_layout_and_a11y.py --self-test
 run_check "Chaos harness mock-adb tests" bash scripts/quality/run-aggressive-emulator-chaos.test.sh
 if command -v node >/dev/null 2>&1; then
   run_check "GitHub Issue sync tests" node --test scripts/quality/sync-bugs-to-github-issues.test.js
 fi
 
-if command -v npm >/dev/null 2>&1 && [ -f package.json ]; then
-  run_check "Web TypeScript typecheck" npm run lint
-  run_check "Web engine & UI unit tests" npm test
+JS_PM=""
+if command -v bun >/dev/null 2>&1; then
+  JS_PM="bun"
+elif command -v npm >/dev/null 2>&1; then
+  JS_PM="npm"
+fi
+
+if [ -n "$JS_PM" ] && [ -f package.json ]; then
+  run_check "Web TypeScript typecheck" "$JS_PM" run lint
+  run_check "Web engine & UI unit tests" "$JS_PM" run test
 else
-  record "Web lint & unit tests" "SKIP_ENVIRONMENT" "npm or package.json missing"
+  record "Web lint & unit tests" "SKIP_ENVIRONMENT" "bun/npm or package.json missing"
 fi
 
 # Tier 2: Web Build + Native JVM / Lint / Debug APK
 if [ "$TIER" -ge 2 ]; then
-  if command -v npm >/dev/null 2>&1 && [ -f package.json ]; then
-    run_check "Web production build" npm run build
+  if [ -n "$JS_PM" ] && [ -f package.json ]; then
+    run_check "Web production build" "$JS_PM" run build
   else
-    record "Web production build" "SKIP_ENVIRONMENT" "npm or package.json missing"
+    record "Web production build" "SKIP_ENVIRONMENT" "bun/npm or package.json missing"
   fi
 
   HAS_JAVA=0

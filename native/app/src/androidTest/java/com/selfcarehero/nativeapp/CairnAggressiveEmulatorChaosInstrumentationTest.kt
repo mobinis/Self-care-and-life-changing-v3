@@ -3,6 +3,7 @@ package com.selfcarehero.nativeapp
 import android.content.Intent
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -136,7 +137,9 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
         ).use {
             CairnUiTestDriver.waitForHomeChrome(composeRule)
             CairnUiTestDriver.requireTextVisible(composeRule, "Time Blocking", timeoutMs = 8_000L)
-            CairnUiTestDriver.requireClickTab(composeRule, "Today")
+            composeRule.waitUntilAtLeastOneExists(hasTestTag("almanac_tab_today"), timeoutMillis = 6_000L)
+            composeRule.onNode(hasTestTag("almanac_tab_today")).performClick()
+            composeRule.waitForIdle()
             CairnUiTestDriver.requireClickTab(composeRule, "24h Grid")
             CairnUiTestDriver.requireTextVisible(composeRule, "planned", substring = true, timeoutMs = 6_000L)
             repeat(4) {

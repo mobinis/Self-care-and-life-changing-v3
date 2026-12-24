@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelected
@@ -124,31 +125,33 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
         ).use { scenario ->
             CairnUiTestDriver.waitForHomeChrome(composeRule)
             val almanacTabExpectations = listOf(
-                Triple("Today", false, "24h Grid"),
-                Triple("Week", false, "Week schedule"),
-                Triple("Month", false, "Month grid"),
-                Triple("Review", false, "Day Summary"),
-                Triple("Inbox", true, "Task capture")
+                Triple("today", "Today", "24h Grid"),
+                Triple("week", "Week", "Week schedule"),
+                Triple("month", "Month", "Month grid"),
+                Triple("review", "Review", "Day Summary"),
+                Triple("inbox", "Inbox", "Task capture")
             )
-            almanacTabExpectations.forEach { (tabLabel, isSubstring, expectedHeading) ->
-                CairnUiTestDriver.requireClickTab(composeRule, tabLabel, substring = isSubstring)
+            almanacTabExpectations.forEach { (tabId, _, expectedHeading) ->
+                val tabTag = "almanac_tab_$tabId"
+                composeRule.waitUntilAtLeastOneExists(hasTestTag(tabTag), timeoutMillis = 6_000L)
+                composeRule.onNode(hasTestTag(tabTag)).performClick()
+                composeRule.waitForIdle()
                 CairnUiTestDriver.requireTextVisible(composeRule, expectedHeading, timeoutMs = 6_000L)
-                if (tabLabel != "Today") {
-                    composeRule.waitUntil(timeoutMillis = 5_000L) {
-                        composeRule.onAllNodes(
-                            CairnUiTestDriver.tabMatcher(tabLabel, substring = isSubstring) and isSelected()
-                        ).fetchSemanticsNodes().isNotEmpty()
-                    }
+                composeRule.waitUntil(timeoutMillis = 5_000L) {
+                    composeRule.onAllNodes(hasTestTag(tabTag) and isSelected())
+                        .fetchSemanticsNodes().isNotEmpty()
                 }
             }
 
             // Toggle Month grid / Year heatmap inside Month tab
-            CairnUiTestDriver.requireClickTab(composeRule, "Month")
+            composeRule.onNode(hasTestTag("almanac_tab_month")).performClick()
+            composeRule.waitForIdle()
             CairnUiTestDriver.requireClickText(composeRule, "Year heatmap")
             CairnUiTestDriver.requireClickText(composeRule, "Month grid")
 
             // Return to Today & exercise date navigation forward/back
-            CairnUiTestDriver.requireClickTab(composeRule, "Today")
+            composeRule.onNode(hasTestTag("almanac_tab_today")).performClick()
+            composeRule.waitForIdle()
             CairnUiTestDriver.requireTextVisible(composeRule, "24h Grid", timeoutMs = 6_000L)
             repeat(2) { CairnUiTestDriver.requireClickContentDesc(composeRule, "Next date") }
             repeat(2) { CairnUiTestDriver.requireClickContentDesc(composeRule, "Previous date") }
@@ -180,7 +183,9 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.TIME_BLOCK.route)
         ).use {
             CairnUiTestDriver.waitForHomeChrome(composeRule)
-            CairnUiTestDriver.requireClickTab(composeRule, "Today")
+            composeRule.waitUntilAtLeastOneExists(hasTestTag("almanac_tab_today"), timeoutMillis = 6_000L)
+            composeRule.onNode(hasTestTag("almanac_tab_today")).performClick()
+            composeRule.waitForIdle()
             CairnUiTestDriver.requireClickTab(composeRule, "24h Grid")
             assertTrue(
                 "Square24HourDayGrid summary bar ('planned') must render",

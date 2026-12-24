@@ -82,6 +82,23 @@ val missingReleaseSigningFields = buildList {
 }
 val hasReleaseSigning = missingReleaseSigningFields.isEmpty()
 
+// Resolve Robolectric's pre-instrumented android-all JARs through Gradle so parallel
+// unit test forks never race downloading 151 MB from Maven Central outside Gradle's cache.
+// Keep in sync with any @Config(sdk = [...]) annotations under app/src/test/.
+val robolectricSdk = configurations.create("robolectricSdk") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+val robolectricDepsDir = layout.buildDirectory.dir("robolectric-deps")
+val prepareRobolectricDeps = tasks.register<Sync>("prepareRobolectricDeps") {
+    group = "verification"
+    description = "Copies Gradle-resolved Robolectric android-all-instrumented JARs for offline, race-free unit tests."
+    from(robolectricSdk)
+    into(robolectricDepsDir)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
 android {
     namespace = "com.selfcarehero.nativeapp"
     compileSdk = 36
@@ -171,8 +188,16 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
-                it.maxHeapSize = "2048m"
-                it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+                it.dependsOn(prepareRobolectricDeps)
+                it.systemProperty("robolectric.offline", "true")
+                it.systemProperty("robolectric.dependency.dir", robolectricDepsDir.get().asFile.absolutePath)
+                val configuredMaxHeap = providers.environmentVariable("CAIRN_UNIT_TEST_MAX_HEAP")
+                    .orNull?.trim().takeUnless { it.isNullOrEmpty() } ?: "2048m"
+                val configuredMaxForks = providers.environmentVariable("CAIRN_UNIT_TEST_MAX_FORKS")
+                    .orNull?.trim()?.toIntOrNull()?.coerceIn(1, 4)
+                    ?: (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+                it.maxHeapSize = configuredMaxHeap
+                it.maxParallelForks = configuredMaxForks
                 it.jvmArgs("-XX:+UseG1GC", "-XX:+UseStringDeduplication")
                 it.extensions.configure(JacocoTaskExtension::class.java) {
                     isIncludeNoLocationClasses = true
@@ -230,6 +255,7 @@ dependencies {
     testImplementation(libs.androidx.room.testing)
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.robolectric)
+    add(robolectricSdk.name, libs.robolectric.android.all.sdk34)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(platform(libs.androidx.compose.bom))

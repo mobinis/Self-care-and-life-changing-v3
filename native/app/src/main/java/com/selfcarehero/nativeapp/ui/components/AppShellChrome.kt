@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -1077,6 +1078,7 @@ private fun BottomNavTabItem(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(style.controlCorner))
+            .testTag("bottom_nav_${label.lowercase()}")
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 role = Role.Tab

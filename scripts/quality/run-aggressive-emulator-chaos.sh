@@ -123,7 +123,7 @@ write_coverage() {
   "failed_steps": $FAIL_COUNT,
   "infra_incidents": ${INFRA_INCIDENT_COUNT:-0},
   "infra_aborted": $aborted_bool,
-  "complete": $([ "$INFRA_ABORTED" -eq 0 ] && [ "$APK_INSTALLED" -eq 1 ] && [ "$ROUTES_VISITED" -ge "$EXPECTED_ROUTES_COUNT" ] && [ "$HUBS_VISITED" -ge "$EXPECTED_HUBS_COUNT" ] && echo "true" || echo "false")
+  "complete": $([ "${INFRA_ABORTED:-0}" -eq 0 ] && [ "${APK_INSTALLED:-0}" -eq 1 ] && [ "${ROUTES_VISITED:-0}" -ge "${EXPECTED_ROUTES_COUNT:-14}" ] && [ "${HUBS_VISITED:-0}" -ge "${EXPECTED_HUBS_COUNT:-14}" ] && echo "true" || echo "false")
 }
 EOF
 }

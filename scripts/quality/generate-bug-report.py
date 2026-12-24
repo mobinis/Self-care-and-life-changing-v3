@@ -43,6 +43,16 @@ GRADLE_COMPILE_RE = re.compile(
     r"No parameter with name.*|'when' expression must be exhaustive.*|"
     r"Overload resolution ambiguity.*|Return type mismatch.*)"
 )
+JUNIT_INFRA_RE = re.compile(
+    r"(Failed to fetch maven artifact\s+\S+|"
+    r"Could not resolve\s+\S+|"
+    r"Could not download\s+\S+|"
+    r"Could not GET\s+\S+|"
+    r"java\.net\.UnknownHostException(?::\s*\S+)?|"
+    r"No space left on device|"
+    r"Cannot allocate memory)",
+    re.IGNORECASE,
+)
 
 
 def normalize_signature(signature: str) -> str:
@@ -143,6 +153,7 @@ def parse_junit_dir(
     if not root or not root.is_dir():
         return [], 0, 0, counts
     bugs: list[dict[str, Any]] = []
+    infra_groups: dict[str, dict[str, Any]] = {}
     xml_count = 0
     case_count = 0
     for xml_path in sorted(root.rglob("TEST-*.xml")):
@@ -188,17 +199,43 @@ def parse_junit_dir(
                         else:
                             msg = (attr_msg or body_txt or kind).replace("\n", " ")
                         is_crash = err_type == "ProcessCrash" or "process crashed" in msg.lower()
-                        bugs.append(
-                            make_bug(
-                                severity="CRITICAL" if is_crash else ("HIGH" if kind == "error" else "MEDIUM"),
-                                source=source_label,
-                                signature=f"{cls}#{meth}",
-                                location=xml_path.name,
-                                message=msg,
-                                category="CRASH" if is_crash else "TEST_FAILURE",
-                                finding_class="app_defect",
+                        infra_match = None if is_crash else JUNIT_INFRA_RE.search(msg)
+                        if infra_match:
+                            infra_detail = re.sub(r"\s+", " ", infra_match.group(1).strip().rstrip(".,;:"))
+                            infra_sig = f"JUNIT_INFRA:{infra_detail}"[:120]
+                            test_id = f"{cls}#{meth}"
+                            parent = infra_groups.get(infra_sig)
+                            if parent is None:
+                                parent = make_bug(
+                                    severity="HIGH",
+                                    source=source_label,
+                                    signature=infra_sig,
+                                    location=xml_path.name,
+                                    message=msg,
+                                    category="INFRA",
+                                    finding_class="infra_failure",
+                                )
+                                parent["affected_count"] = 1
+                                parent["child_evidence"] = []
+                                infra_groups[infra_sig] = parent
+                                bugs.append(parent)
+                            else:
+                                parent["affected_count"] = int(parent.get("affected_count", 1)) + 1
+                                children = parent.setdefault("child_evidence", [])
+                                if len(children) < 25:
+                                    children.append(test_id)
+                        else:
+                            bugs.append(
+                                make_bug(
+                                    severity="CRITICAL" if is_crash else ("HIGH" if kind == "error" else "MEDIUM"),
+                                    source=source_label,
+                                    signature=f"{cls}#{meth}",
+                                    location=xml_path.name,
+                                    message=msg,
+                                    category="CRASH" if is_crash else "TEST_FAILURE",
+                                    finding_class="app_defect",
+                                )
                             )
-                        )
                         break
                 if not had_failure:
                     counts["passed"] += 1
@@ -845,7 +882,11 @@ def render_markdown(report: dict[str, Any]) -> str:
             msg = b["message"].replace("|", "\\|")
             children = b.get("child_evidence") or []
             if children:
-                msg = f"{msg} (+{len(children)} cascading in same file)"
+                affected_n = int(b.get("affected_count") or (len(children) + 1))
+                if b.get("category") == "INFRA":
+                    msg = f"{msg} ({affected_n} affected test(s) collapsed into 1 shared root cause)"
+                else:
+                    msg = f"{msg} (+{len(children)} cascading in same file)"
             summary_ev = b.get("build_summary_evidence") or []
             if summary_ev:
                 msg = f"{msg} (+{len(summary_ev)} build summary line(s))"
@@ -1209,7 +1250,40 @@ Today: unlabeled clickable at (10,20,60,70)
         ml_report = json.loads((ml_out / "bug-log.json").read_text(encoding="utf-8"))
         assert "unlabeled clickable at (10,20,60,70)" in ml_report["bugs"][0]["message"], ml_report["bugs"][0]["message"]
 
-    print("[self-test] PASS: generate-bug-report.py (Bug Radar v4 counts/class/coverage/gradle root-cause checks passed)")
+        # Regression: 3 identical Robolectric Maven-fetch failures collapse to 1 INFRA incident (no issue flood)
+        rob_xml_dir = tmp_path / "rob_junit"
+        rob_xml_dir.mkdir()
+        (rob_xml_dir / "TEST-Robo.xml").write_text(
+            """<?xml version="1.0" encoding="utf-8"?>
+<testsuite name="com.selfcarehero.nativeapp.RoboTest" tests="4" failures="3" errors="0" skipped="0">
+  <testcase classname="com.selfcarehero.nativeapp.RoboTest" name="ok"/>
+  <testcase classname="com.selfcarehero.nativeapp.RoboTest" name="t1">
+    <failure type="java.lang.AssertionError" message="java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i7">trace</failure>
+  </testcase>
+  <testcase classname="com.selfcarehero.nativeapp.RoboTest" name="t2">
+    <failure type="java.lang.AssertionError" message="java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i7">trace</failure>
+  </testcase>
+  <testcase classname="com.selfcarehero.nativeapp.RoboTest" name="t3">
+    <failure type="java.lang.AssertionError" message="java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i7">trace</failure>
+  </testcase>
+</testsuite>""",
+            encoding="utf-8",
+        )
+        rob_out = tmp_path / "rob_out"
+        main(["--jvm-xml-dir", str(rob_xml_dir), "--gradle-rc", "1", "--require-tests", "--output-dir", str(rob_out)])
+        rob_report = json.loads((rob_out / "bug-log.json").read_text(encoding="utf-8"))
+        assert rob_report["counts"]["failed"] == 3, rob_report["counts"]
+        assert rob_report["counts"]["passed"] == 1, rob_report["counts"]
+        assert rob_report["status"] == "BUILD_OR_INFRA_FAILED", rob_report["status"]
+        assert len(rob_report["bugs"]) == 1, rob_report["bugs"]
+        assert rob_report["bugs"][0]["category"] == "INFRA", rob_report["bugs"][0]
+        assert rob_report["bugs"][0]["finding_class"] == "infra_failure", rob_report["bugs"][0]
+        assert rob_report["bugs"][0]["affected_count"] == 3, rob_report["bugs"][0]
+        assert len(rob_report["bugs"][0]["child_evidence"]) == 2, rob_report["bugs"][0]
+        rob_md = (rob_out / "BUG_LOG.md").read_text(encoding="utf-8")
+        assert "3 affected test(s) collapsed into 1 shared root cause" in rob_md, rob_md
+
+    print("[self-test] PASS: generate-bug-report.py (Bug Radar v4 counts/class/coverage/gradle/infra-collapse checks passed)")
     return 0
 
 

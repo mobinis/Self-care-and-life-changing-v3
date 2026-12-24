@@ -62,7 +62,13 @@ if [ -n "${EXPECTED_COMMIT_SHA:-}" ] && [ -n "${EXPECTED_RUN_ID:-}" ]; then
   adb shell am force-stop io.github.mobinis.cairn >/dev/null 2>&1 || true
   adb logcat -c >/dev/null 2>&1 || true
   adb shell am start -W -n io.github.mobinis.cairn/com.selfcarehero.nativeapp.MainActivity >/dev/null 2>&1 || true
-  adb logcat -d -v threadtime -s CairnBuildIdentity:I > "$DIAG_DIR/build-identity-logcat.txt" 2>/dev/null || true
+  for _attempt in $(seq 1 10); do
+    adb logcat -d -v threadtime -s CairnBuildIdentity:I > "$DIAG_DIR/build-identity-logcat.txt" 2>/dev/null || true
+    if grep -q "CAIRN_BUILD_IDENTITY|" "$DIAG_DIR/build-identity-logcat.txt" 2>/dev/null; then
+      break
+    fi
+    sleep 1
+  done
   adb shell dumpsys package io.github.mobinis.cairn > "$DIAG_DIR/build-identity-dumpsys.txt" 2>/dev/null || true
   if ! python3 "$SCRIPT_DIR/verify_apk_build_identity.py" verify-installed \
     --expected-sha "$EXPECTED_COMMIT_SHA" \

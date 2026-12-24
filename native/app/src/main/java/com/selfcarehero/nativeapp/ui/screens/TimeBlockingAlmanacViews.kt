@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -202,6 +203,7 @@ fun AlmanacBottomTabBar(
                             .weight(1f)
                             .heightIn(min = 54.dp)
                             .clip(RoundedCornerShape(style.smallCorner))
+                            .testTag("almanac_tab_${tab.id}")
                             .clickable { onSelectTab(tab) }
                             .semantics {
                                 role = Role.Tab

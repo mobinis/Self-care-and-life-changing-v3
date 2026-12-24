@@ -205,4 +205,31 @@ assert_contains "$OUT_RC/chaos-failures.txt" "cold_launch_cmd|CMD_FAILED|am star
 assert_contains "$OUT_RC/chaos-failures.txt" "adversarial:nonexistent_route_xyz|CMD_FAILED|am start failed with rc=42" "adversarial_rc_42"
 echo "PASS [3/3] adb_rc_preserved (rc=7 cold launch, rc=42 adversarial payload)"
 
-echo "[self-test] PASS: run-aggressive-emulator-chaos.test.sh (3/3 mock-adb checks passed)"
+# Case 4: Early exit with missing adb must not crash EXIT trap with unbound INFRA_ABORTED
+OUT_NO_ADB="$TMP_ROOT/no_adb"
+NO_ADB_BIN="$TMP_ROOT/no_adb_bin"
+mkdir -p "$NO_ADB_BIN"
+for dir in /usr/bin /bin; do
+  [ -d "$dir" ] || continue
+  for bin in "$dir"/*; do
+    name="$(basename "$bin")"
+    [ "$name" = "adb" ] && continue
+    [ -e "$NO_ADB_BIN/$name" ] || ln -s "$bin" "$NO_ADB_BIN/$name" 2>/dev/null || true
+  done
+done
+PATH="$NO_ADB_BIN" REQUIRE_DEVICE=1 \
+  /bin/bash "$HARNESS" "$OUT_NO_ADB" 5 "$FAKE_APK" >"$TMP_ROOT/no_adb.stdout" 2>&1
+RC_NO_ADB=$?
+if [ "$RC_NO_ADB" -eq 0 ]; then
+  echo "FAIL [no_adb]: expected non-zero exit when adb is missing and REQUIRE_DEVICE=1" >&2
+  exit 1
+fi
+if grep -q "unbound variable" "$TMP_ROOT/no_adb.stdout"; then
+  echo "FAIL [no_adb]: EXIT trap crashed with unbound variable" >&2
+  cat "$TMP_ROOT/no_adb.stdout" >&2
+  exit 1
+fi
+assert_contains "$OUT_NO_ADB/chaos-failures.txt" "adb_missing|INFRA" "no_adb_failure"
+echo "PASS [4/4] no_adb_early_exit (no unbound variable in EXIT trap)"
+
+echo "[self-test] PASS: run-aggressive-emulator-chaos.test.sh (4/4 mock-adb checks passed)"

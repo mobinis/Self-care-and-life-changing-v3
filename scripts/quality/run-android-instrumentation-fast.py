@@ -177,14 +177,22 @@ def discover_test_classes(
         extra_args=extra,
     )
     print(f"[fast-adb] Discovering test classes for shuffle: {' '.join(cmd)}", flush=True)
-    proc = subprocess.run(
-        cmd,
-        capture_output=True,
-        text=True,
-        timeout=timeout_seconds,
-        check=False,
-        errors="replace",
-    )
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout_seconds,
+            check=False,
+            errors="replace",
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(
+            f"[fast-adb] WARN: test class discovery failed ({type(exc).__name__}: {exc}); falling back to single-pass run.",
+            file=sys.stderr,
+            flush=True,
+        )
+        return []
     classes: list[str] = []
     seen: set[str] = set()
     for line in ((proc.stdout or "") + "\n" + (proc.stderr or "")).splitlines():
@@ -910,7 +918,17 @@ def _run_self_test() -> int:
     )
     assert "-e" in cmd_with_timeout and "timeout_msec" in cmd_with_timeout and "240000" in cmd_with_timeout
 
-    print("[self-test] PASS: run-android-instrumentation-fast.py (7/7 checks passed)")
+    # 8. discover_test_classes degrades cleanly on TimeoutExpired / OSError without crashing
+    real_run = subprocess.run
+    def _raise_timeout(*_a, **_kw):
+        raise subprocess.TimeoutExpired(cmd=["adb"], timeout=1)
+    try:
+        subprocess.run = _raise_timeout  # type: ignore[assignment]
+        assert discover_test_classes("io.github.mobinis.cairn.test/Runner", timeout_seconds=1) == []
+    finally:
+        subprocess.run = real_run  # type: ignore[assignment]
+
+    print("[self-test] PASS: run-android-instrumentation-fast.py (8/8 checks passed)")
     return 0
 
 

@@ -134,9 +134,21 @@ def parse_bounds(raw: str | None) -> tuple[int, int, int, int] | None:
 
 
 def parse_ui_tree(xml_text: str) -> list[UiNode]:
-    if not xml_text.strip():
+    if not xml_text or not xml_text.strip():
         return []
-    root = ET.fromstring(xml_text)
+    candidate = xml_text.strip()
+    try:
+        root = ET.fromstring(candidate)
+    except ET.ParseError:
+        start = candidate.find("<hierarchy")
+        end = candidate.rfind("</hierarchy>")
+        if start != -1 and end != -1 and end > start:
+            try:
+                root = ET.fromstring(candidate[start : end + len("</hierarchy>")])
+            except ET.ParseError:
+                return []
+        else:
+            return []
     nodes: list[UiNode] = []
     for elem in root.iter("node"):
         a = elem.attrib
@@ -392,8 +404,11 @@ def run_exploration(
 
 
 def _adb_cmd(args: list[str], timeout: int = 20) -> tuple[int, str]:
-    proc = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout, check=False)
-    return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+    try:
+        proc = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout, check=False, errors="replace")
+        return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 124 if isinstance(exc, subprocess.TimeoutExpired) else 127, f"{type(exc).__name__}: {exc}"
 
 
 def _run_live_adb(seed: int, max_steps: int, route: str, out_dir: Path) -> dict[str, Any]:
@@ -434,10 +449,13 @@ def _run_live_adb(seed: int, max_steps: int, route: str, out_dir: Path) -> dict[
         shot_rel = ""
         shot_file = out_dir / f"screenshots/explore-{route}-step-{seq}.png"
         shot_file.parent.mkdir(parents=True, exist_ok=True)
-        cap = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=15, check=False)
-        if cap.returncode == 0 and cap.stdout:
-            shot_file.write_bytes(cap.stdout)
-            shot_rel = f"screenshots/explore-{route}-step-{seq}.png"
+        try:
+            cap = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=15, check=False)
+            if cap.returncode == 0 and cap.stdout:
+                shot_file.write_bytes(cap.stdout)
+                shot_rel = f"screenshots/explore-{route}-step-{seq}.png"
+        except (OSError, subprocess.TimeoutExpired):
+            shot_rel = ""
 
         _, full_log = _adb_cmd(["logcat", "-d", "-v", "threadtime"], timeout=15)
         lines = full_log.splitlines()
@@ -507,7 +525,13 @@ def _run_self_test() -> int:
     assert "crash_or_anr_in_logcat" in ime_anomalies
     assert any(a.startswith("keyboard_obstructs_focused_input") for a in ime_anomalies)
 
-    print("[self-test] PASS: state_aware_explorer.py (safety guard, deterministic replay, IME & crash anomalies)")
+    # Malformed / truncated / stdout-wrapped UIAutomator XML resilience
+    assert parse_ui_tree("ERROR: null root node returned by UiTestAutomationBridge") == []
+    assert parse_ui_tree("<hierarchy><node text='unclosed'") == []
+    wrapped_nodes = parse_ui_tree(f"UI hierchary dumped to: /data/local/tmp/ui.xml\n{xml_home}\ntrailing noise")
+    assert len(wrapped_nodes) == 4, len(wrapped_nodes)
+
+    print("[self-test] PASS: state_aware_explorer.py (safety guard, deterministic replay, IME/crash anomalies, XML resilience)")
     return 0
 
 

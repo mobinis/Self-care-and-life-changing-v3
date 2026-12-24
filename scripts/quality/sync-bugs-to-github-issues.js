@@ -12,7 +12,7 @@
  * and every owning/required lane has >= `minConsecutiveCleanRuns` consecutive CLEAN runs
  * after its latest reproduction.
  *
- * Designed to run inside actions/github-script@v7 in .github/workflows/cairn-qa-emulator.yml.
+ * Designed to run inside actions/github-script@v8 in .github/workflows/cairn-qa-emulator.yml.
  */
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -244,8 +244,15 @@ async function syncBugsToGitHubIssues({
     return { created: 0, commented: 0, cleanNoted: 0, closed: 0, candidateClosures: [], skipped: 0 };
   }
 
-  const report = JSON.parse(fs.readFileSync(bugJsonPath, 'utf8'));
-  const rawBugs = Array.isArray(report.bugs) ? report.bugs : [];
+  let report;
+  try {
+    report = JSON.parse(fs.readFileSync(bugJsonPath, 'utf8'));
+  } catch (err) {
+    const msg = err && err.message ? err.message : String(err);
+    core.warning(`Could not parse ${bugJsonPath}; skipping GitHub Issue sync: ${msg}`);
+    return { created: 0, commented: 0, cleanNoted: 0, closed: 0, candidateClosures: [], skipped: 0 };
+  }
+  const rawBugs = report && Array.isArray(report.bugs) ? report.bugs : [];
   const { bugs, suppressedCount: suppressedSummaryBugs } = filterRedundantGradleSummaryBugs(rawBugs);
   if (suppressedSummaryBugs > 0) {
     core.info(`Suppressed ${suppressedSummaryBugs} redundant gradle_build summary bug(s) covered by primary defects.`);
@@ -384,7 +391,9 @@ async function syncBugsToGitHubIssues({
     try {
       await github.rest.issues.createLabel({ owner, repo, ...label });
     } catch (err) {
-      if (err.status !== 422) core.warning(`Could not create label ${label.name}: ${err.message}`);
+      const status = err && err.status;
+      const msg = err && err.message ? err.message : String(err);
+      if (status !== 422) core.warning(`Could not create label ${label.name}: ${msg}`);
     }
   }
 

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -37,7 +38,8 @@ function computeWebSourceHash(srcDir: string): string {
   return hash.digest('hex').slice(0, 12);
 }
 
-const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8')) as {
+const configDir = path.dirname(fileURLToPath(import.meta.url));
+const pkg = JSON.parse(fs.readFileSync(path.resolve(configDir, 'package.json'), 'utf-8')) as {
   version?: string;
 };
 
@@ -53,7 +55,7 @@ const cairnBuildIdentity = {
     'local-dev'
   ),
   debugMarker: sanitizeToken(process.env.VITE_CAIRN_DEBUG_MARKER, ''),
-  sourceHash: computeWebSourceHash(path.resolve(__dirname, 'src')),
+  sourceHash: computeWebSourceHash(path.resolve(configDir, 'src')),
   buildTimeUtc: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
 };
 
