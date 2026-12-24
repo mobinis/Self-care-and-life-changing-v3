@@ -1,5 +1,8 @@
 package com.selfcarehero.nativeapp
 
+import com.selfcarehero.nativeapp.domain.AiContextGraphBuilder
+import com.selfcarehero.nativeapp.domain.AiContextScope
+import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.ConnectedGoal
 import com.selfcarehero.nativeapp.domain.ConnectedTimeBlock
 import com.selfcarehero.nativeapp.domain.DomainBaseline

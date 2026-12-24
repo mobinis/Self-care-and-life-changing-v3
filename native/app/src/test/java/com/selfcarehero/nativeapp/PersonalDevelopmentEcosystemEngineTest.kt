@@ -294,7 +294,7 @@ class PersonalDevelopmentEcosystemEngineTest {
     @Test
     fun journalBridgeSuggestsGentlePracticeAndRespectsDismissalAndLowEnergy() {
         val state = AppState(
-            journal = listOf(
+            jr = listOf(
                 JournalEntry(
                     id = "j1",
                     d = "2026-12-21",

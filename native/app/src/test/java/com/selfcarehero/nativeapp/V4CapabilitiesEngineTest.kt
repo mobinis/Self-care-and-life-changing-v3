@@ -9,7 +9,7 @@ import com.selfcarehero.nativeapp.domain.ClxTimestampNote
 import com.selfcarehero.nativeapp.domain.ClxValidationResult
 import com.selfcarehero.nativeapp.domain.CxextPlatformEngine
 import com.selfcarehero.nativeapp.domain.JournalEntry
-import com.selfcarehero.nativeapp.domain.MoneyPillarEngine
+import com.selfcarehero.nativeapp.domain.MoneyPillarState
 import com.selfcarehero.nativeapp.domain.BackupEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -96,7 +96,7 @@ class V4CapabilitiesEngineTest {
     fun aiGatewayExcludesSensitiveVaultByDefaultAndKeepsMalformedDraft() {
         val state = AppState(
             jr = listOf(JournalEntry(id = "j1", d = "2026-12-22", t = "Private secret reflection")),
-            moneyPillar = MoneyPillarEngine.defaultState()
+            moneyPillar = MoneyPillarState()
         )
         val scoped = AiGatewayEngine.buildScopedPayload(state, "RoleplayCommunicationScenario", "Help me reply", emptySet())
         assertTrue(scoped.includedIds.isEmpty())

@@ -614,8 +614,12 @@ class SanctuaryViewModel(
     val mindMapUndoStack: StateFlow<List<MindMapUndoSnapshot>> = _mindMapUndoStack.asStateFlow()
 
     internal val pluginIoDispatcher = Dispatchers.IO.limitedParallelism(1)
-    val pluginStore = IsolatedPluginStore(application.filesDir)
-    val pluginV2Store = PluginWorkspaceV2Store(application.filesDir)
+    val pluginStore: IsolatedPluginStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        IsolatedPluginStore(application.filesDir)
+    }
+    val pluginV2Store: PluginWorkspaceV2Store by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        PluginWorkspaceV2Store(application.filesDir)
+    }
     val hostCompatibilityProfile = HostCompatibilityProfile()
     val hostCommandBroker = HostCommandBroker()
 

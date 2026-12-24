@@ -430,6 +430,9 @@ internal fun SanctuaryAppRoot(
             if (fieldbookOpen) {
                 viewModel.closeFieldbook()
             }
+            if (showEveningShutdown) {
+                viewModel.closeEveningShutdown()
+            }
             val effectiveHub = growthHub ?: if (route == SanctuaryRoute.GROWTH) selectedGrowthHub else null
             if (growthHub != null) {
                 viewModel.selectGrowthHub(growthHub)

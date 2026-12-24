@@ -352,7 +352,7 @@ class MoneyPillarEngineTest {
     fun crossSystemBridgesLinkTimeBlocksRoadmapGoalsRecallAndLifeAtlas() {
         val appState = AppState(
             lifeAtlasItems = listOf(
-                LifeAtlasItem(id = "la_m1", title = "Emergency Fund", realm = LifeRealm.MONEY_ASSETS, unit = "months", targetValue = 6.0)
+                LifeAtlasItem(id = "la_m1", title = "Emergency Fund", realm = LifeRealm.MONEY_ASSETS.id, unit = "months", targetValue = 6.0)
             )
         )
         val atlasSnapshots = MoneyPillarEngine.bridgeLifeAtlasMoneySnapshots(appState, "2026-12-10")
@@ -428,7 +428,21 @@ class MoneyPillarEngineTest {
 
         assertNull(MoneyPillarEngine.computeActualSavingsRatePercent(null))
         val rate = MoneyPillarEngine.computeActualSavingsRatePercent(
-            MoneyCurrencyLedgerSummary(currencyCode = "BDT", receivedIncomeMinor = 1_000_000L, paidExpenseMinor = 700_000L)
+            MoneyCurrencyLedgerSummary(
+                currencyCode = "BDT",
+                scopeFilter = MoneyFinanceScope.PERSONAL,
+                receivedIncomeMinor = 1_000_000L,
+                expectedIncomeMinor = 0L,
+                paidExpenseMinor = 700_000L,
+                committedExpenseMinor = 0L,
+                ownerDrawMinor = 0L,
+                ownerContributionMinor = 0L,
+                realizedNetProfitMinor = 300_000L,
+                liquidCashMinor = 300_000L,
+                assetsTotalMinor = 300_000L,
+                liabilitiesTotalMinor = 0L,
+                netWorthMinor = 300_000L
+            )
         )
         assertEquals(30.0, rate ?: 0.0, 0.01)
 

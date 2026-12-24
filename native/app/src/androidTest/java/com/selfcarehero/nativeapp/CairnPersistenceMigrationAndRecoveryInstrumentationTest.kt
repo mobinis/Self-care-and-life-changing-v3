@@ -17,6 +17,8 @@ import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
 import com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.testutil.SyntheticQaHarness
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -300,7 +302,7 @@ class CairnPersistenceMigrationAndRecoveryInstrumentationTest {
 
             runBlocking {
                 val jobs = (1..commitCount).map { idx ->
-                    kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) {
+                    async(Dispatchers.IO) {
                         repo.withStateLock {
                             val current = repo.getCurrentAppStateSync()
                             repo.persistFullState(

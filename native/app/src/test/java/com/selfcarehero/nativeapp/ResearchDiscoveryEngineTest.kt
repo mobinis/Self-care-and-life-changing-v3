@@ -1,17 +1,17 @@
 package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.domain.CuratedLibraryState
-import com.selfcarehero.nativeapp.domain.CuratedResourceClassification
 import com.selfcarehero.nativeapp.domain.CuratedResourceRecord
-import com.selfcarehero.nativeapp.domain.GeneratedSummaryBlock
 import com.selfcarehero.nativeapp.domain.ResearchClaim
 import com.selfcarehero.nativeapp.domain.ResearchDiscoveryEngine
 import com.selfcarehero.nativeapp.domain.ResearchDiscoveryFilters
 import com.selfcarehero.nativeapp.domain.ResearchDiscoveryTab
 import com.selfcarehero.nativeapp.domain.ResearchPack
-import com.selfcarehero.nativeapp.domain.ResearchPackSynthesis
-import com.selfcarehero.nativeapp.domain.ResearchReference
+import com.selfcarehero.nativeapp.domain.ResearchPackReference
+import com.selfcarehero.nativeapp.domain.ResearchSynthesis
+import com.selfcarehero.nativeapp.domain.ResourceClassificationState
 import com.selfcarehero.nativeapp.domain.ResourceEntityLink
+import com.selfcarehero.nativeapp.domain.ResourceGeneratedSummary
 import com.selfcarehero.nativeapp.domain.ResourceMetadataPatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,7 +31,7 @@ class ResearchDiscoveryEngineTest {
         status: String = "reading",
         verificationStatus: String = "unverified",
         userNotes: String = "SECRET_PRIVATE_NOTE_TOKEN",
-        classification: CuratedResourceClassification? = null,
+        classification: ResourceClassificationState? = null,
         createdAtMs: Long = 1000L,
         updatedAtMs: Long = 2000L
     ) = CuratedResourceRecord(
@@ -71,7 +71,7 @@ class ResearchDiscoveryEngineTest {
         tags = listOf("learning"),
         archived = false,
         references = listOf(
-            ResearchReference(
+            ResearchPackReference(
                 id = "ref_1",
                 resourceId = resourceId,
                 role = "primary",
@@ -97,7 +97,7 @@ class ResearchDiscoveryEngineTest {
                 isGenerated = true
             )
         ),
-        synthesis = ResearchPackSynthesis(
+        synthesis = ResearchSynthesis(
             sourceFacts = "Source facts",
             interpretation = "Apply early feedback",
             openQuestions = listOf("Does spacing shift transfer?"),
@@ -169,7 +169,7 @@ class ResearchDiscoveryEngineTest {
             id = "res_2",
             status = "queued",
             createdAtMs = 300L,
-            classification = CuratedResourceClassification(
+            classification = ResourceClassificationState(
                 status = "needs_review",
                 confidence = 0.72,
                 confidenceTier = "medium",
@@ -199,7 +199,12 @@ class ResearchDiscoveryEngineTest {
         ).copy(
             sourceUrl = null,
             canonicalUrl = null,
-            generatedSummary = GeneratedSummaryBlock("Auto summary", "local", true, 1L)
+            generatedSummary = ResourceGeneratedSummary(
+                text = "Auto summary",
+                isGenerated = true,
+                modelOrOrigin = "local",
+                createdAtMs = 1L
+            )
         )
         val pack = samplePack(resourceId = "res_sparse")
 
@@ -230,32 +235,34 @@ class ResearchDiscoveryEngineTest {
         val updated = ResearchDiscoveryEngine.updateResourceMetadata(
             lib,
             "res_1",
-            ResourceMetadataPatch(title = "Updated Title", updateAuthor = true, author = "   ", status = "completed", progressPercent = 130)
+            ResourceMetadataPatch(title = "Updated Title", updateAuthor = true, author = "   ", status = "completed", progressPercent = 130),
+            nowMs = 3000L
         )
         assertEquals("Updated Title", updated.resources[0].title)
         assertNull(updated.resources[0].author)
         assertEquals(100, updated.resources[0].progressPercent)
 
-        val added = ResearchDiscoveryEngine.addResourceToPack(updated, "pack_1", "res_2", "secondary")
+        val added = ResearchDiscoveryEngine.addResourceToPack(updated, "pack_1", "res_2", "secondary", nowMs = 3100L)
         assertEquals(2, added.researchPacks[0].references.size)
-        val addedAgain = ResearchDiscoveryEngine.addResourceToPack(added, "pack_1", "res_2", "secondary")
+        val addedAgain = ResearchDiscoveryEngine.addResourceToPack(added, "pack_1", "res_2", "secondary", nowMs = 3200L)
         assertEquals(2, addedAgain.researchPacks[0].references.size)
 
-        val removed = ResearchDiscoveryEngine.removeResourceFromPack(addedAgain, "pack_1", "res_1")
+        val removed = ResearchDiscoveryEngine.removeResourceFromPack(addedAgain, "pack_1", "res_1", nowMs = 3300L)
         assertEquals(1, removed.researchPacks[0].references.size)
         assertTrue(removed.researchPacks[0].claims[0].referenceIds.isEmpty())
 
         val linked = ResearchDiscoveryEngine.linkEntityToResource(
             removed,
             "res_2",
-            ResourceEntityLink("roadmap_goal", "goal_1", "Ship Mastery")
+            ResourceEntityLink("roadmap_goal", "goal_1", "Ship Mastery"),
+            nowMs = 3400L
         )
         assertEquals(2, linked.resources[1].linkedEntities.size)
 
-        val withQuestion = ResearchDiscoveryEngine.addOpenQuestionToPack(linked, "pack_1", "What about experts?")
+        val withQuestion = ResearchDiscoveryEngine.addOpenQuestionToPack(linked, "pack_1", "What about experts?", nowMs = 3500L)
         assertEquals(2, withQuestion.researchPacks[0].synthesis.openQuestions.size)
 
-        val claimUpdated = ResearchDiscoveryEngine.updatePackClaimStatus(withQuestion, "pack_1", "clm_2", "uncertain")
+        val claimUpdated = ResearchDiscoveryEngine.updatePackClaimStatus(withQuestion, "pack_1", "clm_2", "uncertain", nowMs = 3600L)
         assertEquals("uncertain", claimUpdated.researchPacks[0].claims[1].status)
     }
 }

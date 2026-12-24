@@ -451,7 +451,8 @@ class EnglishPracticeStudioEngineTest {
         )
         assertTrue(placed.placementCompleted)
         assertEquals("level_3_conversation", placed.placementBaselineLevelId)
-        assertTrue(EnglishPracticeStudioEngine.isLevelUnlockedByPlacement(placed, "level_3_conversation"))
+        val level3 = EnglishFlagshipCurriculumCatalog.LEVELS.first { it.id == "level_3_conversation" }
+        assertTrue(EnglishPracticeStudioEngine.isLevelUnlockedByPlacement(placed, level3))
 
         // Real-world applications advance Applied -> Consistent across >= 3 logs on >= 2 distinct dates
         var state = duplicateSave.nextState.copy(englishPracticeStudio = placed)

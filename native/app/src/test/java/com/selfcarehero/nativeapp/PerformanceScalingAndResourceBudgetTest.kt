@@ -264,7 +264,7 @@ class PerformanceScalingAndResourceBudgetTest {
 
     @Test
     fun watchdogWorkerStopsRetryingAndLogsSanitizedErrorAtRetryCeiling() {
-        DeviceProtectedAlarmStore(app).clearAll()
+        DeviceProtectedAlarmStore(app).drainEvents()
         val appSourceFile = File(app.packageName)
         assertEquals(5, AlarmWatchdogWorker.MAX_RETRY_ATTEMPTS)
         assertFalse(appSourceFile.name.isBlank())
@@ -277,7 +277,7 @@ class PerformanceScalingAndResourceBudgetTest {
             eventType = AlarmEventDiagnosticPolicy.EVENT_ERROR,
             detail = "watchdog_retry_exhausted=IllegalStateException"
         )
-        val events = store.loadEvents()
+        val events = store.loadEventsOrThrow()
         assertEquals(1, events.size)
         assertEquals(AlarmEventDiagnosticPolicy.EVENT_ERROR, events.first().eventType)
         assertTrue(events.first().detail.startsWith("watchdog_retry_exhausted="))

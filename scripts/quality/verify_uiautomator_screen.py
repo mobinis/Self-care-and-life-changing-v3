@@ -91,7 +91,7 @@ ROUTE_EXPECTED_TOKENS: dict[str, tuple[str, ...]] = {
     "timeblocking": ("Time Blocking", "Planned vs actual timeline"),
     "learn": ("Learn", "Personal development, languages & study"),
     "you": ("You", "Profile, insights, body & settings"),
-    "growth": ("Growth", "Domains & Skills", "Life Systems"),
+    "growth": ("Whole-Life Domains", "Domains & Practices", "Growth", "Life Systems"),
     "insights": ("Insights", "Progression, balance & adherence"),
     "reflect": ("Reflect & Journal", "Daily notes, reviews & mood"),
     "urge": ("Urge Surfing", "Wave timer & calm recovery"),
@@ -103,7 +103,7 @@ ROUTE_EXPECTED_TOKENS: dict[str, tuple[str, ...]] = {
 }
 
 GROWTH_HUB_EXPECTED_TOKENS: dict[str, tuple[str, ...]] = {
-    "domains": ("Domains & Skills",),
+    "domains": ("Whole-Life Domains", "Domains & Practices"),
     "systems": ("Life Systems",),
     "things_learned": ("Things I Learned",),
     "roadmap": ("Roadmap",),

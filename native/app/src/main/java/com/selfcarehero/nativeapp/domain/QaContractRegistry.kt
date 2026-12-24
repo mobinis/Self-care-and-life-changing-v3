@@ -416,7 +416,7 @@ object QaContractRegistry {
     )
 
     val GROWTH_HUB_CONTRACTS: List<QaScreenContract> = listOf(
-        hubContract("domains", "Domains & Skills", "16 life domains & skill tracks", "Learn & Library"),
+        hubContract("domains", "Whole-Life Domains", "16 life domains, competencies & practice", "You & Domains"),
         hubContract("systems", "Life Systems", "Recurring systems & anchors", "Atlas & Systems"),
         hubContract("things_learned", "Things I Learned", "Structured learning archive", "Learn & Library"),
         hubContract("roadmap", "Roadmap", "Long-range goals & milestones", "Goals & Studio"),
