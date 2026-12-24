@@ -149,7 +149,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
         val today = DateTimeUtils.todayStr()
         val base = SeedDataFactory.createInitialState()
         val seededState = base.copy(
-            timeBlocks = base.timeBlocks.filterNot { it.date == today && it.scheduledTime?.startsWith("10:") == true } +
+            timeBlocks = base.timeBlocks.orEmpty().filterNot { it.date == today && it.scheduledTime?.startsWith("10:") == true } +
                 TimeBlockTask(
                     id = "grid_probe_10",
                     title = "Grid Probe Block",

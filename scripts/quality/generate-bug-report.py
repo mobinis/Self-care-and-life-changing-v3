@@ -520,7 +520,7 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
                             source="logcat",
                             signature=sig,
                             location=f"{path.name}:{start_line}",
-                            message=" | ".join(block_lines[:6]),
+                            message=" | ".join(block_lines[:14]),
                             category="STRICT_MODE",
                         )
                     )

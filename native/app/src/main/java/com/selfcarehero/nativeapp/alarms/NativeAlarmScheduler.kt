@@ -1132,13 +1132,23 @@ class NativeAlarmScheduler(
 
         val cePrefs = cePrefsOrNull()
         val currentKeys = cePrefs?.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() + key
-        cePrefs?.edit()?.putStringSet(KEY_SCHEDULED_KEYS, currentKeys)?.commit()
+        if (cePrefs != null) {
+            persistPrefs(cePrefs) { putStringSet(KEY_SCHEDULED_KEYS, currentKeys) }
+        }
 
         val allowHard = (cePrefs ?: devicePrefs).getBoolean(KEY_ALLOW_HARD_ALARMS, true)
         val instance = AlarmNextTriggerCalculator.toScheduledInstance(record, allowHardAlarms = allowHard)
         scheduleInstance(instance)
-        directBootStore.tryUpsertSingleInstance(instance, now).onFailure { err ->
-            android.util.Log.w("NativeAlarmScheduler", "Direct Boot snooze upsert failed: ${err.message}")
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            schedulerScope.launch {
+                directBootStore.tryUpsertSingleInstance(instance, now).onFailure { err ->
+                    android.util.Log.w("NativeAlarmScheduler", "Direct Boot snooze upsert failed: ${err.message}")
+                }
+            }
+        } else {
+            directBootStore.tryUpsertSingleInstance(instance, now).onFailure { err ->
+                android.util.Log.w("NativeAlarmScheduler", "Direct Boot snooze upsert failed: ${err.message}")
+            }
         }
         return instance to clampedMins
     }
@@ -1155,11 +1165,11 @@ class NativeAlarmScheduler(
     private fun savePendingSnoozes(records: List<PendingSnoozeRecord>) {
         val cePrefs = cePrefsOrNull() ?: return
         if (records.isEmpty()) {
-            cePrefs.edit().remove(KEY_PENDING_SNOOZES).commit()
+            persistPrefs(cePrefs) { remove(KEY_PENDING_SNOOZES) }
         } else {
             val encoded = runCatching { SanctuaryJson.encodeToString(records) }.getOrNull()
             if (encoded != null) {
-                cePrefs.edit().putString(KEY_PENDING_SNOOZES, encoded).commit()
+                persistPrefs(cePrefs) { putString(KEY_PENDING_SNOOZES, encoded) }
             }
         }
     }
@@ -1168,8 +1178,16 @@ class NativeAlarmScheduler(
         if (sourceId.isBlank()) return
         val key = "snooze:$sourceId"
         cancelAlarm(key)
-        directBootStore.tryRemoveByKey(key).onFailure { err ->
-            android.util.Log.w("NativeAlarmScheduler", "Direct Boot snooze remove failed: ${err.message}")
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            schedulerScope.launch {
+                directBootStore.tryRemoveByKey(key).onFailure { err ->
+                    android.util.Log.w("NativeAlarmScheduler", "Direct Boot snooze remove failed: ${err.message}")
+                }
+            }
+        } else {
+            directBootStore.tryRemoveByKey(key).onFailure { err ->
+                android.util.Log.w("NativeAlarmScheduler", "Direct Boot snooze remove failed: ${err.message}")
+            }
         }
         // Only dismiss the snooze occurrence itself so future scheduled or active occurrences survive
         markInstanceDismissed(uniqueKey = key, sourceId = sourceId, onlyUniqueKey = true)
@@ -1177,15 +1195,24 @@ class NativeAlarmScheduler(
         val remaining = getPendingSnoozes().filterNot { it.sourceId == sourceId || it.uniqueKey == key }
         savePendingSnoozes(remaining)
         val currentKeys = cePrefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() - key
-        cePrefs.edit().putStringSet(KEY_SCHEDULED_KEYS, currentKeys).commit()
+        persistPrefs(cePrefs) { putStringSet(KEY_SCHEDULED_KEYS, currentKeys) }
     }
 
     fun clearAllPendingSnoozes() {
         val current = getPendingSnoozes()
+        val isMain = android.os.Looper.myLooper() == android.os.Looper.getMainLooper()
         current.forEach {
             cancelAlarm(it.uniqueKey)
-            directBootStore.tryRemoveByKey(it.uniqueKey).onFailure { err ->
-                android.util.Log.w("NativeAlarmScheduler", "Direct Boot snooze clear failed: ${err.message}")
+            if (isMain) {
+                schedulerScope.launch {
+                    directBootStore.tryRemoveByKey(it.uniqueKey).onFailure { err ->
+                        android.util.Log.w("NativeAlarmScheduler", "Direct Boot snooze clear failed: ${err.message}")
+                    }
+                }
+            } else {
+                directBootStore.tryRemoveByKey(it.uniqueKey).onFailure { err ->
+                    android.util.Log.w("NativeAlarmScheduler", "Direct Boot snooze clear failed: ${err.message}")
+                }
             }
             markInstanceDismissed(uniqueKey = it.uniqueKey, sourceId = it.sourceId, onlyUniqueKey = true)
         }
@@ -1193,7 +1220,7 @@ class NativeAlarmScheduler(
         val snoozeKeys = current.map { it.uniqueKey }.toSet()
         savePendingSnoozes(emptyList())
         val currentKeys = cePrefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() - snoozeKeys
-        cePrefs.edit().putStringSet(KEY_SCHEDULED_KEYS, currentKeys).commit()
+        persistPrefs(cePrefs) { putStringSet(KEY_SCHEDULED_KEYS, currentKeys) }
     }
 
     fun cancelAlarm(uniqueKey: String) {
