@@ -231,7 +231,7 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
         composeTestRule.waitForIdle()
         tabNode.performClick()
         AsyncTestAwait.awaitCondition(description = "English studio mode becomes '$expectedMode'") {
-            vm.appState.value.englishStudio?.activeStudioMode == expectedMode
+            vm.appState.value.englishPracticeStudio?.activeStudioMode == expectedMode
         }
         composeTestRule.waitForIdle()
     }

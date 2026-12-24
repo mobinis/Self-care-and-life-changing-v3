@@ -88,6 +88,7 @@ RUNNER_ARGS=(
   --xml-out-dir "$XML_DIR"
   --report-dir "$DIAG_DIR"
   --timeout-seconds "$TIMEOUT_SECONDS"
+  --per-test-timeout-ms 240000
 )
 if [ -n "$SHUFFLE_SEED" ]; then
   RUNNER_ARGS+=(--shuffle-seed "$SHUFFLE_SEED")

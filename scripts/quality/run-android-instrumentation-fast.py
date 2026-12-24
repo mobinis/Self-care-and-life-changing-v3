@@ -639,11 +639,68 @@ def print_live_result(result: TestResult) -> None:
     print(f"[{tag} {result.duration_ms:6.0f}ms] {short_cls}#{result.name}{suffix}", flush=True)
 
 
+def capture_timeout_diagnostics(
+    serial: str | None,
+    report_dir: Path | None,
+    *,
+    package_name: str = "io.github.mobinis.cairn",
+    label: str = "timeout",
+) -> None:
+    """Capture bounded thread dump, activity top, and logcat before killing a hung batch.
+
+    Best-effort only; never alters the timed_out failure result or exit code.
+    """
+    if report_dir is None:
+        return
+    try:
+        report_dir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return
+    adb = build_adb_prefix(serial)
+
+    def _run_adb(args: list[str], out_name: str, timeout_s: int = 8) -> str:
+        try:
+            res = subprocess.run(
+                adb + args,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=timeout_s,
+                check=False,
+            )
+            content = ((res.stdout or "") + ("\n" + res.stderr if res.stderr else "")).strip()
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            content = f"[capture failed: {exc}]"
+        try:
+            (report_dir / out_name).write_text(content + "\n", encoding="utf-8")
+        except OSError:
+            pass
+        return content
+
+    print(f"[fast-adb] Capturing pre-kill {label} diagnostics into {report_dir}", file=sys.stderr, flush=True)
+    logcat_txt = _run_adb(["shell", "logcat", "-d", "-v", "threadtime", "-t", "300"], f"{label}-logcat.txt")
+    _run_adb(["shell", "dumpsys", "activity", "top"], f"{label}-dumpsys-top.txt")
+    pid_txt = _run_adb(["shell", "pidof", package_name], f"{label}-pid.txt").strip()
+    pid = pid_txt.split()[0] if pid_txt and pid_txt.split()[0].isdigit() else ""
+    if pid:
+        _run_adb(["shell", "kill", "-3", pid], f"{label}-kill3.txt", timeout_s=5)
+        trace_txt = _run_adb(["shell", "debuggerd", "-b", pid], f"{label}-thread-dump.txt", timeout_s=12)
+        trace_tail = "\n".join(trace_txt.splitlines()[:60])
+        if trace_tail:
+            print(f"[fast-adb] Thread dump head (pid={pid}):\n{trace_tail}", file=sys.stderr, flush=True)
+    log_tail = "\n".join(logcat_txt.splitlines()[-30:])
+    if log_tail:
+        print(f"[fast-adb] Logcat tail before kill:\n{log_tail}", file=sys.stderr, flush=True)
+
+
 def run_instrumentation(
     cmd: list[str],
     *,
     timeout_seconds: int,
     on_result: Callable[[TestResult], None] = print_live_result,
+    serial: str | None = None,
+    report_dir: Path | None = None,
+    diag_label: str = "timeout",
 ) -> RunSummary:
     print(f"[fast-adb] Executing: {' '.join(cmd)}", flush=True)
     parser = InstrumentationStreamParser(on_test_result=on_result)
@@ -660,6 +717,7 @@ def run_instrumentation(
 
     def _on_timeout() -> None:
         timed_out.set()
+        capture_timeout_diagnostics(serial, report_dir, label=diag_label)
         try:
             proc.kill()
         except OSError:
@@ -675,6 +733,7 @@ def run_instrumentation(
         proc.wait(timeout=15)
     except subprocess.TimeoutExpired:
         timed_out.set()
+        capture_timeout_diagnostics(serial, report_dir, label=diag_label)
         proc.kill()
         proc.wait()
     finally:
@@ -843,7 +902,15 @@ def _run_self_test() -> int:
     )
     assert len(merged.results) == 2 and merged.total_duration_ms == 40.0
 
-    print("[self-test] PASS: run-android-instrumentation-fast.py (6/6 checks passed)")
+    # 7. Per-test timeout_msec extra_args propagation
+    cmd_with_timeout = build_instrument_command(
+        "io.github.mobinis.cairn.test/androidx.test.runner.AndroidJUnitRunner",
+        serial="emulator-5554",
+        extra_args={"timeout_msec": "240000"},
+    )
+    assert "-e" in cmd_with_timeout and "timeout_msec" in cmd_with_timeout and "240000" in cmd_with_timeout
+
+    print("[self-test] PASS: run-android-instrumentation-fast.py (7/7 checks passed)")
     return 0
 
 
@@ -861,6 +928,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--shuffle-seed", type=int, default=None, help="Deterministically shuffle discovered test class execution order.")
     ap.add_argument("--shuffle-chunk-size", type=int, default=6)
     ap.add_argument("--timeout-seconds", type=int, default=900)
+    ap.add_argument(
+        "--per-test-timeout-ms",
+        type=int,
+        default=None,
+        help="Optional AndroidJUnitRunner -e timeout_msec so a hung test fails loudly with a stack trace.",
+    )
     ap.add_argument("--slow-threshold-ms", type=float, default=3000.0)
     ap.add_argument("--skip-install", action="store_true")
     ap.add_argument("--self-test", action="store_true")
@@ -900,6 +973,10 @@ def main(argv: list[str]) -> int:
                 write_reports(summary, args.xml_out_dir, args.report_dir, args.slow_threshold_ms)
                 return 1
 
+    extra_args: dict[str, str] | None = None
+    if args.per_test_timeout_ms is not None and args.per_test_timeout_ms > 0:
+        extra_args = {"timeout_msec": str(args.per_test_timeout_ms)}
+
     if args.shuffle_seed is not None and args.num_shards is None:
         discovered = discover_test_classes(
             args.runner,
@@ -920,8 +997,17 @@ def main(argv: list[str]) -> int:
                     args.runner,
                     serial=args.serial,
                     class_filter=",".join(batch),
+                    extra_args=extra_args,
                 )
-                batch_summaries.append(run_instrumentation(cmd, timeout_seconds=args.timeout_seconds))
+                batch_summaries.append(
+                    run_instrumentation(
+                        cmd,
+                        timeout_seconds=args.timeout_seconds,
+                        serial=args.serial,
+                        report_dir=args.report_dir,
+                        diag_label=f"timeout-batch-{idx}",
+                    )
+                )
             summary = merge_run_summaries(batch_summaries)
         else:
             cmd = build_instrument_command(
@@ -930,8 +1016,14 @@ def main(argv: list[str]) -> int:
                 num_shards=args.num_shards,
                 shard_index=args.shard_index,
                 class_filter=args.class_filter,
+                extra_args=extra_args,
             )
-            summary = run_instrumentation(cmd, timeout_seconds=args.timeout_seconds)
+            summary = run_instrumentation(
+                cmd,
+                timeout_seconds=args.timeout_seconds,
+                serial=args.serial,
+                report_dir=args.report_dir,
+            )
     else:
         cmd = build_instrument_command(
             args.runner,
@@ -939,8 +1031,14 @@ def main(argv: list[str]) -> int:
             num_shards=args.num_shards,
             shard_index=args.shard_index,
             class_filter=args.class_filter,
+            extra_args=extra_args,
         )
-        summary = run_instrumentation(cmd, timeout_seconds=args.timeout_seconds)
+        summary = run_instrumentation(
+            cmd,
+            timeout_seconds=args.timeout_seconds,
+            serial=args.serial,
+            report_dir=args.report_dir,
+        )
     timing = write_reports(summary, args.xml_out_dir, args.report_dir, args.slow_threshold_ms)
     counts = timing["counts"]
     print(

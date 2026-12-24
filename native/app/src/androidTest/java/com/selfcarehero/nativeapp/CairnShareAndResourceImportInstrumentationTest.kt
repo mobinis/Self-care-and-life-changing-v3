@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -81,9 +82,9 @@ class CairnShareAndResourceImportInstrumentationTest {
 
             composeRule.waitUntilAtLeastOneExists(hasText("Add & Import Resources"), timeoutMillis = 6_000L)
             CairnUiTestDriver.requireTextVisible(composeRule, "Resource URL (https:// or http://)", timeoutMs = 6_000L)
-            composeRule.onNodeWithText("Resource URL (https:// or http://)")
-                .performTextInput("https://example.com/study-guide")
-            runCatching { androidx.test.espresso.Espresso.closeSoftKeyboard() }
+            val urlField = composeRule.onNodeWithText("Resource URL (https:// or http://)")
+            urlField.performTextInput("https://example.com/study-guide")
+            urlField.performImeAction()
             composeRule.waitForIdle()
             CairnUiTestDriver.requireClickText(composeRule, "Stage Local Only")
             composeRule.waitUntilAtLeastOneExists(hasText("Review Staged Import", substring = true), timeoutMillis = 6_000L)
