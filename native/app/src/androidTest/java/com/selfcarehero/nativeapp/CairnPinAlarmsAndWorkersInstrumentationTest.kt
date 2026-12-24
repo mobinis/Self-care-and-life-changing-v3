@@ -52,7 +52,6 @@ class CairnPinAlarmsAndWorkersInstrumentationTest {
     @Before
     fun resetFixtures() {
         SyntheticQaHarness.resetSharedAppStorage(context)
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
     }
 
     @Test
@@ -135,6 +134,9 @@ class CairnPinAlarmsAndWorkersInstrumentationTest {
         assertEquals(ListenableWorker.Result.success(), result)
         assertTrue(AlarmChannelManager.isChannelUsable(context, AlarmChannelManager.CHANNEL_MISSED_ALARMS))
 
+        if (runCatching { WorkManager.getInstance(context) }.isFailure) {
+            WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        }
         AlarmWatchdogWorker.ensureScheduled(context)
         val infos = WorkManager.getInstance(context)
             .getWorkInfosForUniqueWork(AlarmWatchdogWorker.UNIQUE_WORK_NAME)

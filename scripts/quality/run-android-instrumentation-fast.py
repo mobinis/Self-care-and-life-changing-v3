@@ -859,7 +859,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--shard-index", type=int, default=None)
     ap.add_argument("--class-filter", default=None)
     ap.add_argument("--shuffle-seed", type=int, default=None, help="Deterministically shuffle discovered test class execution order.")
-    ap.add_argument("--shuffle-chunk-size", type=int, default=12)
+    ap.add_argument("--shuffle-chunk-size", type=int, default=6)
     ap.add_argument("--timeout-seconds", type=int, default=900)
     ap.add_argument("--slow-threshold-ms", type=float, default=3000.0)
     ap.add_argument("--skip-install", action="store_true")

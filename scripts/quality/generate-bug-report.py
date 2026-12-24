@@ -493,7 +493,7 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
             start_line = i + 1
             block_lines = [msg.strip()]
             j = i + 1
-            while j < n and j < i + 25:
+            while j < n and j < i + 48:
                 nxt = lines[j]
                 nxt_tm = THREADTIME_RE.match(nxt)
                 nxt_pid = nxt_tm.group(1) if nxt_tm else None
@@ -511,7 +511,7 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
             block_text = "\n".join(block_lines)
             other_pkg_in_stack = bool(
                 re.search(
-                    r"(?:\b(?:com\.google\.android\.gms|com\.android\.systemui|system_server|com\.android\.server\.wm\.|com\.android\.uiautomator\.)|com\.android\.internal\.util\.FastPrintWriter|IInputMethodManager\$Stub\$Proxy\.startInputOrWindowGainedFocus)",
+                    r"(?:\b(?:com\.google\.android\.gms|com\.android\.systemui|system_server|com\.android\.server\.wm\.|com\.android\.uiautomator\.)|com\.android\.internal\.util\.FastPrintWriter|IInputMethodManager\$Stub\$Proxy\.startInputOrWindowGainedFocus|android\.view\.(?:InsetsSourceControl|SurfaceControl)\.finalize\b)",
                     block_text,
                 )
                 and CAIRN_CODE_PREFIX not in block_text
@@ -538,7 +538,7 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
                             source="logcat",
                             signature=sig,
                             location=f"{path.name}:{start_line}",
-                            message=" | ".join(block_lines[:28]),
+                            message=" | ".join(block_lines[:48]),
                             category="STRICT_MODE",
                         )
                     )
@@ -942,6 +942,9 @@ def _run_self_test() -> int:
             "12-20 10:00:02.352  5555  5555 D StrictMode: \tat com.android.internal.util.FastPrintWriter.flushBytesLocked(FastPrintWriter.java:349)\n"
             "12-20 10:00:02.400  5555  5555 D StrictMode: StrictMode policy violation: android.os.strictmode.UntaggedSocketViolation\n"
             "12-20 10:00:02.401  5555  5555 D StrictMode: \tat com.android.internal.view.IInputMethodManager$Stub$Proxy.startInputOrWindowGainedFocus(IInputMethodManager.java:1200)\n"
+            "12-20 10:00:02.450  5555  5560 D StrictMode: StrictMode policy violation: android.os.strictmode.LeakedClosableViolation: A resource was acquired at attached stack trace but never released.\n"
+            "12-20 10:00:02.451  5555  5560 D StrictMode: \tat android.view.SurfaceControl.finalize(SurfaceControl.java:1620)\n"
+            "12-20 10:00:02.452  5555  5560 D StrictMode: \tat android.view.InsetsSourceControl.<init>(InsetsSourceControl.java:88)\n"
             "12-20 10:00:02.500  5555  5560 E System  : java.lang.IllegalStateException: Binder has been finalized!\n"
             "12-20 10:00:03.000  5555  5555 E AndroidRuntime: FATAL EXCEPTION: main\n"
             "12-20 10:00:03.001  5555  5555 E AndroidRuntime: Process: io.github.mobinis.cairn, PID: 5555\n"
@@ -1016,6 +1019,8 @@ def _run_self_test() -> int:
         assert "TaskSnapshotLoader" not in all_msgs
         assert "FastPrintWriter" not in all_msgs
         assert "startInputOrWindowGainedFocus" not in all_msgs
+        assert "SurfaceControl.finalize" not in all_msgs
+        assert "InsetsSourceControl" not in all_msgs
         assert "Binder has been finalized!" not in all_msgs
         assert "UnusedResources" not in all_msgs
         assert "broken state" in all_msgs

@@ -51,7 +51,7 @@ import org.robolectric.annotation.Config
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h915dp")
 class ComposeNavigationAndDeepLinkRobolectricTest {
 
     @get:Rule
@@ -127,8 +127,14 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
 
         // More Options -> Insights & Analytics must route to INSIGHTS under YOU, distinct from REFLECT
         composeTestRule.onNodeWithContentDescription("More Options").performClick()
-        composeTestRule.waitUntilAtLeastOneExists(hasText("Insights & Analytics"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithText("Insights & Analytics").performScrollTo().performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 5_000L)
+        composeTestRule.mainClock.advanceTimeBy(300L)
+        composeTestRule.waitForIdle()
+        val sheetInsightsRow = hasText("Insights & Analytics") and hasText("Trends, consistency", substring = true)
+        composeTestRule.waitUntilAtLeastOneExists(sheetInsightsRow, timeoutMillis = 5_000L)
+        composeTestRule.onNode(sheetInsightsRow).performScrollTo()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(sheetInsightsRow).performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("Insights"), timeoutMillis = 5_000L)
         composeTestRule.onNodeWithContentDescription("You").assertIsSelected()
 

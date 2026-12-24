@@ -49,6 +49,7 @@ object CairnTestFixtures {
         synchronized(trackedViewModelStore) {
             trackedViewModelStore.clear()
         }
+        AsyncTestAwait.drainMainLooper()
     }
 
     fun resetRobolectricAppStorage(context: Context) {

@@ -818,7 +818,7 @@ jobs:
             -memory 3072
             -cores 4
             -no-metrics
-          script: bash scripts/quality/run-cairn-emulator-instrumentation.sh "native/app/build/reports/cairn-emulator-${{ matrix.variation_id }}" native/app/build/outputs/androidTest-results/connected prebuilt-apks/app prebuilt-apks/test 900 "${{ matrix.shuffle_seed }}" "${{ matrix.font_scale }}"
+          script: bash scripts/quality/run-cairn-emulator-instrumentation.sh "native/app/build/reports/cairn-emulator-${{ matrix.variation_id }}" native/app/build/outputs/androidTest-results/connected prebuilt-apks/app prebuilt-apks/test 1200 "${{ matrix.shuffle_seed }}" "${{ matrix.font_scale }}"
 
       - name: Summarize variation instrumentation run & timings
         if: always()

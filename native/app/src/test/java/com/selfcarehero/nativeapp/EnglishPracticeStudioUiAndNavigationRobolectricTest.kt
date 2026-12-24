@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -73,16 +74,31 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
         }
     }
 
+    private fun horizontalLazyScrollable(): SemanticsMatcher {
+        return hasScrollToIndexAction() and SemanticsMatcher("Horizontal scroll axis") { node ->
+            node.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
+        }
+    }
+
     private fun scrollToText(text: String) {
+        val matcher = hasText(text, substring = true)
         composeTestRule.onNode(verticalLazyScrollable())
-            .performScrollToNode(hasText(text, substring = true))
+            .performScrollToNode(matcher)
+        composeTestRule.waitForIdle()
+        runCatching { composeTestRule.onAllNodes(matcher).onFirst().performScrollTo() }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun scrollNodeIntoView(text: String, substring: Boolean = true) {
+        val matcher = hasText(text, substring = substring)
+        runCatching { composeTestRule.onAllNodes(matcher).onFirst().performScrollTo() }
         composeTestRule.waitForIdle()
     }
 
     @Test
     fun growthLibrarySurfacesFlagshipEnglishStudioWithoutChangingFourteenHubs() {
         assertEquals(14, GrowthHub.entries.size)
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
         vm.selectGrowthHub(GrowthHub.LIBRARY)
 
@@ -105,7 +121,7 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
     @Test
     fun guidedStudioSupportsLessonExerciseSubmissionSpeakingStatusScenariosAndReview() {
         val handle = SavedStateHandle()
-        val vm = SanctuaryViewModel(app, handle)
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle))
         awaitLoaded(vm)
         vm.openEnglishStudio(mode = "lesson", lessonId = "l_1_greet_open")
 
@@ -128,14 +144,17 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
 
         // Navigate through Lesson exercises -> feedback is revealed only after submitting choice
         scrollToText("Guided Practice Exercises")
+        scrollNodeIntoView("Hey, I'm Sara")
         composeTestRule.onAllNodesWithText("Hey, I'm Sara", substring = true)
             .onFirst()
             .performClick()
+        scrollNodeIntoView("Check Answer")
         composeTestRule.onAllNodesWithText("Check Answer", substring = true)
             .onFirst()
             .performClick()
         composeTestRule.waitForIdle()
 
+        scrollNodeIntoView("Natural choice!")
         composeTestRule.onAllNodesWithText("Natural choice!", substring = true)
             .onFirst()
             .assertIsDisplayed()
@@ -168,7 +187,7 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
     @Test
     fun pathOverviewShowsBaselinePlacementAndSixLevelPath() {
         val handle = SavedStateHandle()
-        val vm = SanctuaryViewModel(app, handle)
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle))
         awaitLoaded(vm)
         vm.openEnglishStudio(mode = "path")
 
@@ -192,9 +211,19 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
     }
 
     private fun clickStudioTab(label: String, substring: Boolean = false) {
-        composeTestRule.onNode(
-            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and
-                hasText(label, substring = substring)
-        ).performClick()
+        val tabMatcher = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and
+            hasText(label, substring = substring)
+        val hNodes = composeTestRule.onAllNodes(horizontalLazyScrollable())
+        val hCount = runCatching { hNodes.fetchSemanticsNodes().size }.getOrDefault(0)
+        for (idx in 0 until hCount) {
+            if (runCatching { hNodes[idx].performScrollToNode(tabMatcher) }.isSuccess) {
+                composeTestRule.waitForIdle()
+                break
+            }
+        }
+        val tabNode = composeTestRule.onNode(tabMatcher)
+        runCatching { tabNode.performScrollTo() }
+        composeTestRule.waitForIdle()
+        tabNode.performClick()
     }
 }

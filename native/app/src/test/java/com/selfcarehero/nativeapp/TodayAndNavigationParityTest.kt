@@ -174,8 +174,8 @@ class TodayAndNavigationParityTest {
         assertEquals("Back to Home", TodayNavigationEngine.getBackButtonLabel(urgeBack.target))
 
         val settingsBack = TodayNavigationEngine.resolveBackDestination(emptyList(), NavDestinationRecord("settings"))
-        assertEquals(NavDestinationRecord("today"), settingsBack.target)
-        assertEquals("Back to Home", TodayNavigationEngine.getBackButtonLabel(settingsBack.target))
+        assertEquals(NavDestinationRecord("you"), settingsBack.target)
+        assertEquals("Back to You", TodayNavigationEngine.getBackButtonLabel(settingsBack.target))
 
         val tbBack = TodayNavigationEngine.resolveBackDestination(emptyList(), NavDestinationRecord("timeblocking"))
         assertEquals(NavDestinationRecord("plan"), tbBack.target)

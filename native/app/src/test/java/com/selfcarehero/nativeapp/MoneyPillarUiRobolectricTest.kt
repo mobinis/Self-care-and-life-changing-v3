@@ -113,7 +113,7 @@ class MoneyPillarUiRobolectricTest {
     @Test
     fun growthLibrarySurfacesMoneyPillarCardWithoutChangingFourteenHubs() {
         assertEquals(14, GrowthHub.entries.size)
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
         vm.selectGrowthHub(GrowthHub.LIBRARY)
 
@@ -132,7 +132,7 @@ class MoneyPillarUiRobolectricTest {
 
     @Test
     fun primaryAndSecondaryNavigationOpensAllSectionsAndTogglesPrivacyMask() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
         vm.openMoneyPillar("overview")
         awaitMoneyState(vm, "Money pillar opens overview") {
@@ -216,7 +216,7 @@ class MoneyPillarUiRobolectricTest {
 
     @Test
     fun ledgerTransactionFormShowsInlineValidationErrorWhenAmountInvalid() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
         vm.openMoneyPillar("ledger")
         awaitMoneyState(vm, "Money pillar opens ledger") {
@@ -239,7 +239,7 @@ class MoneyPillarUiRobolectricTest {
 
     @Test
     fun modelsTabShowsBusinessPlaybooksAndAddsVentureAsEvaluatingWithValidationCard() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
         vm.openMoneyPillar("models")
         awaitMoneyState(vm, "Money pillar opens models") {
@@ -273,7 +273,7 @@ class MoneyPillarUiRobolectricTest {
 
     @Test
     fun learnTabDisplaysTracksAndCompetencyMatrix() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
         vm.openMoneyPillar("learn")
         awaitMoneyState(vm, "Money pillar opens learn") {
@@ -295,7 +295,7 @@ class MoneyPillarUiRobolectricTest {
 
     @Test
     fun planAndToolsDisplaysBaselineBiasesAndUnitEconomics() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
         vm.openMoneyPillar("tools")
         awaitMoneyState(vm, "Money pillar opens tools") {
@@ -321,7 +321,7 @@ class MoneyPillarUiRobolectricTest {
     @Test
     @Config(qualifiers = "w320dp-h640dp")
     fun narrow320dpScreenDisplaysAllFourPrimaryDestinationsWithoutClipping() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
         vm.openMoneyPillar("overview")
         awaitMoneyState(vm, "Money pillar opens overview") {
@@ -344,7 +344,7 @@ class MoneyPillarUiRobolectricTest {
     @Test
     @Config(qualifiers = "w360dp-h800dp")
     fun compact360dpScreenDisplaysAllFourPrimaryDestinationsAndNavigates() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
         vm.openMoneyPillar("overview")
         awaitMoneyState(vm, "Money pillar opens overview") {

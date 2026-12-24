@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp
 
 import android.app.Application
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -70,10 +71,49 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         }
     }
 
+    private fun horizontalLazyScrollable(): SemanticsMatcher {
+        return hasScrollToIndexAction() and SemanticsMatcher("Horizontal scroll axis") { node ->
+            node.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
+        }
+    }
+
+    private fun scrollToText(text: String, substring: Boolean = true) {
+        val matcher = hasText(text, substring = substring)
+        val alreadyVisible = runCatching {
+            composeTestRule.onAllNodes(matcher).onFirst().assertIsDisplayed()
+            true
+        }.getOrDefault(false)
+        if (!alreadyVisible) {
+            composeTestRule.onNode(verticalLazyScrollable())
+                .performScrollToNode(matcher)
+            composeTestRule.waitForIdle()
+            runCatching { composeTestRule.onAllNodes(matcher).onFirst().performScrollTo() }
+            composeTestRule.waitForIdle()
+        }
+    }
+
+    private fun clickEcosystemTab(label: String, substring: Boolean = true) {
+        val tabMatcher = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and
+            hasText(label, substring = substring)
+        val hNodes = composeTestRule.onAllNodes(horizontalLazyScrollable())
+        val hCount = runCatching { hNodes.fetchSemanticsNodes().size }.getOrDefault(0)
+        for (idx in 0 until hCount) {
+            if (runCatching { hNodes[idx].performScrollToNode(tabMatcher) }.isSuccess) {
+                composeTestRule.waitForIdle()
+                break
+            }
+        }
+        val tabNode = composeTestRule.onNode(tabMatcher)
+        runCatching { tabNode.performScrollTo() }
+        composeTestRule.waitForIdle()
+        tabNode.performClick()
+        composeTestRule.waitForIdle()
+    }
+
     @Test
     fun growthLibrarySurfacesPersonalDevEcosystemWithoutChangingFourteenHubs() {
         assertEquals(14, GrowthHub.entries.size)
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
         vm.selectGrowthHub(GrowthHub.LIBRARY)
 
@@ -84,8 +124,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNode(verticalLazyScrollable())
-            .performScrollToNode(hasText("Personal Development Ecosystem", substring = true))
+        scrollToText("Personal Development Ecosystem")
         composeTestRule.onAllNodesWithText("Personal Development Ecosystem", substring = true)
             .onFirst()
             .assertIsDisplayed()
@@ -94,7 +133,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
     @Test
     fun ecosystemDomainsTabShowsAllDomainsNonClinicalDisclaimerAndTabNavigation() {
         val handle = SavedStateHandle()
-        val vm = SanctuaryViewModel(app, handle)
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle))
         awaitLoaded(vm)
         vm.openLearningEcosystem(mode = "domains")
 
@@ -108,22 +147,13 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         composeTestRule.onAllNodesWithText("Connected Transformation Studio", substring = true)
             .onFirst()
             .assertIsDisplayed()
-        composeTestRule.onNode(verticalLazyScrollable())
-            .performScrollToNode(hasText("NOT medical advice", substring = true))
-        composeTestRule.waitForIdle()
-        runCatching {
-            composeTestRule.onAllNodesWithText("NOT medical advice", substring = true)
-                .onFirst()
-                .performScrollTo()
-        }
-        composeTestRule.waitForIdle()
+        scrollToText("NOT medical advice")
         composeTestRule.onAllNodesWithText("NOT medical advice", substring = true)
             .onFirst()
             .assertIsDisplayed()
 
         // Switch to Review tab and verify calm capped queue + honest evidence matrix
-        composeTestRule.onNodeWithText("Review", substring = true).performClick()
-        composeTestRule.waitForIdle()
+        clickEcosystemTab("Review")
         composeTestRule.onAllNodesWithText("Calm Recall Queue", substring = true)
             .onFirst()
             .assertIsDisplayed()
@@ -133,7 +163,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
     @Test
     fun lessonAndScenarioTabsDeliverFeedbackOnValidAlternativeAndExerciseSelection() {
         val handle = SavedStateHandle()
-        val vm = SanctuaryViewModel(app, handle)
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle))
         awaitLoaded(vm)
         vm.openLearningEcosystem(mode = "lesson", lessonId = "pd_psych_1")
 
@@ -144,13 +174,13 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNode(verticalLazyScrollable())
-            .performScrollToNode(hasText("My message from 10:00 AM has no reply yet at 3:00 PM.", substring = true))
+        scrollToText("My message from 10:00 AM has no reply yet at 3:00 PM.")
         composeTestRule.onAllNodesWithText("My message from 10:00 AM has no reply yet at 3:00 PM.", substring = true)
             .onFirst()
             .performClick()
         composeTestRule.waitForIdle()
 
+        scrollToText("Solid reasoning")
         composeTestRule.onAllNodesWithText("Solid reasoning", substring = true)
             .onFirst()
             .assertIsDisplayed()
@@ -158,13 +188,13 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         // Open Domain B defensive scenario and test valid alternative move
         vm.openLearningEcosystem(mode = "scenarios", scenarioId = "pds_social_pressure_defense")
         composeTestRule.waitForIdle()
-        composeTestRule.onNode(verticalLazyScrollable())
-            .performScrollToNode(hasText("State a clear firm no immediately", substring = true))
+        scrollToText("State a clear firm no immediately")
         composeTestRule.onAllNodesWithText("State a clear firm no immediately", substring = true)
             .onFirst()
             .performClick()
         composeTestRule.waitForIdle()
 
+        scrollToText("Valid alternative strategy")
         composeTestRule.onAllNodesWithText("Valid alternative strategy", substring = true)
             .onFirst()
             .assertIsDisplayed()
@@ -173,7 +203,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
     @Test
     fun upgradedUiShowsDismissControlOptionalBadgesObjectiveAndEvidenceLabel() {
         val handle = SavedStateHandle()
-        val vm = SanctuaryViewModel(app, handle)
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle))
         awaitLoaded(vm)
         vm.openLearningEcosystem(mode = "domains")
 
@@ -185,22 +215,14 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         composeTestRule.waitForIdle()
 
         // Domains tab exposes Dismiss button on primary recommendation
+        scrollToText("Dismiss", substring = false)
         composeTestRule.onAllNodesWithText("Dismiss", substring = false)
             .onFirst()
             .assertIsDisplayed()
 
         // Path tab distinguishes Core vs Optional lessons
-        composeTestRule.onNodeWithText("Path", substring = true).performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNode(verticalLazyScrollable())
-            .performScrollToNode(hasText("Optional", substring = true))
-        composeTestRule.waitForIdle()
-        runCatching {
-            composeTestRule.onAllNodesWithText("Optional", substring = true)
-                .onFirst()
-                .performScrollTo()
-        }
-        composeTestRule.waitForIdle()
+        clickEcosystemTab("Path", substring = false)
+        scrollToText("Optional")
         composeTestRule.onAllNodesWithText("Optional", substring = true)
             .onFirst()
             .assertIsDisplayed()
@@ -208,22 +230,14 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         // Scenarios tab displays structured Objective context
         vm.openLearningEcosystem(mode = "scenarios", scenarioId = "pds_psych_label_check")
         composeTestRule.waitForIdle()
+        scrollToText("Objective:")
         composeTestRule.onAllNodesWithText("Objective:", substring = true)
             .onFirst()
             .assertIsDisplayed()
 
         // Review tab displays non-empty Evidence pill label and honest uncertainty note
-        composeTestRule.onNodeWithText("Review", substring = true).performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNode(verticalLazyScrollable())
-            .performScrollToNode(hasText("Evidence", substring = true))
-        composeTestRule.waitForIdle()
-        runCatching {
-            composeTestRule.onAllNodesWithText("Evidence", substring = true)
-                .onFirst()
-                .performScrollTo()
-        }
-        composeTestRule.waitForIdle()
+        clickEcosystemTab("Review")
+        scrollToText("Evidence")
         composeTestRule.onAllNodesWithText("Evidence", substring = true)
             .onFirst()
             .assertIsDisplayed()

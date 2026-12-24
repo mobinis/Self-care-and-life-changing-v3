@@ -91,6 +91,7 @@ class CairnShareAndResourceImportInstrumentationTest {
             // Re-stage the exact same URL -> duplicate warning + idempotent skip on commit
             CairnUiTestDriver.requireClickText(composeRule, "Capture Another")
             CairnUiTestDriver.requireClickText(composeRule, "Stage Local Only")
+            composeRule.waitUntilAtLeastOneExists(hasText("Review Staged Import", substring = true), timeoutMillis = 6_000L)
             CairnUiTestDriver.requireTextVisible(composeRule, "Skip duplicate", timeoutMs = 6_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Commit Staged Resources")
             CairnUiTestDriver.requireTextVisible(composeRule, "1 skipped", substring = true, timeoutMs = 8_000L)
