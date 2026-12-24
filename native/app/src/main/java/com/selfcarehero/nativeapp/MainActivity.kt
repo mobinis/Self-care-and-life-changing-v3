@@ -45,6 +45,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -91,6 +92,7 @@ import com.selfcarehero.nativeapp.ui.components.SanctuaryQuickAddFab
 import com.selfcarehero.nativeapp.ui.components.ThoughtReframeDialog
 import com.selfcarehero.nativeapp.ui.components.UniversalQuickAddDialog
 import com.selfcarehero.nativeapp.ui.components.WarmConnectionSheetDialog
+import com.selfcarehero.nativeapp.ui.components.findActivity
 import com.selfcarehero.nativeapp.ui.screens.EnglishPracticeStudioWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.FieldbookWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GlobalSearchOverlay
@@ -117,6 +119,7 @@ import com.selfcarehero.nativeapp.ui.screens.UrgeSurfingScreen
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.ResolveScreenSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
+import kotlinx.coroutines.Dispatchers
 
 object NativeCoreMetadata {
     const val CHUNK_LABEL = "Chunk 2/3/4/5 — Native Core, Ink & Ember Cairn & Signed Release (v3.6.0)"
@@ -246,7 +249,7 @@ internal fun SanctuaryAppRoot(
     val prefs by viewModel.prefs.collectAsState()
     val activeReminders by viewModel.activeReminders.collectAsState()
     val alarmHealth by viewModel.alarmHealth.collectAsState()
-    val isUnlocked by viewModel.isUnlocked.collectAsState()
+    val isUnlocked by viewModel.isUnlocked.collectAsState(context = Dispatchers.Main.immediate)
     val selectedGrowthHub by viewModel.selectedGrowthHub.collectAsState()
     val toastMessage by viewModel.toastMessage.collectAsState()
     val activeRippleToast by viewModel.activeRippleToast.collectAsState()
@@ -290,10 +293,11 @@ internal fun SanctuaryAppRoot(
     val systemDark = isSystemInDarkTheme()
     val isDarkMode = prefs.isDarkMode ?: systemDark
 
+    val hostContext = LocalContext.current
     var showReportProblem by rememberSaveable { mutableStateOf(false) }
     var lastBackgroundedAtMs by rememberSaveable { mutableStateOf(0L) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (appState.pinLockEnabled) {
+        if (appState.pinLockEnabled && hostContext.findActivity()?.isChangingConfigurations != true) {
             lastBackgroundedAtMs = System.currentTimeMillis()
         }
     }
@@ -357,6 +361,12 @@ internal fun SanctuaryAppRoot(
     ) {
         RecentsPrivacyEffect(hideInRecents = appState.pinLockEnabled)
 
+        val requiresAppLaunchPin = shouldShowAppLaunchPinGate(
+            pinLockEnabled = appState.pinLockEnabled,
+            lockAppLaunch = appState.lockAppLaunch,
+            isUnlocked = isUnlocked
+        )
+
         if (isVaultAwaitingInitialHydration(vaultLoadState, isStateLoading, stateLoadError)) {
             val style = LocalSanctuaryStyle.current
             Surface(
@@ -367,16 +377,7 @@ internal fun SanctuaryAppRoot(
                     CairnLogoMark(size = 44.dp, description = "Loading Cairn")
                 }
             }
-            return@SelfCareHeroNativeTheme
-        }
-
-        val requiresAppLaunchPin = shouldShowAppLaunchPinGate(
-            pinLockEnabled = appState.pinLockEnabled,
-            lockAppLaunch = appState.lockAppLaunch,
-            isUnlocked = isUnlocked
-        )
-
-        if (requiresAppLaunchPin) {
+        } else if (requiresAppLaunchPin) {
             PinLockGateScreen(
                 title = "Cairn",
                 subtitle = "Enter your 4-digit PIN to unlock",
@@ -389,8 +390,7 @@ internal fun SanctuaryAppRoot(
                 onAttemptPin = { viewModel.verifyPinWithRateLimit(it) },
                 onUnlocked = { viewModel.markUnlocked() }
             )
-            return@SelfCareHeroNativeTheme
-        }
+        } else {
 
         // Only stage incoming Android Share payloads AFTER vault hydration and PIN unlock gate pass.
         LaunchedEffect(pendingShareNonce, isUnlocked) {
@@ -1758,6 +1758,7 @@ internal fun SanctuaryAppRoot(
                     }
                 }
             }
+        }
         }
     }
 }

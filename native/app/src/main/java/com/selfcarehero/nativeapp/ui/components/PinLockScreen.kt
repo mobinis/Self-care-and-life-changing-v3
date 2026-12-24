@@ -152,13 +152,15 @@ fun PinLockGateScreen(
                             PinSecurity.verifyPin(next, storedHash)
                         }
                     }
-                } finally {
+                } catch (err: Throwable) {
                     isVerifying = false
+                    throw err
                 }
                 if (verified) {
                     haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
                     currentOnUnlocked()
                 } else {
+                    isVerifying = false
                     isError = true
                 }
             }

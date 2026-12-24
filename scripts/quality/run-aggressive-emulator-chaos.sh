@@ -822,6 +822,9 @@ if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$LAYOUT_ANALYZER" ]; then
     IFS=':' read -r P_ID P_SIZE P_DPI P_W P_H <<< "$PROFILE_SPEC"
     run_checked_adb "wm_size:${P_ID}" shell wm size "$P_SIZE" || true
     run_checked_adb "wm_density:${P_ID}" shell wm density "$P_DPI" || true
+    # Monkey gestures can pull down the Quick Settings shade (com.android.systemui);
+    # collapse it so layout profiling measures Cairn rather than SystemUI.
+    adb shell cmd statusbar collapse >/dev/null 2>&1 || true
     T0="$(now_ms)"
     run_checked_adb "launch_profile:${P_ID}" shell am start -W -n "$ACTIVITY" --es extra_open_route "today" || true
     verify_screen_state "profile:${P_ID}" "$T0" "today" "" "1" "adb shell wm size $P_SIZE && adb shell wm density $P_DPI" || true

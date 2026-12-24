@@ -525,7 +525,7 @@ object LearnWorkspaceEngine {
                     sourceLabel = activeCourse.title,
                     title = next.title,
                     subtitle = "${prog.completedLessons}/${prog.totalLessons} lessons done",
-                    actionLabel = "Open Library",
+                    actionLabel = "Open Course",
                     targetCourseId = activeCourse.id
                 )
             }
@@ -541,7 +541,7 @@ object LearnWorkspaceEngine {
                 sourceLabel = "Reading",
                 title = activeBook.title,
                 subtitle = "$pct% read · ${activeBook.author.ifBlank { "Book" }}",
-                actionLabel = "Open Library"
+                actionLabel = "Open Book"
             )
         }
 
@@ -562,7 +562,7 @@ object LearnWorkspaceEngine {
                         sourceLabel = ".clx Pack · ${pkg.manifest.title}",
                         title = nextUnit.title,
                         subtitle = "${startedEntry.value.completedUnitIds.size}/${units.size} units done",
-                        actionLabel = "Open Library",
+                        actionLabel = "Open Pack",
                         targetPackageId = pkg.manifest.packageId
                     )
                 }

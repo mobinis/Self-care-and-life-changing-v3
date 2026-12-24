@@ -513,6 +513,11 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                     append(",lockedOut=").append(lockedOut)
                     append(",vault=").append(vm.vaultLoadState.value::class.simpleName)
                     append(",loading=").append(vm.isStateLoading.value)
+                    append(",actId=").append(System.identityHashCode(activity))
+                    append(",vmId=").append(System.identityHashCode(vm))
+                    append(",state=").append(activity.lifecycle.currentState.name)
+                    append(",fin=").append(activity.isFinishing)
+                    append(",des=").append(activity.isDestroyed)
                 }
             }
         }.onFailure { err ->

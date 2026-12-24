@@ -421,9 +421,6 @@ class BackupSafManager(
                 is MediaValidationResult.Invalid -> return Result.failure(IllegalArgumentException(descriptorCheck.reason))
             }
 
-            val input = context.contentResolver.openInputStream(uri)
-                ?: return Result.failure(IllegalStateException("Could not open selected audio file."))
-
             val baseDir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 context.createDeviceProtectedStorageContext().noBackupFilesDir
             } else {
@@ -437,6 +434,8 @@ class BackupSafManager(
             if (finalFile.canonicalFile.parentFile != dir.canonicalFile) {
                 return Result.failure(SecurityException("Resolved destination outside app storage directory."))
             }
+            val input = context.contentResolver.openInputStream(uri)
+                ?: return Result.failure(IllegalStateException("Could not open selected audio file."))
             tmpFile = candidateTmp
             // Stream directly to disk with byte-cap so large audio files never OOM low-RAM devices
             val copiedBytes = copyStreamToFileCapped(input, candidateTmp, MediaValidationPolicy.MAX_AUDIO_BYTES)

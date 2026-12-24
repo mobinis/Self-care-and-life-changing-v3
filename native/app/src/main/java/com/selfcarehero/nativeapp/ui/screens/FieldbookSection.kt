@@ -2790,7 +2790,28 @@ private fun FieldbookStepByStepView(
     val style = LocalSanctuaryStyle.current
     val steps = remember(allGuides, guide) { FieldbookEngine.buildStepSequence(allGuides, guide) }
     var currentIdx by rememberSaveable(guide.id) { mutableIntStateOf(guide.lastStepIndex.coerceIn(0, max(0, steps.size - 1))) }
-    val active = steps.getOrNull(currentIdx) ?: steps.first()
+    val active = steps.getOrNull(currentIdx) ?: steps.firstOrNull()
+    if (active == null) {
+        CairnCard {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "No steps available for this guide yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = style.text2
+                )
+                CairnSecondaryButton(
+                    onClick = onPauseAndExit,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Back to Guide")
+                }
+            }
+        }
+        return
+    }
 
     var timerSecondsRemaining by remember(active.step.id) {
         mutableIntStateOf(active.step.estimatedSeconds ?: 0)

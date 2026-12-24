@@ -505,12 +505,15 @@ object AlarmKlaxonPlayer {
             isPlaying && focusState.isRinging && !focusState.userSilenced && !focusState.pausedByTransientFocus
         }
         if (!allowed) return
+        var nextTone: ToneGenerator? = null
         try {
             toneGenerator?.release()
-            toneGenerator = ToneGenerator(AudioManager.STREAM_ALARM, 90).apply {
-                startTone(ToneGenerator.TONE_SUP_RINGTONE)
-            }
+            toneGenerator = null
+            nextTone = ToneGenerator(AudioManager.STREAM_ALARM, 90)
+            nextTone.startTone(ToneGenerator.TONE_SUP_RINGTONE)
+            toneGenerator = nextTone
         } catch (e: Exception) {
+            runCatching { nextTone?.release() }
             Log.w(TAG, "Emergency alarm tone fallback failed: ${e::class.java.simpleName}")
             if (context != null) {
                 runCatching {
