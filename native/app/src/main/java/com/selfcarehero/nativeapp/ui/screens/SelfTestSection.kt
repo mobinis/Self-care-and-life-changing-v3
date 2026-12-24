@@ -633,13 +633,13 @@ private fun ScreenTourCard(
     val style = LocalSanctuaryStyle.current
     CairnCard {
         Text(
-            text = "LEGACY 8-ROUTE SMOKE TOUR (${summary.tourPassed}/${summary.tourTotal} routes)",
+            text = "PROGRAMMATIC SCREEN TOUR (${summary.tourPassed}/${summary.tourTotal} routes)",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = style.emberText
         )
         Text(
-            text = "Checks basic layout composition on 8 legacy routes without verifying required controls or persistence. Full 16-route & 14-hub verification requires external Android instrumentation and emulator exploration.",
+            text = "Checks basic layout composition on 8 core routes without verifying required controls or persistence. Full 14-route & 14-hub verification requires external Android instrumentation and emulator exploration.",
             style = MaterialTheme.typography.bodySmall,
             color = style.text2
         )
@@ -690,7 +690,7 @@ private fun QaLayersAndCoverageCard(summary: SelfTestSummary) {
             modifier = Modifier.semantics { heading() }
         )
         Text(
-            text = "Contracts registered: ${summary.routeContractsCount} SanctuaryRoutes · ${summary.hubContractsCount} GrowthHubs. Lower layers never replace runtime proof.",
+            text = "Contracts registered: ${summary.routeContractsCount} CairnRoutes · ${summary.hubContractsCount} GrowthHubs. Lower layers never replace runtime proof.",
             style = MaterialTheme.typography.bodySmall,
             color = style.text2
         )

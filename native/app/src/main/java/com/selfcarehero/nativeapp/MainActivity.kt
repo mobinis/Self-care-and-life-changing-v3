@@ -161,6 +161,7 @@ internal object CairnDeepLinkSanitizer {
 class MainActivity : FragmentActivity() {
     private val pendingOpenRoute = mutableStateOf<String?>(null)
     private val pendingOpenHub = mutableStateOf<String?>(null)
+    private val pendingOpenNonce = mutableStateOf(0)
     private val pendingShareIntent = mutableStateOf<Intent?>(null)
     private val pendingShareNonce = mutableStateOf(0)
 
@@ -173,6 +174,9 @@ class MainActivity : FragmentActivity() {
         }
         pendingOpenRoute.value = sanitizeNavExtra(intent?.getStringExtra(EXTRA_OPEN_ROUTE))
         pendingOpenHub.value = sanitizeNavExtra(intent?.getStringExtra(EXTRA_OPEN_HUB))
+        if (pendingOpenRoute.value != null) {
+            pendingOpenNonce.value = pendingOpenNonce.value + 1
+        }
         if (ShareIntentResourceExtractor.isShareIntent(intent)) {
             pendingShareIntent.value = Intent(intent)
             pendingShareNonce.value = pendingShareNonce.value + 1
@@ -182,12 +186,14 @@ class MainActivity : FragmentActivity() {
             val viewModel: SanctuaryViewModel = viewModel()
             val pendingRoute by pendingOpenRoute
             val pendingHub by pendingOpenHub
+            val pendingRouteNonce by pendingOpenNonce
             val shareIntent by pendingShareIntent
             val shareNonce by pendingShareNonce
             SanctuaryAppRoot(
                 viewModel = viewModel,
                 pendingRoute = pendingRoute,
                 pendingHub = pendingHub,
+                pendingRouteNonce = pendingRouteNonce,
                 onConsumePendingRoute = {
                     pendingOpenRoute.value = null
                     pendingOpenHub.value = null
@@ -207,6 +213,7 @@ class MainActivity : FragmentActivity() {
         sanitizeNavExtra(intent.getStringExtra(EXTRA_OPEN_ROUTE))?.let { route ->
             pendingOpenRoute.value = route
             pendingOpenHub.value = sanitizeNavExtra(intent.getStringExtra(EXTRA_OPEN_HUB))
+            pendingOpenNonce.value = pendingOpenNonce.value + 1
         }
         if (ShareIntentResourceExtractor.isShareIntent(intent)) {
             pendingShareIntent.value = Intent(intent)
@@ -229,6 +236,7 @@ internal fun SanctuaryAppRoot(
     viewModel: SanctuaryViewModel,
     pendingRoute: String? = null,
     pendingHub: String? = null,
+    pendingRouteNonce: Int = 0,
     onConsumePendingRoute: () -> Unit = {},
     pendingShareIntent: Intent? = null,
     pendingShareNonce: Int = 0,
@@ -412,27 +420,8 @@ internal fun SanctuaryAppRoot(
             growthHub: GrowthHub? = null,
             recordHistory: Boolean = true
         ): Boolean {
-            if (showActionSheet) {
-                viewModel.setActionSheetOpen(false)
-            }
-            if (showGlobalSearch) {
-                viewModel.closeGlobalSearch()
-            }
-            if (englishStudioOpen) {
-                viewModel.closeEnglishStudio()
-            }
-            if (learningEcosystemOpen) {
-                viewModel.closeLearningEcosystem()
-            }
-            if (moneyPillarOpen) {
-                viewModel.closeMoneyPillar()
-            }
-            if (fieldbookOpen) {
-                viewModel.closeFieldbook()
-            }
-            if (showEveningShutdown) {
-                viewModel.closeEveningShutdown()
-            }
+            showReportProblem = false
+            viewModel.dismissAllTransientOverlays()
             val effectiveHub = growthHub ?: if (route == SanctuaryRoute.GROWTH) selectedGrowthHub else null
             if (growthHub != null) {
                 viewModel.selectGrowthHub(growthHub)
@@ -483,12 +472,77 @@ internal fun SanctuaryAppRoot(
         }
 
         fun handleBack() {
+            if (showReportProblem) {
+                showReportProblem = false
+                return
+            }
             if (showActionSheet) {
                 viewModel.setActionSheetOpen(false)
                 return
             }
             if (showGlobalSearch) {
                 viewModel.closeGlobalSearch()
+                return
+            }
+            if (showQuickAdd) {
+                viewModel.setQuickAddOpen(false)
+                return
+            }
+            if (showBreathPacer) {
+                viewModel.setBreathPacerOpen(false)
+                return
+            }
+            if (showFocusSession) {
+                viewModel.closeFocusSession()
+                return
+            }
+            if (showBackupHub) {
+                hubPassphrase = ""
+                viewModel.setBackupHubOpen(false)
+                return
+            }
+            if (showRewardStore) {
+                viewModel.setRewardStoreOpen(false)
+                return
+            }
+            if (showResourceCapture) {
+                viewModel.dismissResourceCapture()
+                return
+            }
+            if (selectedCuratedResourceId != null) {
+                viewModel.dismissCuratedResourceDetail()
+                return
+            }
+            if (selectedResearchPackId != null) {
+                viewModel.dismissResearchPackDetail()
+                return
+            }
+            if (showLifeToolkit) {
+                viewModel.closeLifeToolkit()
+                return
+            }
+            if (showLifeConstellation) {
+                viewModel.closeLifeConstellation()
+                return
+            }
+            if (showPocketWinsJar) {
+                viewModel.closePocketWinsJar()
+                return
+            }
+            if (showThoughtReframe) {
+                viewModel.closeThoughtReframe()
+                return
+            }
+            if (showEveningShutdown) {
+                viewModel.closeEveningShutdown()
+                return
+            }
+            if (activeWarmContactId != null) {
+                viewModel.closeWarmConnectionSheet()
+                return
+            }
+            if (showEcosystemFeed) {
+                viewModel.setEcosystemFeedOpen(false)
                 return
             }
             if (fieldbookStepSessionGuideId != null) {
@@ -526,11 +580,34 @@ internal fun SanctuaryAppRoot(
             navigateTo(route = targetRoute, growthHub = targetHub, recordHistory = false)
         }
 
-        BackHandler(enabled = showActionSheet || showGlobalSearch || englishStudioOpen || learningEcosystemOpen || moneyPillarOpen || fieldbookOpen || !backPreview.shouldExitApp) {
+        val hasAnyTransientOverlayOpen = showReportProblem ||
+            showActionSheet ||
+            showGlobalSearch ||
+            showQuickAdd ||
+            showBreathPacer ||
+            showFocusSession ||
+            showBackupHub ||
+            showRewardStore ||
+            showResourceCapture ||
+            selectedCuratedResourceId != null ||
+            selectedResearchPackId != null ||
+            showLifeToolkit ||
+            showLifeConstellation ||
+            showPocketWinsJar ||
+            showThoughtReframe ||
+            showEveningShutdown ||
+            activeWarmContactId != null ||
+            showEcosystemFeed ||
+            englishStudioOpen ||
+            learningEcosystemOpen ||
+            moneyPillarOpen ||
+            fieldbookOpen
+
+        BackHandler(enabled = hasAnyTransientOverlayOpen || !backPreview.shouldExitApp) {
             handleBack()
         }
 
-        LaunchedEffect(pendingRoute, pendingHub, requiresAppLaunchPin, isStateLoading, isNavGraphReady) {
+        LaunchedEffect(pendingRoute, pendingHub, pendingRouteNonce, requiresAppLaunchPin, isStateLoading, isNavGraphReady) {
             if (!requiresAppLaunchPin && isNavGraphReady && !pendingRoute.isNullOrBlank()) {
                 if (pendingRoute.startsWith("plugin://")) {
                     if (isStateLoading) return@LaunchedEffect

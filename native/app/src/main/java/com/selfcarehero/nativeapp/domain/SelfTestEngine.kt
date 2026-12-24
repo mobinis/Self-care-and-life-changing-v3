@@ -1672,7 +1672,7 @@ object SelfTestEngine {
         sb.appendLine("Generated: ${formatFullTime(nowMs, zoneId)}")
         sb.appendLine("Summary: ${summary.fullChecklistHeadline}")
         sb.appendLine("Counts: ${summary.detailedCountsLine}")
-        sb.appendLine("Contracts: ${summary.routeContractsCount} SanctuaryRoutes, ${summary.hubContractsCount} GrowthHubs")
+        sb.appendLine("Contracts: ${summary.routeContractsCount} CairnRoutes, ${summary.hubContractsCount} GrowthHubs")
         sb.appendLine("Scope Notice: ${QaContractRegistry.ON_DEVICE_LIMITATION_DISCLOSURE}")
         sb.appendLine("Breakdown: Auto ${summary.autoPassed}/${summary.autoTotal} | DeepAlarm ${summary.deepPassed}/${summary.deepTotal} | Features ${summary.featurePassed}/${summary.featureTotal} (covered ${summary.featureCovered}/${summary.featureTotal}) | Tour ${summary.tourPassed}/${summary.tourTotal} | Guided ${summary.guidedPassed}/${summary.guidedTotal} | Checklist ${summary.checklistPassed}/${summary.checklistTotal}")
         sb.appendLine("App: v${deviceInfo.versionName} (build ${deviceInfo.versionCode})")

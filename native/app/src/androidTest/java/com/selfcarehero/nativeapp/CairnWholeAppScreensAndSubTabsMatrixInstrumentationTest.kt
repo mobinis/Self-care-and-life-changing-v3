@@ -18,10 +18,12 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
+import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.testutil.CairnUiTestDriver
 import com.selfcarehero.nativeapp.testutil.SyntheticQaHarness
@@ -143,6 +145,21 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
 
     @Test
     fun square24HourDayGridOccupiedAndOpenHourInteractionOpensSheetsSafely() {
+        val repo = SanctuaryRepository(context)
+        val today = DateTimeUtils.todayStr()
+        val base = SeedDataFactory.createInitialState()
+        val seededState = base.copy(
+            timeBlocks = base.timeBlocks.filterNot { it.date == today && it.scheduledTime?.startsWith("10:") == true } +
+                TimeBlockTask(
+                    id = "grid_probe_10",
+                    title = "Grid Probe Block",
+                    date = today,
+                    scheduledTime = "10:00",
+                    estimatedDurationMinutes = 45
+                )
+        )
+        runBlocking { repo.persistFullState(seededState) }
+
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.TIME_BLOCK.route)
         ).use {
@@ -153,19 +170,23 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 "Square24HourDayGrid summary bar ('planned') must render",
                 CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "planned", substring = true)
             )
-            // Tap an open hour slot to open block creator modal, verify & close it cleanly
+            // Tap an open hour slot to open inline scratchpad, verify it opened, then close it cleanly
             assertTrue(
                 "Expected at least one open hour tile inside Square24HourDayGrid",
                 CairnUiTestDriver.clickContentDescOrScroll(composeRule, "open hour", substring = true)
             )
-            composeRule.waitForIdle()
+            composeRule.waitUntilAtLeastOneExists(hasText("Add block at ", substring = true), timeoutMillis = 5_000L)
             CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
+            composeRule.waitUntilDoesNotExist(hasText("Add block at ", substring = true), timeoutMillis = 5_000L)
 
-            // If seed data includes occupied hour blocks, open HourDetailBottomSheet and verify Close button
-            if (CairnUiTestDriver.clickContentDescOrScroll(composeRule, "minutes", substring = true)) {
-                composeRule.waitForIdle()
-                CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
-            }
+            // Tap seeded occupied hour block and verify HourDetailBottomSheet opens & closes cleanly
+            assertTrue(
+                "Expected seeded occupied tile 'Grid Probe Block' in Square24HourDayGrid",
+                CairnUiTestDriver.clickContentDescOrScroll(composeRule, "Grid Probe Block", substring = true)
+            )
+            composeRule.waitUntilAtLeastOneExists(hasContentDescription("Close hour details"), timeoutMillis = 5_000L)
+            CairnUiTestDriver.requireClickContentDesc(composeRule, "Close hour details")
+            composeRule.waitUntilDoesNotExist(hasContentDescription("Close hour details"), timeoutMillis = 5_000L)
             assertTrue(composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isNotEmpty())
         }
     }
@@ -377,7 +398,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 composeRule.waitForIdle()
                 CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
                 CairnUiTestDriver.requireClickContentDesc(composeRule, "Today")
-                composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 6_000L)
+                CairnUiTestDriver.assertOnHomeToday(composeRule, "More Options -> '$target'")
             }
             // Restore Low-Energy Mode off cleanly (fails loudly if toggle disappeared)
             composeRule.onNodeWithContentDescription("More Options").performClick()
@@ -616,15 +637,61 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             "Reminders & Cues",
             "Reward Store"
         )
+        assertTrue("Expected 12 unique Quick Actions tiles", tileLabels.toSet().size == 12)
         ActivityScenario.launch(MainActivity::class.java).use {
             CairnUiTestDriver.waitForHomeChrome(composeRule)
             tileLabels.forEach { label ->
                 composeRule.onAllNodesWithContentDescription("Quick Add").onFirst().performClick()
                 composeRule.waitUntilAtLeastOneExists(hasText("Quick Actions"), timeoutMillis = 6_000L)
                 CairnUiTestDriver.requireClickText(composeRule, label)
+                composeRule.waitUntilDoesNotExist(hasText("Quick Actions"), timeoutMillis = 6_000L)
+
+                when (label) {
+                    "Add Resource" -> {
+                        composeRule.waitUntilAtLeastOneExists(hasText("Add & Import Resources"), timeoutMillis = 8_000L)
+                        composeRule.waitUntilAtLeastOneExists(hasContentDescription("Close resource capture"), timeoutMillis = 6_000L)
+                    }
+                    "Life Toolkit" -> composeRule.waitUntilAtLeastOneExists(hasContentDescription("Close Life Toolkit"), timeoutMillis = 8_000L)
+                    "Fieldbook" -> composeRule.waitUntilAtLeastOneExists(
+                        hasContentDescription("Fieldbook layout and display options"),
+                        timeoutMillis = 8_000L
+                    )
+                    "Life Atlas" -> {
+                        composeRule.waitUntilAtLeastOneExists(hasText("Life Atlas"), timeoutMillis = 8_000L)
+                        composeRule.waitUntilAtLeastOneExists(hasContentDescription("Back to ", substring = true), timeoutMillis = 6_000L)
+                    }
+                    "Focus Timer" -> composeRule.waitUntilAtLeastOneExists(hasText("Work & Rest Timer"), timeoutMillis = 8_000L)
+                    "Time Block" -> {
+                        composeRule.waitUntilAtLeastOneExists(hasText("Time Blocking"), timeoutMillis = 8_000L)
+                        composeRule.waitUntilAtLeastOneExists(hasContentDescription("Back to ", substring = true), timeoutMillis = 6_000L)
+                    }
+                    "Log Workout" -> {
+                        composeRule.waitUntilAtLeastOneExists(hasText("Calisthenics & Body"), timeoutMillis = 8_000L)
+                        composeRule.waitUntilAtLeastOneExists(hasContentDescription("Back to ", substring = true), timeoutMillis = 6_000L)
+                    }
+                    "Reflect & Journal" -> {
+                        composeRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 8_000L)
+                        composeRule.waitUntilAtLeastOneExists(hasContentDescription("Back to ", substring = true), timeoutMillis = 6_000L)
+                    }
+                    "Breath Pacer" -> composeRule.waitUntilAtLeastOneExists(
+                        hasText("Box (4-4-4-4)", substring = true),
+                        timeoutMillis = 8_000L
+                    )
+                    "Urge Surfing" -> {
+                        composeRule.waitUntilAtLeastOneExists(hasText("Urge Surfing"), timeoutMillis = 8_000L)
+                        composeRule.waitUntilAtLeastOneExists(hasContentDescription("Back to ", substring = true), timeoutMillis = 6_000L)
+                    }
+                    "Reminders & Cues" -> {
+                        composeRule.waitUntilAtLeastOneExists(hasText("Alarms & Reminders"), timeoutMillis = 8_000L)
+                        composeRule.waitUntilAtLeastOneExists(hasContentDescription("Back to ", substring = true), timeoutMillis = 6_000L)
+                    }
+                    "Reward Store" -> composeRule.waitUntilAtLeastOneExists(hasContentDescription("Close Reward Store"), timeoutMillis = 8_000L)
+                }
+
                 composeRule.waitForIdle()
                 CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
                 CairnUiTestDriver.requireClickContentDesc(composeRule, "Today")
+                CairnUiTestDriver.assertOnHomeToday(composeRule, "Quick Actions tile '$label'")
             }
         }
     }

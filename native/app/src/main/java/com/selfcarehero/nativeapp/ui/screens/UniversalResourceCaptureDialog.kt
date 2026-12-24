@@ -20,10 +20,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -400,11 +400,22 @@ fun UniversalResourceCaptureDialog(
                     // Opt-in Lookup status / Retry
                     if (lookupBusy) {
                         item(key = "lookup_progress") {
-                            LinearProgressIndicator(
-                                color = style.ember,
-                                trackColor = style.surfaceSunken,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CircularProgressIndicator(
+                                    color = style.ember,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Checking opt-in URL metadata…",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
+                                )
+                            }
                         }
                     }
                     val currentLookupStatus = lookupStatus
@@ -787,23 +798,25 @@ fun UniversalResourceCaptureDialog(
                                             }
                                         }
                                     }
-                                    CairnPrimaryButton(
-                                        onClick = {
-                                            viewModel.commitStagedResourceImport(
-                                                CommitImportOptions(
-                                                    targetPackMode = targetPackMode,
-                                                    existingPackId = selectedExistingPackId,
-                                                    newPackTitle = newPackTitle.ifBlank { null },
-                                                    newPackQuestion = newPackQuestion.ifBlank { null }
-                                                )
+                                }
+                            }
+                            item(key = "staging_commit_action") {
+                                CairnPrimaryButton(
+                                    onClick = {
+                                        viewModel.commitStagedResourceImport(
+                                            CommitImportOptions(
+                                                targetPackMode = targetPackMode,
+                                                existingPackId = selectedExistingPackId,
+                                                newPackTitle = newPackTitle.ifBlank { null },
+                                                newPackQuestion = newPackQuestion.ifBlank { null }
                                             )
-                                        },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 48.dp)
-                                    ) {
-                                        Text("Commit Staged Resources")
-                                    }
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                ) {
+                                    Text("Commit Staged Resources")
                                 }
                             }
                         }

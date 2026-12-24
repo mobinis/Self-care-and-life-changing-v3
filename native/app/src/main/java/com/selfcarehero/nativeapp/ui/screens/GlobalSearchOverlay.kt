@@ -24,9 +24,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -288,11 +288,21 @@ fun GlobalSearchOverlay(
                         }
 
                         if (isDebouncing) {
-                            LinearProgressIndicator(
-                                color = style.ember,
-                                trackColor = style.surfaceSunken,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CircularProgressIndicator(
+                                    color = style.ember,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Searching…",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
+                                )
+                            }
                         }
 
                         // Category filter strip

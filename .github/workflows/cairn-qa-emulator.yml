@@ -374,6 +374,7 @@ jobs:
           python3 scripts/quality/run-android-instrumentation-fast.py --self-test
           python3 scripts/quality/generate-bug-report.py --self-test
           python3 scripts/quality/verify_uiautomator_screen.py --self-test
+          bash scripts/quality/run-aggressive-emulator-chaos.test.sh
           node --check scripts/quality/sync-bugs-to-github-issues.js
           node --test scripts/quality/sync-bugs-to-github-issues.test.js
 

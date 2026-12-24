@@ -34,10 +34,14 @@ CAIRN_EXCEPTION_RE = re.compile(
     r"NullPointerException|IllegalStateException|DateTimeParseException|StackOverflowError)"
 )
 MONKEY_CRASH_RE = re.compile(r"(CRASH:.*|ANR in .*|shortMsg=.*|// NOT RESPONDING.*)")
-GRADLE_ERROR_RE = re.compile(
-    r"(^e:\s+(?:file:///|native/|/).*|^FAILURE:\s+Build failed.*|^> Task\s+:[\w:.-]+\s+FAILED|"
-    r"^Execution failed for task\s+.*|Unresolved reference.*|Type mismatch.*|"
-    r"No parameter with name.*|Argument type mismatch.*|'when' expression must be exhaustive.*)"
+GRADLE_SUMMARY_RE = re.compile(
+    r"(^> Task\s+:[\w:.-]+\s+FAILED\b|^Execution failed for task\s+.*|^FAILURE:\s+Build failed.*)"
+)
+GRADLE_COMPILE_RE = re.compile(
+    r"(^e:\s+(?:file:///|native/|/).*|^e:\s+.*(?:error|Unresolved|mismatch|Overload|Expecting|exhaustiveness).*|"
+    r"Unresolved reference.*|Type mismatch.*|Argument type mismatch.*|"
+    r"No parameter with name.*|'when' expression must be exhaustive.*|"
+    r"Overload resolution ambiguity.*|Return type mismatch.*)"
 )
 
 
@@ -79,12 +83,26 @@ def infer_category(source: str, signature: str, message: str = "") -> str:
 
 def infer_finding_class(source: str, category: str, message: str = "") -> str:
     msg_up = message.upper()
+    if any(
+        tok in msg_up
+        for tok in (
+            "UNABLE TO FIND INSTRUMENTATION",
+            "TEST RUN FAILED TO COMPLETE",
+            "NO TESTS FOUND",
+            "INSTALL_FAILED_TEST_ONLY",
+            "TEST INVENTORY",
+            "TEST_HARNESS",
+        )
+    ):
+        return "test_harness_defect"
+    if "TIMED OUT WHILE" in msg_up or "INCONCLUSIVE" in msg_up or "WITHOUT EMITTING" in msg_up:
+        return "inconclusive"
     if category == "INFRA" or source in ("qa_pipeline", "gradle_build"):
         return "infra_failure"
     if category in ("COMPILE", "LINT", "CRASH", "ANR", "STRICT_MODE", "CHAOS"):
         return "app_defect"
     if source in ("jvm_unit", "android_emulator") and category == "TEST_FAILURE":
-        if "TIMED OUT" in msg_up or "INCONCLUSIVE" in msg_up:
+        if "TIMED OUT" in msg_up:
             return "inconclusive"
         if "MISSING REQUIRED" in msg_up or "EXPECTED ROLE.TAB" in msg_up:
             return "app_defect"
@@ -544,50 +562,184 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
     return bugs
 
 
-def parse_gradle_log(path: Path | None, gradle_rc: int | None) -> list[dict[str, Any]]:
-    bugs: list[dict[str, Any]] = []
-    seen: set[str] = set()
+def _classify_gradle_failure_without_compile(
+    lines: list[str],
+    summary_lines: list[dict[str, str]],
+    path: Path | None,
+    gradle_rc: int | None,
+) -> dict[str, Any]:
+    joined = "\n".join(lines)
+    upper = joined.upper()
+    loc = summary_lines[0]["location"] if summary_lines else (path.name if path else "gradle")
+
+    def _pick_detail(patterns: tuple[str, ...]) -> str:
+        for raw in lines:
+            st = raw.strip()
+            if any(re.search(pat, st, re.IGNORECASE) for pat in patterns):
+                return st[:350]
+        return summary_lines[0]["message"] if summary_lines else f"Gradle exited with code {gradle_rc}"
+
+    infra_patterns = (
+        (r"SDK location not found|Failed to find target with hash string|Build Tools revision|Java toolchain|Could not determine java version", "GRADLE_INFRA_MISSING_SDK"),
+        (r"No connected devices|DeviceException|emulator.*offline|Unable to detect adb|INSTALL_FAILED_INSUFFICIENT_STORAGE", "GRADLE_INFRA_EMULATOR"),
+        (r"Could not resolve|Could not GET|UnknownHostException|Connection timed out|Read timed out|ConnectException|PKIX path building failed|502 Bad Gateway|503 Service Unavailable", "GRADLE_INFRA_NETWORK"),
+        (r"Gradle build daemon disappeared|OutOfMemoryError: Metaspace|No space left on device", "GRADLE_INFRA_DAEMON_OR_DISK"),
+    )
+    for pat, sig_prefix in infra_patterns:
+        if re.search(pat, joined, re.IGNORECASE):
+            detail = _pick_detail((pat,))
+            bug = make_bug(
+                severity="CRITICAL",
+                source="gradle_build",
+                signature=f"{sig_prefix}:{detail[:80]}",
+                location=loc,
+                message=detail,
+                category="INFRA",
+                finding_class="infra_failure",
+            )
+            if summary_lines:
+                bug["build_summary_evidence"] = summary_lines
+            return bug
+
+    harness_patterns = (
+        r"Unable to find instrumentation info|Test run failed to complete|No tests found|INSTALL_FAILED_TEST_ONLY",
+    )
+    if any(re.search(pat, joined, re.IGNORECASE) for pat in harness_patterns):
+        detail = _pick_detail(harness_patterns)
+        bug = make_bug(
+            severity="HIGH",
+            source="gradle_build",
+            signature=f"GRADLE_HARNESS:{detail[:90]}",
+            location=loc,
+            message=detail,
+            category="TEST_FAILURE",
+            finding_class="test_harness_defect",
+        )
+        if summary_lines:
+            bug["build_summary_evidence"] = summary_lines
+        return bug
+
+    app_build_patterns = (
+        r"Android resource linking failed|AAPT:\s*error:|Manifest merger failed|Duplicate class|Missing classes detected while running R8|Room cannot verify the data integrity",
+    )
+    if any(re.search(pat, joined, re.IGNORECASE) for pat in app_build_patterns):
+        detail = _pick_detail(app_build_patterns)
+        bug = make_bug(
+            severity="HIGH",
+            source="gradle_build",
+            signature=f"GRADLE_APP_BUILD:{detail[:90]}",
+            location=loc,
+            message=detail,
+            category="COMPILE",
+            finding_class="app_defect",
+        )
+        if summary_lines:
+            bug["build_summary_evidence"] = summary_lines
+        return bug
+
+    # Extract any non-generic '* What went wrong:' or 'Caused by:' line before declaring inconclusive.
+    detail_line = ""
+    for idx, raw in enumerate(lines):
+        st = raw.strip()
+        if st.startswith("Caused by:") or st.startswith("> ") and not GRADLE_SUMMARY_RE.search(st):
+            detail_line = st
+            break
+        if "* What went wrong:" in st and idx + 1 < len(lines):
+            nxt = lines[idx + 1].strip()
+            if nxt and not GRADLE_SUMMARY_RE.search(nxt):
+                detail_line = nxt
+                break
+
+    msg = detail_line or (
+        f"Gradle exited with code {gradle_rc} without emitting parsed compiler errors, test XML, or known infra diagnostics."
+    )
+    if "EMULATOR" in upper or "TIMEOUT" in upper:
+        fclass = "infra_failure"
+    else:
+        fclass = "inconclusive"
+    bug = make_bug(
+        severity="CRITICAL" if gradle_rc is not None and gradle_rc != 0 else "HIGH",
+        source="gradle_build",
+        signature=f"GRADLE_EXIT_{gradle_rc if gradle_rc is not None else 'FAILED'}",
+        location=loc,
+        message=msg,
+        category="INFRA",
+        finding_class=fclass,
+    )
+    if summary_lines:
+        bug["build_summary_evidence"] = summary_lines
+    return bug
+
+
+def parse_gradle_log(
+    path: Path | None,
+    gradle_rc: int | None,
+    primary_bugs: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    compile_bugs: list[dict[str, Any]] = []
+    summary_lines: list[dict[str, str]] = []
+    seen_compile: set[str] = set()
+    seen_summary: set[str] = set()
+    lines: list[str] = []
+
     if path and path.is_file():
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         for line_no, raw in enumerate(lines, start=1):
             stripped = raw.strip()
-            if GRADLE_ERROR_RE.search(stripped):
-                rel_clean = re.sub(r"file:///.*?/native/", "native/", stripped)
+            if not stripped:
+                continue
+            rel_clean = re.sub(r"file:///.*?/native/", "native/", stripped)
+            if GRADLE_SUMMARY_RE.search(stripped):
                 sig = rel_clean[:120]
-                if sig in seen:
+                if sig not in seen_summary:
+                    seen_summary.add(sig)
+                    summary_lines.append({
+                        "signature": sig,
+                        "location": f"{path.name}:{line_no}",
+                        "message": rel_clean[:300],
+                    })
+                continue
+            if GRADLE_COMPILE_RE.search(stripped):
+                sig = rel_clean[:120]
+                if sig in seen_compile:
                     continue
-                seen.add(sig)
-                is_compile = (
-                    stripped.startswith("e: file:///")
-                    or stripped.startswith("e: native/")
-                    or "Unresolved reference" in stripped
-                    or "mismatch" in stripped
-                    or "must be exhaustive" in stripped
-                )
-                bugs.append(
+                seen_compile.add(sig)
+                compile_bugs.append(
                     make_bug(
-                        severity="HIGH" if is_compile else "CRITICAL",
-                        source="gradle_compile" if is_compile else "gradle_build",
+                        severity="HIGH",
+                        source="gradle_compile",
                         signature=sig,
                         location=f"{path.name}:{line_no}",
                         message=rel_clean,
-                        category="COMPILE" if is_compile else "INFRA",
+                        category="COMPILE",
+                        finding_class="app_defect",
                     )
                 )
-    if bugs:
-        bugs = group_cascading_compile_errors(bugs)
-    if gradle_rc is not None and gradle_rc != 0 and not bugs:
-        bugs.append(
-            make_bug(
-                severity="CRITICAL",
-                source="gradle_build",
-                signature=f"GRADLE_EXIT_{gradle_rc}",
-                location=path.name if path else "gradle",
-                message=f"Gradle exited with code {gradle_rc} without emitting parsed compiler errors or test XML.",
-                category="INFRA",
-            )
-        )
-    return bugs
+
+    if compile_bugs:
+        grouped = group_cascading_compile_errors(compile_bugs)
+        if summary_lines and grouped:
+            grouped[0]["build_summary_evidence"] = summary_lines
+        return grouped
+
+    # If JUnit/Lint already recorded primary defects explaining a failed test/lint task, attach summary lines cleanly.
+    primary_list = primary_bugs or []
+    summary_blob = " ".join(s["signature"] for s in summary_lines).lower()
+    explained_by_primary = bool(primary_list) and (
+        not summary_lines
+        or ":test" in summary_blob
+        or "lint" in summary_blob
+        or "androidtest" in summary_blob
+        or "cairnqareport" in summary_blob
+    )
+    if explained_by_primary:
+        if summary_lines:
+            primary_list[0].setdefault("build_summary_evidence", []).extend(summary_lines)
+        return []
+
+    if (gradle_rc is not None and gradle_rc != 0) or summary_lines:
+        return [_classify_gradle_failure_without_compile(lines, summary_lines, path, gradle_rc)]
+    return []
 
 
 def group_cascading_compile_errors(bugs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -676,6 +828,9 @@ def render_markdown(report: dict[str, Any]) -> str:
             children = b.get("child_evidence") or []
             if children:
                 msg = f"{msg} (+{len(children)} cascading in same file)"
+            summary_ev = b.get("build_summary_evidence") or []
+            if summary_ev:
+                msg = f"{msg} (+{len(summary_ev)} build summary line(s))"
             sig = b["signature"].replace("|", "\\|")
             fclass = b.get("finding_class", "inconclusive")
             lines.append(
@@ -739,12 +894,14 @@ def _run_self_test() -> int:
             encoding="utf-8",
         )
 
-        # Gradle log fixture (two cascading compile errors in same .kt file + task failure)
+        # Gradle log fixture (two cascading compile errors in same .kt file + generic task/build summary lines)
         gradle_log = tmp_path / "gradle.log"
         gradle_log.write_text(
             "e: file:///repo/native/app/src/main/java/X.kt:12:4 Unresolved reference 'foo'.\n"
             "e: file:///repo/native/app/src/main/java/X.kt:19:8 Type mismatch: inferred type is String but Int was expected.\n"
-            "> Task :app:compileDebugKotlin FAILED\n",
+            "> Task :app:compileDebugKotlin FAILED\n"
+            "Execution failed for task ':app:compileDebugKotlin'.\n"
+            "FAILURE: Build failed with an exception.\n",
             encoding="utf-8",
         )
 
@@ -812,6 +969,9 @@ def _run_self_test() -> int:
         assert len(report["slow_tests"]) == 1
         categories = {b["category"] for b in report["bugs"]}
         assert {"COMPILE", "INFRA", "LINT", "TEST_FAILURE", "CRASH", "CHAOS", "ANR", "STRICT_MODE"}.issubset(categories), categories
+        # Summary lines for compile failure MUST NOT mint standalone gradle_build INFRA incidents
+        gradle_build_bugs = [b for b in report["bugs"] if b["source"] == "gradle_build"]
+        assert len(gradle_build_bugs) == 0, gradle_build_bugs
         by_sig = {b["signature"]: b for b in report["bugs"]}
         assert by_sig["CHAOS:infra:LAUNCHER_ANR"]["category"] == "INFRA"
         assert by_sig["CHAOS:infra:LAUNCHER_ANR"]["severity"] == "HIGH"
@@ -827,11 +987,13 @@ def _run_self_test() -> int:
         assert "Binder has been finalized!" not in all_msgs
         assert "UnusedResources" not in all_msgs
         assert "broken state" in all_msgs
-        # Verify deterministic & line-independent fingerprints + cascade grouping + non-CRITICAL compile severity
+        # Verify deterministic & line-independent fingerprints + cascade grouping + summary evidence attached
         compile_bugs = [b for b in report["bugs"] if b["source"] == "gradle_compile"]
         assert len(compile_bugs) == 1, compile_bugs
         assert compile_bugs[0]["severity"] == "HIGH", compile_bugs[0]
+        assert compile_bugs[0]["finding_class"] == "app_defect", compile_bugs[0]
         assert len(compile_bugs[0].get("child_evidence") or []) == 1, compile_bugs[0]
+        assert len(compile_bugs[0].get("build_summary_evidence") or []) == 3, compile_bugs[0]
         assert (
             compute_fingerprint("gradle_compile", "e: native/X.kt:12:4 Unresolved reference 'foo'.")
             == compute_fingerprint("gradle_compile", "e: native/X.kt:99:18 Unresolved reference 'foo'.")
@@ -843,6 +1005,71 @@ def _run_self_test() -> int:
         for b in report["bugs"]:
             assert re.fullmatch(r"[a-f0-9]{12}", b["fingerprint"]), b
             assert b["fingerprint"] == compute_fingerprint(b["source"], b["signature"])
+
+        # Regression: Gradle compile-only run with summary lines produces 1 app_defect and 0 INFRA bugs
+        compile_only_out = tmp_path / "compile_only_out"
+        main([
+            "--gradle-log", str(gradle_log),
+            "--gradle-rc", "1",
+            "--output-dir", str(compile_only_out),
+        ])
+        compile_only = json.loads((compile_only_out / "bug-log.json").read_text(encoding="utf-8"))
+        assert len(compile_only["bugs"]) == 1, compile_only["bugs"]
+        assert compile_only["bugs"][0]["category"] == "COMPILE"
+        assert compile_only["bugs"][0]["finding_class"] == "app_defect"
+        assert len(compile_only["bugs"][0].get("build_summary_evidence") or []) == 3
+
+        # Regression: JUnit failure + ':app:testDebugUnitTest FAILED' + 'FAILURE: Build failed' -> no duplicate INFRA bug
+        test_fail_log = tmp_path / "test_fail.log"
+        test_fail_log.write_text(
+            "> Task :app:testDebugUnitTest FAILED\n"
+            "Execution failed for task ':app:testDebugUnitTest'.\n"
+            "FAILURE: Build failed with an exception.\n",
+            encoding="utf-8",
+        )
+        junit_only_out = tmp_path / "junit_only_out"
+        main([
+            "--jvm-xml-dir", str(xml_dir),
+            "--gradle-log", str(test_fail_log),
+            "--gradle-rc", "1",
+            "--require-tests",
+            "--output-dir", str(junit_only_out),
+        ])
+        junit_only = json.loads((junit_only_out / "bug-log.json").read_text(encoding="utf-8"))
+        assert all(b["source"] != "gradle_build" for b in junit_only["bugs"]), junit_only["bugs"]
+
+        # Regression: Genuine infra failures without source compile diagnostics preserve infra_failure
+        for label, log_text in [
+            ("sdk", "> Task :app:compileDebugKotlin FAILED\n* What went wrong:\nSDK location not found. Define a valid SDK location.\n"),
+            ("net", "Could not resolve androidx.compose.ui:ui:1.7.0.\nCaused by: java.net.UnknownHostException: dl.google.com\nFAILURE: Build failed with an exception.\n"),
+            ("emu", "com.android.builder.testing.api.DeviceException: No connected devices!\n> Task :app:connectedDebugAndroidTest FAILED\n"),
+        ]:
+            inf_log = tmp_path / f"infra_{label}.log"
+            inf_log.write_text(log_text, encoding="utf-8")
+            inf_out = tmp_path / f"infra_{label}_out"
+            main(["--gradle-log", str(inf_log), "--gradle-rc", "1", "--output-dir", str(inf_out)])
+            inf_rep = json.loads((inf_out / "bug-log.json").read_text(encoding="utf-8"))
+            assert len(inf_rep["bugs"]) == 1, inf_rep["bugs"]
+            assert inf_rep["bugs"][0]["category"] == "INFRA", inf_rep["bugs"]
+            assert inf_rep["bugs"][0]["finding_class"] == "infra_failure", inf_rep["bugs"]
+
+        # Regression: Test harness defect vs inconclusive opaque Gradle exit
+        harness_log = tmp_path / "harness.log"
+        harness_log.write_text(
+            "Unable to find instrumentation info for ComponentInfo{io.github.mobinis.cairn.test}\n> Task :app:connectedDebugAndroidTest FAILED\n",
+            encoding="utf-8",
+        )
+        harness_out = tmp_path / "harness_out"
+        main(["--gradle-log", str(harness_log), "--gradle-rc", "1", "--output-dir", str(harness_out)])
+        harness_rep = json.loads((harness_out / "bug-log.json").read_text(encoding="utf-8"))
+        assert harness_rep["bugs"][0]["finding_class"] == "test_harness_defect", harness_rep["bugs"]
+
+        opaque_log = tmp_path / "opaque.log"
+        opaque_log.write_text("FAILURE: Build failed with an exception.\n", encoding="utf-8")
+        opaque_out = tmp_path / "opaque_out"
+        main(["--gradle-log", str(opaque_log), "--gradle-rc", "2", "--output-dir", str(opaque_out)])
+        opaque_rep = json.loads((opaque_out / "bug-log.json").read_text(encoding="utf-8"))
+        assert opaque_rep["bugs"][0]["finding_class"] == "inconclusive", opaque_rep["bugs"]
 
         # Verify ZERO_TESTS_EXECUTED refusal
         empty_out = tmp_path / "empty_out"
@@ -871,14 +1098,14 @@ def _run_self_test() -> int:
         assert any(b["signature"] == "ZERO_EXPLORATION_STEPS" for b in zero_exp_report["bugs"])
         assert any(b["signature"] == "EXPLORATION_EXIT_1" for b in zero_exp_report["bugs"])
 
-        # Verify Bug Radar v4: finding_class, counts, and incomplete route-coverage / APK-not-installed refusal
+        # Verify Bug Radar v4: finding_class, counts, and incomplete 14-route-coverage / APK-not-installed refusal
         cov_file = tmp_path / "exploration-coverage.json"
         cov_file.write_text(
             json.dumps({
                 "apk_installed": False,
-                "expected_routes": 16,
-                "visited_routes": 12,
-                "passed_routes": 12,
+                "expected_routes": 14,
+                "visited_routes": 10,
+                "passed_routes": 10,
                 "failed_routes": 0,
                 "blocked_routes": 4,
                 "expected_hubs": 14,
@@ -926,7 +1153,7 @@ def _run_self_test() -> int:
         assert skip_report["counts"]["passed"] == 1 and skip_report["counts"]["skipped"] == 1, skip_report["counts"]
         assert skip_report["run_metadata"]["static_only"] is True
 
-    print("[self-test] PASS: generate-bug-report.py (Bug Radar v4 counts/class/coverage checks passed)")
+    print("[self-test] PASS: generate-bug-report.py (Bug Radar v4 counts/class/coverage/gradle root-cause checks passed)")
     return 0
 
 
@@ -990,7 +1217,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.lint_xml:
         bugs.extend(parse_lint_xml(Path(args.lint_xml)))
     if args.gradle_log or args.gradle_rc is not None:
-        bugs.extend(parse_gradle_log(Path(args.gradle_log) if args.gradle_log else None, args.gradle_rc))
+        bugs.extend(
+            parse_gradle_log(
+                Path(args.gradle_log) if args.gradle_log else None,
+                args.gradle_rc,
+                primary_bugs=bugs,
+            )
+        )
     if args.chaos_failures:
         bugs.extend(parse_chaos_failures(Path(args.chaos_failures)))
     if args.monkey_log:

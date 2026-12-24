@@ -163,3 +163,17 @@
 | **`FAILED`** | CI Run `#13` `:app:compileDebugAndroidTestKotlin` (3 errors; local patches uncompiled) |
 | **`BLOCKED`** | All `1,034` JVM `@Test` and all `84` `androidTest` `@Test` execution locally (no JDK 17 / Android SDK / emulator) |
 | **`UNVERIFIED`** | Real `uiautomator dump` detection, real Compose UI controls, real Android persistence after `am kill`, Web browser E2E flows |
+
+---
+
+## 6. Prompt 2 Remediation Status (2026-12-24)
+
+The following audit findings have been remediated in source (`PARTIALLY VERIFIED` pending live JDK 17 / API 31/34/35 emulator CI execution):
+
+- **T-02 (`quickActionsSpeedDialEveryTileRoutesWithoutCrash`, `moreOptionsEverySingleQuickTileAndRowOpensAndReturnsSafely`):** Now asserts 12 unique tile labels, verifies `"Quick Actions"` closes, asserts exact destination markers for all 12 tiles, dismisses overlays, taps `"Today"`, and verifies `CairnUiTestDriver.assertOnHomeToday(...)`.
+- **T-03 (`square24HourDayGridOccupiedAndOpenHourInteractionOpensSheetsSafely`, `darkModeAndLightModeToggleStressAcrossMultipleRoutes`):** Removed silent `if` skips; deterministically seeds `"Grid Probe Block"` at `"10:00"` on `DateTimeUtils.todayStr()`, asserts open-hour and occupied-hour sheets open/close, and strictly asserts dark/light toggle persistence across `Plan`, `Learn`, `You`, `Today`, and `scenario.recreate()`.
+- **T-04 (`heavyDatasetStressRendersHomePlanAndReflectWithoutOomOrAnr`):** Replaced hardcoded `"2026-12-20"` with `DateTimeUtils.todayStr()` and added explicit assertions that real seeded records (`Heavy Block #`, `Stress Reminder #`, `Stress reflection #`) render in Calendar/Time Blocking, Reminders/Quick Alerts, and Reflect & Journal before returning to Home.
+- **T-05 (`settingsIconPickerClickDoesNotCrashWithoutGalleryOrPicker`):** Added post-click UI integrity assertions (`"Choose icon"` intact, no `"Encrypted Vault Attention Needed"`, `"More Options"` present).
+- **T-06 / Broad `hasText("Cairn")` Home Checks:** Replaced broad `hasText("Cairn")` checks across matrix, chaos/fuzz, and end-to-end suites with `CairnUiTestDriver.assertOnHomeToday(...)` (`"Now"` tab + `"More Options"` + no `"Back to "` + no `"Encrypted Vault Attention Needed"`).
+- **Chaos Harness Verification:** Added `scripts/quality/run-aggressive-emulator-chaos.test.sh` (3/3 mock-`adb` tests PASS) proving `14/14` routes & `14/14` hubs happy path, `pm path` install failure refusal, and preserved original ADB exit codes (`rc=7`, `rc=42`). Real booted-emulator runs remain `BLOCKED` locally.
+

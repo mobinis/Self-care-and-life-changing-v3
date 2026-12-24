@@ -1051,6 +1051,30 @@ class SanctuaryViewModel(
     fun setBackupHubOpen(open: Boolean) { _showBackupHub.value = open }
     fun setRewardStoreOpen(open: Boolean) { _showRewardStore.value = open }
 
+    fun dismissAllTransientOverlays() {
+        _showActionSheet.value = false
+        closeGlobalSearch()
+        _showQuickAdd.value = false
+        _showBreathPacer.value = false
+        closeFocusSession()
+        _showBackupHub.value = false
+        _showRewardStore.value = false
+        dismissResourceCapture()
+        dismissCuratedResourceDetail()
+        dismissResearchPackDetail()
+        closeFieldbook()
+        closeEnglishStudio()
+        closeLearningEcosystem()
+        closeMoneyPillar()
+        closeLifeToolkit()
+        closeLifeConstellation()
+        closePocketWinsJar()
+        closeThoughtReframe()
+        closeEveningShutdown()
+        closeWarmConnectionSheet()
+        setEcosystemFeedOpen(false)
+    }
+
     internal var timerMonotonicSessionId: String? = null
     internal var timerMonotonicPhase: String? = null
     internal var timerMonotonicAnchorMs: Long = 0L
@@ -1125,7 +1149,7 @@ class SanctuaryViewModel(
 
     internal fun logSanitizedWarning(operation: String, err: Throwable) {
         runCatching {
-            android.util.Log.w("SanctuaryViewModel", "$operation failed (${err::class.java.simpleName})")
+            android.util.Log.w("CairnViewModel", "$operation failed (${err::class.java.simpleName})")
         }
     }
 
@@ -1986,7 +2010,7 @@ class SanctuaryViewModel(
                 runCatching {
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB, serialized)
                     if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
-                        companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
+                        companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).commit()
                     }
                 }.onFailure { err ->
                     logSanitizedWarning("persistJournalStore", err)
@@ -2011,7 +2035,7 @@ class SanctuaryViewModel(
                 runCatching {
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS, serialized)
                     if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
-                        companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
+                        companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).commit()
                     }
                 }.onFailure { err ->
                     logSanitizedWarning("persistVideoProgressMap", err)
@@ -2041,7 +2065,7 @@ class SanctuaryViewModel(
                 runCatching {
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, serialized)
                     if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
-                        companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                        companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).commit()
                     }
                 }.onFailure { err ->
                     logSanitizedWarning("applyRestoredCloudSession", err)
@@ -2115,7 +2139,7 @@ class SanctuaryViewModel(
                     if (decodedJournal.isSuccess) {
                         _journalCompanionStore.value = decodedJournal.getOrThrow()
                         if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
-                            companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
+                            companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).commit()
                         }
                     } else {
                         decodedJournal.exceptionOrNull()?.let { logSanitizedWarning("decodeCompanion_journal", it) }
@@ -2129,7 +2153,7 @@ class SanctuaryViewModel(
                             _journalCompanionStore.value = decodedLegacy.getOrThrow()
                             runCatching {
                                 repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB, legacyJournal)
-                                companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
+                                companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).commit()
                             }.onFailure { err ->
                                 logSanitizedWarning("migrateLegacyCompanion_journal", err)
                             }
@@ -2167,7 +2191,7 @@ class SanctuaryViewModel(
                     if (decodedVideo.isSuccess) {
                         _videoProgressMap.value = decodedVideo.getOrThrow().items
                         if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
-                            companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
+                            companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).commit()
                         }
                     } else {
                         decodedVideo.exceptionOrNull()?.let { logSanitizedWarning("decodeCompanion_video", it) }
@@ -2181,7 +2205,7 @@ class SanctuaryViewModel(
                             _videoProgressMap.value = decodedLegacyVideo.getOrThrow().items
                             runCatching {
                                 repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS, legacyVideo)
-                                companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
+                                companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).commit()
                             }.onFailure { err ->
                                 logSanitizedWarning("migrateLegacyCompanion_video", err)
                             }
@@ -2223,7 +2247,7 @@ class SanctuaryViewModel(
                     if (decodedCloud.isSuccess) {
                         _cloudAiSession.value = decodedCloud.getOrThrow()
                         if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
-                            companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                            companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).commit()
                         }
                     } else {
                         decodedCloud.exceptionOrNull()?.let { logSanitizedWarning("decodeCompanion_cloudAi", it) }
@@ -2239,7 +2263,7 @@ class SanctuaryViewModel(
                             _cloudAiSession.value = decodedLegacyCloud.getOrThrow()
                             runCatching {
                                 repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, legacyCloud)
-                                companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                                companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).commit()
                             }.onFailure { err ->
                                 logSanitizedWarning("migrateLegacyCompanion_cloudAi", err)
                             }
@@ -2442,7 +2466,7 @@ class SanctuaryViewModel(
             runCatching {
                 val editor = companionPrefs.edit()
                 CompanionStorageContract.ALL_COMPANION_KEYS.forEach { editor.remove(it) }
-                editor.apply()
+                editor.commit()
             }.onFailure { err ->
                 logSanitizedWarning("clearLegacyCompanionPrefs", err)
             }
@@ -3839,7 +3863,7 @@ class SanctuaryViewModel(
                     runCatching {
                         val editor = companionPrefs.edit()
                         CompanionStorageContract.ALL_COMPANION_KEYS.forEach { editor.remove(it) }
-                        editor.apply()
+                        editor.commit()
                     }.onFailure {
                         resetFailures += 1
                         logSanitizedWarning("factoryReset_clearLegacyPrefs", it)
@@ -4319,9 +4343,9 @@ class SanctuaryViewModel(
     }
 
     fun dismissCrashReport() {
-        LocalCrashReporter.clearCrashLog(getApplication())
         _crashReport.value = null
         viewModelScope.launch(Dispatchers.IO) {
+            LocalCrashReporter.clearCrashLog(getApplication())
             val next = _selfTestState.value.copy(lastCrashSummary = null)
             persistSelfTestState(next)
         }
@@ -4369,7 +4393,7 @@ class SanctuaryViewModel(
                     }
                 }
 
-                // 4. Programmatic Screen Tour across all 8 routes
+                // 4. Programmatic Screen Tour across all 14 routes
                 val tourResults = mutableListOf<ScreenTourEntry>()
                 for (entry in SelfTestEngine.defaultScreenTourCatalog()) {
                     LocalCrashReporter.saveScreenTourRouteBeforeVisit(appCtx, entry.route)

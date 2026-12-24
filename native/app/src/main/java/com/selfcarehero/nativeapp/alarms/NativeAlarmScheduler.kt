@@ -251,14 +251,27 @@ class NativeAlarmScheduler(
         return info?.triggerTime?.takeIf { isCairnAlarmClock(info) }
     }
 
+    private fun persistPrefs(
+        prefs: android.content.SharedPreferences,
+        mutate: android.content.SharedPreferences.Editor.() -> Unit
+    ) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            schedulerScope.launch {
+                runCatching { prefs.edit().apply(mutate).commit() }
+            }
+        } else {
+            runCatching { prefs.edit().apply(mutate).commit() }
+        }
+    }
+
     fun recordAlarmFired(title: String, mode: String, firedAtMs: Long = System.currentTimeMillis()) {
         val summary = "fired ($mode) at ${java.time.Instant.ofEpochMilli(firedAtMs)}"
         val target = cePrefsOrNull() ?: devicePrefs
-        target.edit()
-            .putLong(KEY_LAST_FIRED_AT, firedAtMs)
-            .putString(KEY_LAST_FIRED_TITLE, "$title ($mode)")
-            .putString(KEY_LAST_EVENT_SUMMARY, summary)
-            .apply()
+        persistPrefs(target) {
+            putLong(KEY_LAST_FIRED_AT, firedAtMs)
+            putString(KEY_LAST_FIRED_TITLE, "$title ($mode)")
+            putString(KEY_LAST_EVENT_SUMMARY, summary)
+        }
     }
 
     fun recordEventAsync(
@@ -273,11 +286,15 @@ class NativeAlarmScheduler(
         val summary = "$normType [$safeId]" + if (safeDetail.isNotBlank()) " ($safeDetail)" else ""
         val p = cePrefsOrNull()
         if (p == null) {
-            devicePrefs.edit().putString(KEY_LAST_EVENT_SUMMARY, summary).apply()
-            directBootStore.appendEvent(safeId, normType, safeDetail, timestampMs)
+            persistPrefs(devicePrefs) { putString(KEY_LAST_EVENT_SUMMARY, summary) }
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                schedulerScope.launch { directBootStore.appendEvent(safeId, normType, safeDetail, timestampMs) }
+            } else {
+                directBootStore.appendEvent(safeId, normType, safeDetail, timestampMs)
+            }
             return
         }
-        p.edit().putString(KEY_LAST_EVENT_SUMMARY, summary).apply()
+        persistPrefs(p) { putString(KEY_LAST_EVENT_SUMMARY, summary) }
         schedulerScope.launch {
             runCatching {
                 SanctuaryRepository(appContext).recordAlarmEvent(
@@ -302,11 +319,11 @@ class NativeAlarmScheduler(
         val summary = "$normType [$safeId]" + if (safeDetail.isNotBlank()) " ($safeDetail)" else ""
         val p = cePrefsOrNull()
         if (p == null) {
-            devicePrefs.edit().putString(KEY_LAST_EVENT_SUMMARY, summary).apply()
+            devicePrefs.edit().putString(KEY_LAST_EVENT_SUMMARY, summary).commit()
             directBootStore.appendEvent(safeId, normType, safeDetail, timestampMs)
             return
         }
-        p.edit().putString(KEY_LAST_EVENT_SUMMARY, summary).apply()
+        p.edit().putString(KEY_LAST_EVENT_SUMMARY, summary).commit()
         runCatching {
             SanctuaryRepository(appContext).recordAlarmEvent(
                 alarmId = safeId,
@@ -675,7 +692,7 @@ class NativeAlarmScheduler(
         devicePrefs.edit()
             .putLong(KEY_LAST_RESCHEDULED_AT, rescheduledAt)
             .putBoolean(KEY_ALLOW_HARD_ALARMS, allowHard)
-            .apply()
+            .commit()
 
         val overflowSuffix = if (fullPlan.size > osPlan.size) ";deferred=${fullPlan.size - osPlan.size}" else ""
         recordEventSync(
@@ -764,10 +781,12 @@ class NativeAlarmScheduler(
             scheduleAllFromRoomLocked()
         }
 
-        cePrefsOrNull()?.edit()
-            ?.putLong(KEY_LAST_WATCHDOG_AT, nowMs)
-            ?.putString(KEY_LAST_WATCHDOG_SOURCE, source)
-            ?.apply()
+        cePrefsOrNull()?.let { prefs ->
+            persistPrefs(prefs) {
+                putLong(KEY_LAST_WATCHDOG_AT, nowMs)
+                putString(KEY_LAST_WATCHDOG_SOURCE, source)
+            }
+        }
 
         decision
     }
@@ -859,9 +878,9 @@ class NativeAlarmScheduler(
 
         return try {
             val dispatched = router.schedule(instance, canScheduleExactAlarms = canExact)
-            (cePrefsOrNull() ?: devicePrefs).edit()
-                .putString(KEY_LAST_SCHEDULE_MODE, dispatched.modeLabel)
-                .apply()
+            persistPrefs(cePrefsOrNull() ?: devicePrefs) {
+                putString(KEY_LAST_SCHEDULE_MODE, dispatched.modeLabel)
+            }
             recordEventAsync(
                 alarmId = instance.uniqueKey,
                 eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_SCHEDULED,

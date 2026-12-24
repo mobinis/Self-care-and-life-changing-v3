@@ -80,6 +80,12 @@ run_check "Kotlin syntax trap checker" python3 native/scripts/check_kotlin_synta
 run_check "Cairn static quality policy" python3 native/scripts/check_static_quality.py
 run_check "Test inventory integrity" python3 scripts/quality/validate-test-inventory.py
 run_check "Quality shell syntax (bash -n)" bash -n scripts/quality/*.sh
+run_check "Bug Radar self-tests" python3 scripts/quality/generate-bug-report.py --self-test
+run_check "UIAutomator verifier self-tests" python3 scripts/quality/verify_uiautomator_screen.py --self-test
+run_check "Chaos harness mock-adb tests" bash scripts/quality/run-aggressive-emulator-chaos.test.sh
+if command -v node >/dev/null 2>&1; then
+  run_check "GitHub Issue sync tests" node --test scripts/quality/sync-bugs-to-github-issues.test.js
+fi
 
 if command -v npm >/dev/null 2>&1 && [ -f package.json ]; then
   run_check "Web TypeScript typecheck" npm run lint

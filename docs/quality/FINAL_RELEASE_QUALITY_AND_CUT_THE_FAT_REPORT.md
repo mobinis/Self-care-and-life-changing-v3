@@ -111,3 +111,23 @@ Repository-wide `O(N)` symbol auditing, route layout review, and mobile (`360×8
 | **STARTUP-STRICTMODE (`N-BUG-35`/`N-BUG-36`)** | Medium | **FIXED_PENDING_VERIFICATION** | Confirm `0` main-thread `StrictMode` disk/crypto violations in cloud emulator logcat artifacts. |
 | **CONTENT-SAMPLE-VIDEO-01** | Medium | **AWAITING_OWNER_APPROVAL** | Owner decision required before replacing the 7 public sample MP4 URLs in `PinSecurityAndBackupEngine.kt`. |
 | **P3-VOICE-01 (`RECORD_AUDIO`)** | Low | **MANIFEST_GATED** | Native mic capture stays explicitly gated (`MANIFEST_GATED`) until owner approves adding `RECORD_AUDIO` to `AndroidManifest.xml`. |
+
+---
+
+## 8. Prompt 2 Addendum — QA Lab, Bug Radar & False-Pass Repairs (2026-12-24)
+
+- **Summary:** Fixed open CI defects (`#267`, `#271`, `#288`, `#292`, `#295`, `#297`, `#302`, `#303–#312`), repaired Bug Radar root-cause grouping & 4-class non-compile classification (`generate-bug-report.py` + `sync-bugs-to-github-issues.js`), fixed negated `adb` exit-code capture & added `pm path` install confirmation in `run-aggressive-emulator-chaos.sh` (+ 3/3 mock-`adb` tests in `run-aggressive-emulator-chaos.test.sh`), aligned canonical route expectations to `14` routes / `14` hubs, and hardened false-pass instrumentation assertions (`assertOnHomeToday`, all 12 Quick Actions tiles, `Square24HourDayGrid`, dark/light mode persistence, `heavyDatasetStress` seeded record checks).
+- **Historical Issue `#74` Preserved:** Open **GitHub Issue `#74`** (`2026-12-21T14:05:38Z`, API 26 run `#50816074584`, fingerprint `835dc367dd34`, `cairn-job-repro:android-matrix-api-26`) remains **OPEN / PRESERVED** and is covered by a dedicated preservation regression test in `sync-bugs-to-github-issues.test.js`.
+- **Verification Ledger (Post-Edit):**
+  - `generate-bug-report.py --self-test`: **PASS**
+  - `verify_uiautomator_screen.py --self-test`: **PASS**
+  - `run-aggressive-emulator-chaos.test.sh`: **PASS (`3/3` mock-`adb` checks)**
+  - `node --test scripts/quality/sync-bugs-to-github-issues.test.js`: **PASS (`11/11`)**
+  - `verify_agent_skills.py`: **PASS (`16` skills, `4` licenses, `3` workflow docs)**
+  - `bash -n scripts/quality/*.sh`: **PASS**
+  - `check_kotlin_syntax.py native/app/src`: **PASS (`391` Kotlin files, `0` traps)**
+  - `check_static_quality.py`: **PASS (`247` main, `129` unit, `15` androidTest, `0` violations)**
+  - `validate-test-inventory.py`: **PASS (`129` unit / `1,260 @Test`, `15` androidTest / `93 @Test` / `93` discovered, `28` TS / `166` cases)**
+  - `bash scripts/quality/run-qa.sh`: **PASS on `12/12` runnable Tier 3 checks**, **`SKIP_ENVIRONMENT` on `4` Android Gradle/emulator checks (`OVERALL: PARTIAL`)**
+  - **Overall Status:** **`PARTIALLY VERIFIED`** — native Android Gradle compile/unit/Lint/APK and API 31/34/35 emulator instrumentation remain blocked locally (no JDK 17, Android SDK, `adb`, or `/dev/kvm`).
+

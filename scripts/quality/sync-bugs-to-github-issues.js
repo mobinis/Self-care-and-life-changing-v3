@@ -121,6 +121,65 @@ function evaluateIssueCleanReconciliation({
   };
 }
 
+function isGenericGradleSummaryBug(bug) {
+  if (!bug || bug.source !== 'gradle_build') return false;
+  const blob = `${bug.signature || ''} ${bug.message || ''}`;
+  return (
+    /^> Task\s+:[\w:.-]+\s+FAILED\b/i.test(blob) ||
+    /Execution failed for task\s+/i.test(blob) ||
+    /FAILURE:\s+Build failed/i.test(blob) ||
+    /^GRADLE_EXIT_\d+$/i.test(String(bug.signature || '').trim())
+  );
+}
+
+function filterRedundantGradleSummaryBugs(bugs) {
+  const list = Array.isArray(bugs) ? bugs : [];
+  const hasPrimaryDefect = list.some((b) =>
+    b && ['gradle_compile', 'jvm_unit', 'android_emulator', 'android_lint'].includes(b.source)
+  );
+  if (!hasPrimaryDefect) {
+    return { bugs: list, suppressedCount: 0 };
+  }
+  const kept = [];
+  let suppressedCount = 0;
+  for (const bug of list) {
+    if (isGenericGradleSummaryBug(bug)) {
+      suppressedCount += 1;
+    } else {
+      kept.push(bug);
+    }
+  }
+  return { bugs: kept, suppressedCount };
+}
+
+function evaluateHistoricalIssuePreservation({
+  issue,
+  comments = [],
+  currentJobSlug,
+  addingCleanNow = false,
+  minConsecutiveCleanRuns = 2,
+}) {
+  const reconciliation = evaluateIssueCleanReconciliation({
+    issue,
+    comments,
+    jobSlug: currentJobSlug,
+    addingCleanNow,
+    minConsecutiveCleanRuns,
+  });
+  const unmatchedOwningLanes = reconciliation.owningLanes.filter((lane) => lane !== currentJobSlug);
+  const preserveOpen = !reconciliation.eligibleForClose || unmatchedOwningLanes.length > 0;
+  return {
+    ...reconciliation,
+    unmatchedOwningLanes,
+    preserveOpen,
+    reason: unmatchedOwningLanes.length > 0
+      ? `Owning lane(s) [${unmatchedOwningLanes.join(', ')}] not covered by '${currentJobSlug}'; preserving historical issue open.`
+      : reconciliation.eligibleForClose
+        ? 'All owning lanes reached clean threshold.'
+        : `Owning lane(s) [${reconciliation.missingOrInsufficientLanes.join(', ')}] below clean threshold.`,
+  };
+}
+
 function extractHistoryMetadata(issueBody, comments, currentSha, nowIso) {
   const texts = [String(issueBody || ''), ...(Array.isArray(comments) ? comments.map((c) => String((c && c.body) || '')) : [])];
   let recurrence = 0;
@@ -186,7 +245,11 @@ async function syncBugsToGitHubIssues({
   }
 
   const report = JSON.parse(fs.readFileSync(bugJsonPath, 'utf8'));
-  const bugs = Array.isArray(report.bugs) ? report.bugs : [];
+  const rawBugs = Array.isArray(report.bugs) ? report.bugs : [];
+  const { bugs, suppressedCount: suppressedSummaryBugs } = filterRedundantGradleSummaryBugs(rawBugs);
+  if (suppressedSummaryBugs > 0) {
+    core.info(`Suppressed ${suppressedSummaryBugs} redundant gradle_build summary bug(s) covered by primary defects.`);
+  }
   const { owner, repo } = context.repo;
   const runUrl = `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${owner}/${repo}/actions/runs/${context.runId}`;
   const commitSha = context.sha ? String(context.sha).slice(0, 12) : 'unknown';
@@ -449,4 +512,7 @@ module.exports = {
   extractHistoryMetadata,
   computeLaneCleanStreaks,
   evaluateIssueCleanReconciliation,
+  evaluateHistoricalIssuePreservation,
+  filterRedundantGradleSummaryBugs,
+  isGenericGradleSummaryBug,
 };

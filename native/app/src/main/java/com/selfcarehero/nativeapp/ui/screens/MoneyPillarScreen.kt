@@ -1146,6 +1146,11 @@ private fun MoneyLedgerTab(
                             modifier = Modifier.fillMaxWidth()
                         )
 
+                    }
+                }
+
+                item(key = "ledger-add-tx-actions") {
+                    CairnCard(borderColor = if (txError != null) style.danger else if (editingTxId != null) style.ember else style.line) {
                         txError?.let { err ->
                             CairnSunkenBox(borderColor = style.danger) {
                                 Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)

@@ -58,7 +58,7 @@ class CairnEndToEndJourneysInstrumentationTest {
             CairnUiTestDriver.requireTextVisible(composeRule, "Reflect & Journal", timeoutMs = 8_000L)
 
             composeRule.onNodeWithContentDescription("Today").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 8_000L)
+            CairnUiTestDriver.assertOnHomeToday(composeRule, "Primary tab cycle return to Today")
         }
     }
 
@@ -131,12 +131,8 @@ class CairnEndToEndJourneysInstrumentationTest {
                 putExtra(MainActivity.EXTRA_OPEN_ROUTE, payload)
             }
             ActivityScenario.launch<MainActivity>(intent).use {
-                com.selfcarehero.nativeapp.testutil.CairnUiTestDriver.waitForHomeChrome(composeRule)
-                com.selfcarehero.nativeapp.testutil.CairnUiTestDriver.requireTextVisible(
-                    composeRule,
-                    "Cairn",
-                    timeoutMs = 8_000L
-                )
+                CairnUiTestDriver.waitForHomeChrome(composeRule)
+                CairnUiTestDriver.assertOnHomeToday(composeRule, "Adversarial payload '$payload'")
             }
         }
     }

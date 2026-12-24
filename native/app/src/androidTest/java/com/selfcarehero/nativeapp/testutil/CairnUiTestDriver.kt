@@ -257,11 +257,9 @@ object CairnUiTestDriver {
         timeoutMs: Long = 8_000L
     ): Boolean {
         val matcher = hasText(text, substring = substring)
-        val immediate = runCatching {
-            rule.waitUntilAtLeastOneExists(matcher, timeoutMillis = timeoutMs)
-            true
-        }.getOrDefault(false)
-        if (immediate) return true
+        if (runCatching { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)) {
+            return true
+        }
         val lazyContainers = rule.onAllNodes(hasScrollToIndexAction())
         val lazyCount = runCatching { lazyContainers.fetchSemanticsNodes().size }.getOrDefault(0)
         for (idx in 0 until lazyCount) {
@@ -271,10 +269,45 @@ object CairnUiTestDriver {
             }.getOrDefault(false)
             if (found) {
                 rule.waitForIdle()
-                return true
+                runCatching { rule.onAllNodes(matcher).onFirst().performScrollTo() }
+                return runCatching { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
             }
         }
-        return false
+        val verticalScrollable = SemanticsMatcher("Vertical Scrollable") { node ->
+            node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
+        }
+        repeat(3) {
+            val vNodes = rule.onAllNodes(verticalScrollable)
+            val vCount = runCatching { vNodes.fetchSemanticsNodes().size }.getOrDefault(0)
+            if (vCount == 0) return@repeat
+            for (idx in 0 until minOf(vCount, 2)) {
+                runCatching { vNodes[idx].performTouchInput { swipeUp() } }
+                rule.waitForIdle()
+                if (runCatching { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)) {
+                    return true
+                }
+            }
+        }
+        return runCatching {
+            rule.waitUntilAtLeastOneExists(matcher, timeoutMillis = minOf(timeoutMs, 3_000L))
+            true
+        }.getOrDefault(false)
+    }
+
+    fun assertOnHomeToday(
+        rule: ComposeTestRule,
+        contextMessage: String = "Expected Home Today destination"
+    ) {
+        rule.waitUntilAtLeastOneExists(tabMatcher("Now"), timeoutMillis = 8_000L)
+        rule.waitUntilAtLeastOneExists(hasContentDescription("More Options"), timeoutMillis = 6_000L)
+        assertTrue(
+            "$contextMessage: Back button must not be visible on Home Today (${semanticsSnapshot(rule)})",
+            rule.onAllNodesWithContentDescription("Back to ", substring = true).fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "$contextMessage: Encrypted Vault error overlay must not be visible",
+            rule.onAllNodes(hasText("Encrypted Vault Attention Needed")).fetchSemanticsNodes().isEmpty()
+        )
     }
 
     /**
@@ -286,6 +319,7 @@ object CairnUiTestDriver {
             "Close tools menu",
             "Close action sheet",
             "Close quick add",
+            "Close resource capture",
             "Close Life Toolkit",
             "Close Reward Store",
             "Close Pocket Wins Jar",
@@ -375,38 +409,43 @@ object CairnUiTestDriver {
             node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
         }
 
-        repeat(maxScrollAttempts) {
+        val boundedAttempts = minOf(maxScrollAttempts, 3)
+        repeat(boundedAttempts) {
             val hNodes = rule.onAllNodes(horizontalScrollable)
             val hCount = runCatching { hNodes.fetchSemanticsNodes().size }.getOrDefault(0)
-            for (idx in 0 until minOf(hCount, 4)) {
+            if (hCount == 0) return@repeat
+            for (idx in 0 until minOf(hCount, 2)) {
                 runCatching { hNodes[idx].performTouchInput { swipeLeft() } }
                 rule.waitForIdle()
                 if (tryClickNow(rule, matcher)) return true
             }
         }
-        repeat(minOf(maxScrollAttempts, 3)) {
+        repeat(minOf(boundedAttempts, 2)) {
             val hNodes = rule.onAllNodes(horizontalScrollable)
             val hCount = runCatching { hNodes.fetchSemanticsNodes().size }.getOrDefault(0)
-            for (idx in 0 until minOf(hCount, 4)) {
+            if (hCount == 0) return@repeat
+            for (idx in 0 until minOf(hCount, 2)) {
                 runCatching { hNodes[idx].performTouchInput { swipeRight() } }
                 rule.waitForIdle()
                 if (tryClickNow(rule, matcher)) return true
             }
         }
-        repeat(maxScrollAttempts) {
+        repeat(boundedAttempts) {
             val vNodes = rule.onAllNodes(verticalScrollable)
             val vCount = runCatching { vNodes.fetchSemanticsNodes().size }.getOrDefault(0)
-            for (idx in 0 until minOf(vCount, 3)) {
+            if (vCount == 0) return@repeat
+            for (idx in 0 until minOf(vCount, 2)) {
                 runCatching { vNodes[idx].performTouchInput { swipeUp() } }
                 rule.waitForIdle()
                 if (tryClickNow(rule, matcher)) return true
                 if (tryScrollLazyContainers(rule, horizontalLazy, matcher)) return true
             }
         }
-        repeat(minOf(maxScrollAttempts, 3)) {
+        repeat(minOf(boundedAttempts, 2)) {
             val vNodes = rule.onAllNodes(verticalScrollable)
             val vCount = runCatching { vNodes.fetchSemanticsNodes().size }.getOrDefault(0)
-            for (idx in 0 until minOf(vCount, 3)) {
+            if (vCount == 0) return@repeat
+            for (idx in 0 until minOf(vCount, 2)) {
                 runCatching { vNodes[idx].performTouchInput { swipeDown() } }
                 rule.waitForIdle()
                 if (tryClickNow(rule, matcher)) return true

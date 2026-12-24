@@ -49,32 +49,35 @@ class AndroidKeystoreAndRoomInstrumentationTest {
 
     @Test
     fun roomMigration2To5PreservesRowsAndCreatesV5Tables() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dbName = "instr_migration_v2_v5.db"
-        InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(dbName)
+        context.deleteDatabase(dbName)
+        try {
+            migrationHelper.createDatabase(dbName, 2).use { db ->
+                db.execSQL(
+                    """
+                    INSERT INTO state_vault (singletonKey, schemaVersion, updatedAtEpochMs, fullStateJson)
+                    VALUES ('primary', 24, 1797595200000, '{"v":24}')
+                    """.trimIndent()
+                )
+            }
 
-        migrationHelper.createDatabase(dbName, 2).apply {
-            execSQL(
-                """
-                INSERT INTO state_vault (singletonKey, schemaVersion, updatedAtEpochMs, fullStateJson)
-                VALUES ('primary', 24, 1797595200000, '{"v":24}')
-                """.trimIndent()
-            )
-            close()
+            migrationHelper.runMigrationsAndValidate(
+                dbName,
+                5,
+                true,
+                AppDatabase.MIGRATION_2_3,
+                AppDatabase.MIGRATION_3_4,
+                AppDatabase.MIGRATION_4_5
+            ).use { migrated ->
+                migrated.query("SELECT fullStateJson FROM state_vault WHERE singletonKey = 'primary'").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("{\"v\":24}", cursor.getString(0))
+                }
+            }
+        } finally {
+            context.deleteDatabase(dbName)
         }
-
-        val migrated = migrationHelper.runMigrationsAndValidate(
-            dbName,
-            5,
-            true,
-            AppDatabase.MIGRATION_2_3,
-            AppDatabase.MIGRATION_3_4,
-            AppDatabase.MIGRATION_4_5
-        )
-        migrated.query("SELECT fullStateJson FROM state_vault WHERE singletonKey = 'primary'").use { cursor ->
-            assertTrue(cursor.moveToFirst())
-            assertEquals("{\"v\":24}", cursor.getString(0))
-        }
-        migrated.close()
     }
 
     @Test

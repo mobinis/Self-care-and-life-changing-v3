@@ -10,6 +10,8 @@ const {
   syncBugsToGitHubIssues,
   slugifyJobLabel,
   evaluateIssueCleanReconciliation,
+  evaluateHistoricalIssuePreservation,
+  filterRedundantGradleSummaryBugs,
 } = require('./sync-bugs-to-github-issues.js');
 
 function writeTempBugReport(dir, payload) {
@@ -417,5 +419,114 @@ test('requireVerifiedRegressionTest blocks closure even with CLEAN runs unless v
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('redundant gradle_build summary bugs are suppressed when primary compile/test defects exist', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-sync-test-'));
+  try {
+    const rawBugs = [
+      {
+        fingerprint: 'aaaa11112222',
+        source: 'gradle_compile',
+        signature: 'e: native/X.kt:12:4 Unresolved reference foo',
+        severity: 'HIGH',
+        category: 'COMPILE',
+        finding_class: 'app_defect',
+        location: 'gradle.log:1',
+        message: 'Unresolved reference foo',
+      },
+      {
+        fingerprint: 'bbbb33334444',
+        source: 'gradle_build',
+        signature: '> Task :app:compileDebugKotlin FAILED',
+        severity: 'CRITICAL',
+        category: 'INFRA',
+        finding_class: 'infra_failure',
+        location: 'gradle.log:2',
+        message: '> Task :app:compileDebugKotlin FAILED',
+      },
+      {
+        fingerprint: 'cccc55556666',
+        source: 'gradle_build',
+        signature: 'FAILURE: Build failed with an exception.',
+        severity: 'CRITICAL',
+        category: 'INFRA',
+        finding_class: 'infra_failure',
+        location: 'gradle.log:3',
+        message: 'FAILURE: Build failed with an exception.',
+      },
+      {
+        fingerprint: 'dddd77778888',
+        source: 'gradle_build',
+        signature: 'GRADLE_INFRA_NETWORK:UnknownHostException',
+        severity: 'CRITICAL',
+        category: 'INFRA',
+        finding_class: 'infra_failure',
+        location: 'gradle.log:4',
+        message: 'Could not resolve dependency: UnknownHostException',
+      },
+    ];
+    const filtered = filterRedundantGradleSummaryBugs(rawBugs);
+    assert.equal(filtered.suppressedCount, 2);
+    assert.equal(filtered.bugs.length, 2);
+
+    const bugJsonPath = writeTempBugReport(tmpDir, { status: 'BUILD_OR_INFRA_FAILED', bugs: rawBugs });
+    const mock = createMockGitHub({ issues: [] });
+    const res = await syncBugsToGitHubIssues({
+      ...mock,
+      bugJsonPath,
+      jobLabel: 'Android App Debug APK Build',
+    });
+    assert.equal(res.created, 2);
+    assert.ok(mock.createdIssues.some((i) => i.body.includes('aaaa11112222')));
+    assert.ok(mock.createdIssues.some((i) => i.body.includes('dddd77778888')));
+    assert.ok(!mock.createdIssues.some((i) => i.body.includes('bbbb33334444')));
+    assert.ok(!mock.createdIssues.some((i) => i.body.includes('cccc55556666')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('historical open Issue #74 (API 26 run #50816074584, fingerprint 835dc367dd34) stays preserved against newer API 31/35 runs', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-sync-test-'));
+  try {
+    const issue74 = {
+      number: 74,
+      body: [
+        '<!-- cairn-bug-sig:835dc367dd34 -->',
+        '<!-- cairn-job-repro:android-matrix-api-26 -->',
+        '<!-- cairn-first-seen:historical|2026-12-21T14:05:38Z -->',
+        'Discovered by **Android Matrix (API 26)** in CI run [#50816074584](https://github.com/mobinis/Self-care-and-life-changing-v3/actions/runs/50816074584).',
+      ].join('\n'),
+    };
+    const api31Slug = slugifyJobLabel('Android 12 Instrumentation Suite (API 31 Standard)');
+    const preservation = evaluateHistoricalIssuePreservation({
+      issue: issue74,
+      comments: [
+        { body: `<!-- cairn-job-clean:${api31Slug} -->\n<!-- cairn-clean-count:${api31Slug}:5 -->` },
+      ],
+      currentJobSlug: api31Slug,
+      addingCleanNow: true,
+      minConsecutiveCleanRuns: 2,
+    });
+    assert.equal(preservation.preserveOpen, true);
+    assert.equal(preservation.eligibleForClose, false);
+    assert.deepEqual(preservation.unmatchedOwningLanes, ['android-matrix-api-26']);
+
+    const bugJsonPath = writeTempBugReport(tmpDir, { status: 'CLEAN', bugs: [] });
+    const mock = createMockGitHub({ issues: [issue74], commentsByIssue: { 74: [] } });
+    const syncRes = await syncBugsToGitHubIssues({
+      ...mock,
+      bugJsonPath,
+      jobLabel: 'Android 12 Instrumentation Suite (API 31 Standard)',
+      autoCloseResolved: true,
+      minConsecutiveCleanRuns: 1,
+    });
+    assert.equal(syncRes.closed, 0);
+    assert.equal(mock.updatedIssues.length, 0);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 
 

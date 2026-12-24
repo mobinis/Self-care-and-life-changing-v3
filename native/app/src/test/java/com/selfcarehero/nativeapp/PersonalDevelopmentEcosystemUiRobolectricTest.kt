@@ -1,8 +1,11 @@
 package com.selfcarehero.nativeapp
 
 import android.app.Application
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -60,6 +63,12 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         }
     }
 
+    private fun verticalLazyScrollable(): SemanticsMatcher {
+        return hasScrollToIndexAction() and SemanticsMatcher("Vertical scroll axis") { node ->
+            node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
+        }
+    }
+
     @Test
     fun growthLibrarySurfacesPersonalDevEcosystemWithoutChangingFourteenHubs() {
         assertEquals(14, GrowthHub.entries.size)
@@ -74,7 +83,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNode(hasScrollToNodeAction())
+        composeTestRule.onNode(verticalLazyScrollable())
             .performScrollToNode(hasText("Personal Development Ecosystem", substring = true))
         composeTestRule.onAllNodesWithText("Personal Development Ecosystem", substring = true)
             .onFirst()
@@ -98,7 +107,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         composeTestRule.onAllNodesWithText("Connected Transformation Studio", substring = true)
             .onFirst()
             .assertIsDisplayed()
-        composeTestRule.onNode(hasScrollToNodeAction())
+        composeTestRule.onNode(verticalLazyScrollable())
             .performScrollToNode(hasText("NOT medical advice", substring = true))
         composeTestRule.onAllNodesWithText("NOT medical advice", substring = true)
             .onFirst()
@@ -127,7 +136,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNode(hasScrollToNodeAction())
+        composeTestRule.onNode(verticalLazyScrollable())
             .performScrollToNode(hasText("My message from 10:00 AM has no reply yet at 3:00 PM.", substring = true))
         composeTestRule.onAllNodesWithText("My message from 10:00 AM has no reply yet at 3:00 PM.", substring = true)
             .onFirst()
@@ -141,7 +150,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         // Open Domain B defensive scenario and test valid alternative move
         vm.openLearningEcosystem(mode = "scenarios", scenarioId = "pds_social_pressure_defense")
         composeTestRule.waitForIdle()
-        composeTestRule.onNode(hasScrollToNodeAction())
+        composeTestRule.onNode(verticalLazyScrollable())
             .performScrollToNode(hasText("State a clear firm no immediately", substring = true))
         composeTestRule.onAllNodesWithText("State a clear firm no immediately", substring = true)
             .onFirst()
@@ -175,7 +184,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         // Path tab distinguishes Core vs Optional lessons
         composeTestRule.onNodeWithText("Path", substring = true).performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNode(hasScrollToNodeAction())
+        composeTestRule.onNode(verticalLazyScrollable())
             .performScrollToNode(hasText("Optional", substring = true))
         composeTestRule.onAllNodesWithText("Optional", substring = true)
             .onFirst()
@@ -191,7 +200,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         // Review tab displays non-empty Evidence pill label and honest uncertainty note
         composeTestRule.onNodeWithText("Review", substring = true).performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNode(hasScrollToNodeAction())
+        composeTestRule.onNode(verticalLazyScrollable())
             .performScrollToNode(hasText("Evidence", substring = true))
         composeTestRule.onAllNodesWithText("Evidence", substring = true)
             .onFirst()

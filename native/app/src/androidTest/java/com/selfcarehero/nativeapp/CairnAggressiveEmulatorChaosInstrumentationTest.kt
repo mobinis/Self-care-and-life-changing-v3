@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.domain.AlertItem
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.DirectAiProviderKind
 import com.selfcarehero.nativeapp.domain.JournalEntry
 import com.selfcarehero.nativeapp.domain.MediaValidationPolicy
@@ -119,6 +120,12 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
             // Must not throw ActivityNotFoundException or crash even on headless CI emulators
             composeRule.onNodeWithText("Choose icon").performScrollTo().performClick()
             composeRule.waitForIdle()
+            composeRule.waitUntilAtLeastOneExists(hasText("Choose icon"), timeoutMillis = 5_000L)
+            assertTrue(
+                "Encrypted Vault error dialog must not appear after icon picker click",
+                composeRule.onAllNodesWithText("Encrypted Vault Attention Needed").fetchSemanticsNodes().isEmpty()
+            )
+            assertTrue(composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isNotEmpty())
         }
     }
 
@@ -144,12 +151,13 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
     @Test
     fun heavyDatasetStressRendersHomePlanAndReflectWithoutOomOrAnr() {
         val repo = SanctuaryRepository(context)
+        val today = DateTimeUtils.todayStr()
         val heavyState = SeedDataFactory.createInitialState().copy(
             coins = 12_345,
             jr = (0 until 40).map { i ->
                 JournalEntry(
                     id = "heavy_j_$i",
-                    d = "2026-12-20",
+                    d = today,
                     m = (i % 5) + 1,
                     t = "Stress reflection #$i — testing scroll, encryption, and rendering under heavy load 🌱🔥",
                     g = listOf("stress", "qa")
@@ -167,7 +175,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
                 TimeBlockTask(
                     id = "heavy_tb_$i",
                     title = "Heavy Block #$i",
-                    date = "2026-12-20",
+                    date = today,
                     scheduledTime = "%02d:%02d".format(i % 24, (i * 10) % 60),
                     estimatedDurationMinutes = 25
                 )
@@ -176,13 +184,52 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
         runBlocking { repo.persistFullState(heavyState) }
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            composeRule.waitUntilExactlyOneExists(hasContentDescription("More Options"), timeoutMillis = 12_000L)
+            CairnUiTestDriver.assertOnHomeToday(composeRule, "Heavy dataset launch")
+
+            // Verify heavy time blocks render & scroll inside Plan -> Calendar and Time Blocking
             composeRule.onNodeWithContentDescription("Plan").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 8_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Goals, tasks & reviews"), timeoutMillis = 8_000L)
+            CairnUiTestDriver.requireClickText(composeRule, "Calendar")
+            assertTrue(
+                "Plan Calendar must render seeded 'Heavy Block #' items",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Heavy Block #", substring = true)
+            )
+            CairnUiTestDriver.requireClickText(composeRule, "Open Time Blocking")
+            composeRule.waitUntilAtLeastOneExists(hasText("Time Blocking"), timeoutMillis = 8_000L)
+            assertTrue(
+                "Time Blocking timeline must render seeded 'Heavy Block #' items",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Heavy Block #", substring = true)
+            )
+
+            // Verify heavy reminders render & scroll inside Reminders -> Alarms -> Quick Alerts
+            composeRule.onAllNodesWithContentDescription("Quick Add").onFirst().performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Quick Actions"), timeoutMillis = 6_000L)
+            CairnUiTestDriver.requireClickText(composeRule, "Reminders & Cues")
+            composeRule.waitUntilAtLeastOneExists(hasText("Alarms & Reminders"), timeoutMillis = 8_000L)
+            CairnUiTestDriver.requireClickTab(composeRule, "Alarms", substring = true)
+            CairnUiTestDriver.requireClickTab(composeRule, "Quick Alerts", substring = true)
+            assertTrue(
+                "Reminders Quick Alerts must render seeded 'Stress Reminder #' items",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Stress Reminder #", substring = true)
+            )
+
+            // Verify heavy journal entries render & scroll inside You -> Reflect & Journal -> Entries
             composeRule.onNodeWithContentDescription("You").performClick()
             CairnUiTestDriver.requireTextVisible(composeRule, "Reflect & Journal", timeoutMs = 8_000L)
+            CairnUiTestDriver.requireClickText(composeRule, "Open Reflect & Journal")
+            composeRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 8_000L)
+            CairnUiTestDriver.requireClickTab(composeRule, "Entries", substring = true)
+            assertTrue(
+                "Reflect Entries must render seeded 'Stress reflection #' items",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Stress reflection #", substring = true)
+            )
+
+            // Verify UI stays responsive on return to Home Today
             composeRule.onNodeWithContentDescription("Today").performClick()
-            composeRule.waitForIdle()
+            CairnUiTestDriver.assertOnHomeToday(composeRule, "Heavy dataset return to Today")
+            composeRule.onNodeWithContentDescription("More Options").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 6_000L)
+            CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
         }
     }
 

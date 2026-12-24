@@ -99,11 +99,7 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
             }
             ActivityScenario.launch<MainActivity>(intent).use {
                 CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = 10_000L)
-                composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 6_000L)
-                assertTrue(
-                    "Invalid/hostile route '$badRoute' must not trigger vault error overlay",
-                    composeRule.onAllNodes(hasText("Encrypted Vault Attention Needed")).fetchSemanticsNodes().isEmpty()
-                )
+                CairnUiTestDriver.assertOnHomeToday(composeRule, "Hostile route '$badRoute'")
             }
         }
     }
@@ -181,23 +177,24 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
     fun darkModeAndLightModeToggleStressAcrossMultipleRoutes() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             CairnUiTestDriver.waitForHomeChrome(composeRule)
-            // Switch to dark mode
-            if (composeRule.onAllNodesWithContentDescription("Switch to Dark Mode").fetchSemanticsNodes().isNotEmpty()) {
-                composeRule.onNodeWithContentDescription("Switch to Dark Mode").performClick()
-                composeRule.waitForIdle()
-            }
+            // Switch to dark mode explicitly (fail if button missing)
+            composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Dark Mode"), timeoutMillis = 8_000L)
+            composeRule.onNodeWithContentDescription("Switch to Dark Mode").performClick()
+            composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 6_000L)
+
             listOf("Plan", "Learn", "You", "Today").forEach { tab ->
                 composeRule.onNodeWithContentDescription(tab).performClick()
                 composeRule.waitForIdle()
+                composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 6_000L)
             }
             scenario.recreate()
             composeRule.waitForIdle()
-            // Switch back to light mode
-            if (composeRule.onAllNodesWithContentDescription("Switch to Light Mode").fetchSemanticsNodes().isNotEmpty()) {
-                composeRule.onNodeWithContentDescription("Switch to Light Mode").performClick()
-                composeRule.waitForIdle()
-            }
-            assertTrue(composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isNotEmpty())
+            composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 10_000L)
+
+            // Switch back to light mode and assert persistence toggle
+            composeRule.onNodeWithContentDescription("Switch to Light Mode").performClick()
+            composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Dark Mode"), timeoutMillis = 6_000L)
+            CairnUiTestDriver.assertOnHomeToday(composeRule, "Dark/light toggle completion")
         }
     }
 
@@ -319,11 +316,7 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
                 CairnUiTestDriver.routeIntent(context, uri)
             ).use {
                 CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = 10_000L)
-                composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 6_000L)
-                assertTrue(
-                    "Unknown/malformed plugin deep link '$uri' must fall back safely without vault error overlay",
-                    composeRule.onAllNodes(hasText("Encrypted Vault Attention Needed")).fetchSemanticsNodes().isEmpty()
-                )
+                CairnUiTestDriver.assertOnHomeToday(composeRule, "Plugin deep link '$uri'")
             }
         }
     }

@@ -105,7 +105,7 @@ data class QaControlSpec(
 )
 
 /**
- * Authoritative runtime contract for a SanctuaryRoute (16) or GrowthHub (14).
+ * Authoritative runtime contract for a SanctuaryRoute (14) or GrowthHub (14).
  * Checked against the real enums in unit tests and instrumentation suites.
  */
 @Serializable

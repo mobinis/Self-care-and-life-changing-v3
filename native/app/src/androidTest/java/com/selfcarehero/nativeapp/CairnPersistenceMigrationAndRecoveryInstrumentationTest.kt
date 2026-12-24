@@ -44,41 +44,43 @@ class CairnPersistenceMigrationAndRecoveryInstrumentationTest {
     fun roomIncrementalMigrations2To3_3To4_4To5_preserveVaultAndCreateIndexes() {
         val dbName = SyntheticQaHarness.uniqueDbName("instr_stepwise")
         context.deleteDatabase(dbName)
-        migrationHelper.createDatabase(dbName, 2).apply {
-            execSQL(
-                """
-                INSERT INTO state_vault (singletonKey, schemaVersion, updatedAtEpochMs, fullStateJson)
-                VALUES ('primary', 25, 1797595200000, '{"v":25,"coins":42}')
-                """.trimIndent()
-            )
-            close()
-        }
+        try {
+            migrationHelper.createDatabase(dbName, 2).use { db ->
+                db.execSQL(
+                    """
+                    INSERT INTO state_vault (singletonKey, schemaVersion, updatedAtEpochMs, fullStateJson)
+                    VALUES ('primary', 25, 1797595200000, '{"v":25,"coins":42}')
+                    """.trimIndent()
+                )
+            }
 
-        val v3 = migrationHelper.runMigrationsAndValidate(dbName, 3, true, AppDatabase.MIGRATION_2_3)
-        v3.query("SELECT name FROM sqlite_master WHERE type='table' AND name='alarm_instances'").use {
-            assertTrue(it.moveToFirst())
-        }
-        v3.close()
+            migrationHelper.runMigrationsAndValidate(dbName, 3, true, AppDatabase.MIGRATION_2_3).use { v3 ->
+                v3.query("SELECT name FROM sqlite_master WHERE type='table' AND name='alarm_instances'").use {
+                    assertTrue(it.moveToFirst())
+                }
+            }
 
-        val v4 = migrationHelper.runMigrationsAndValidate(dbName, 4, true, AppDatabase.MIGRATION_3_4)
-        v4.query("SELECT name FROM sqlite_master WHERE type='table' AND name='alarm_events'").use {
-            assertTrue(it.moveToFirst())
-        }
-        v4.close()
+            migrationHelper.runMigrationsAndValidate(dbName, 4, true, AppDatabase.MIGRATION_3_4).use { v4 ->
+                v4.query("SELECT name FROM sqlite_master WHERE type='table' AND name='alarm_events'").use {
+                    assertTrue(it.moveToFirst())
+                }
+            }
 
-        val v5 = migrationHelper.runMigrationsAndValidate(dbName, 5, true, AppDatabase.MIGRATION_4_5)
-        v5.query("SELECT fullStateJson FROM state_vault WHERE singletonKey='primary'").use {
-            assertTrue(it.moveToFirst())
-            assertEquals("""{"v":25,"coins":42}""", it.getString(0))
+            migrationHelper.runMigrationsAndValidate(dbName, 5, true, AppDatabase.MIGRATION_4_5).use { v5 ->
+                v5.query("SELECT fullStateJson FROM state_vault WHERE singletonKey='primary'").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("""{"v":25,"coins":42}""", it.getString(0))
+                }
+                v5.query("SELECT name FROM sqlite_master WHERE type='table' AND name='companion_stores'").use {
+                    assertTrue(it.moveToFirst())
+                }
+                v5.query("SELECT name FROM sqlite_master WHERE type='table' AND name='ecosystem_feed'").use {
+                    assertTrue(it.moveToFirst())
+                }
+            }
+        } finally {
+            context.deleteDatabase(dbName)
         }
-        v5.query("SELECT name FROM sqlite_master WHERE type='table' AND name='companion_stores'").use {
-            assertTrue(it.moveToFirst())
-        }
-        v5.query("SELECT name FROM sqlite_master WHERE type='table' AND name='ecosystem_feed'").use {
-            assertTrue(it.moveToFirst())
-        }
-        v5.close()
-        context.deleteDatabase(dbName)
     }
 
     @Test

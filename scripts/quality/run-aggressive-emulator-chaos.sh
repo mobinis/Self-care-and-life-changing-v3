@@ -6,7 +6,7 @@ set -uo pipefail
 # Key guarantees (replaces shallow pidof-only checks):
 # - Verifies real rendered UI destination, foreground package, non-blank content, and
 #   absence of OS crash/ANR dialogs via `uiautomator dump` + verify_uiautomator_screen.py.
-# - Captures screenshots for all 12 routes, key display states (font_scale 2.0, landscape,
+# - Captures screenshots for all 14 routes, key display states (font_scale 2.0, landscape,
 #   dark mode, post-process-death), and failures under <output_dir>/screenshots/.
 # - Never silently swallows required ADB command failures (`|| true`); records exact
 #   exit code, command, device/API metadata, sequence ID, and repro command.
@@ -94,9 +94,9 @@ write_coverage() {
   [ "$APK_INSTALLED" -eq 1 ] && apk_bool="true"
   local aborted_bool="false"
   [ "${INFRA_ABORTED:-0}" -ne 0 ] && aborted_bool="true"
-  local blocked_routes=$(( EXPECTED_ROUTES_COUNT - ROUTES_VISITED ))
+  local blocked_routes=$(( EXPECTED_ROUTES_COUNT - ROUTES_PASSED - ROUTES_FAILED ))
   [ "$blocked_routes" -lt 0 ] && blocked_routes=0
-  local blocked_hubs=$(( EXPECTED_HUBS_COUNT - HUBS_VISITED ))
+  local blocked_hubs=$(( EXPECTED_HUBS_COUNT - HUBS_PASSED - HUBS_FAILED ))
   [ "$blocked_hubs" -lt 0 ] && blocked_hubs=0
   cat > "$COVERAGE_FILE" <<EOF
 {
@@ -122,7 +122,8 @@ write_coverage() {
   "passed_steps": $PASS_COUNT,
   "failed_steps": $FAIL_COUNT,
   "infra_incidents": ${INFRA_INCIDENT_COUNT:-0},
-  "infra_aborted": $aborted_bool
+  "infra_aborted": $aborted_bool,
+  "complete": $([ "$INFRA_ABORTED" -eq 0 ] && [ "$APK_INSTALLED" -eq 1 ] && [ "$ROUTES_VISITED" -ge "$EXPECTED_ROUTES_COUNT" ] && [ "$HUBS_VISITED" -ge "$EXPECTED_HUBS_COUNT" ] && echo "true" || echo "false")
 }
 EOF
 }
@@ -173,6 +174,8 @@ json_escape() {
   s="${s//$'\t'/ }"
   printf '%s' "$s"
 }
+
+STEP_SLEEP_SEC="${STEP_SLEEP_SEC:-0.35}"
 
 write_meta() {
   local esc_model esc_rel esc_api esc_sha esc_ver esc_apk esc_cmd
@@ -380,11 +383,11 @@ verify_screen_state() {
     return 1
   fi
 
-  sleep 0.35
+  sleep "$STEP_SLEEP_SEC"
   local pid=""
   pid="$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')"
   if [ -z "$pid" ]; then
-    sleep 0.4
+    sleep "$STEP_SLEEP_SEC"
     pid="$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')"
   fi
 
@@ -568,10 +571,25 @@ echo "--- Installing debug APK for exploration suite (unconditional replace) ---
 if [ ! -f "$APP_APK" ]; then
   echo "ERROR: APK missing at $APP_APK" | tee -a "$SUMMARY_FILE"
   echo "apk_install|MISSING|Debug APK not found at $APP_APK" >> "$FAILURES_FILE"
+  INFRA_ABORTED=1
+  CHAOS_RC=1
   write_meta
+  write_coverage
   exit 1
 fi
 if ! run_checked_adb "apk_install" install -r -t -g "$APP_APK"; then
+  INFRA_ABORTED=1
+  CHAOS_RC=1
+  write_meta
+  write_coverage
+  exit 1
+fi
+PM_PATH_OUT="$(adb shell pm path "$PKG" 2>&1 | tr -d '\r')"
+PM_PATH_RC=$?
+if [ "$PM_PATH_RC" -ne 0 ] || ! printf '%s\n' "$PM_PATH_OUT" | grep -q '^package:'; then
+  record_failure "apk_install_verify" "INFRA_APK_NOT_INSTALLED" "pm path failed or missing package after install (rc=${PM_PATH_RC}, out='${PM_PATH_OUT}')" "0" "" "adb shell pm path $PKG"
+  INFRA_ABORTED=1
+  CHAOS_RC=1
   write_meta
   write_coverage
   exit 1
@@ -588,8 +606,12 @@ run_checked_adb "force_stop_initial" shell am force-stop "$PKG" || true
 run_checked_adb "gfxinfo_reset" shell dumpsys gfxinfo "$PKG" reset || true
 
 T0="$(now_ms)"
-if ! adb shell am start -W -n "$ACTIVITY" > "$OUT_DIR/launch-timing.txt" 2>&1; then
+if adb shell am start -W -n "$ACTIVITY" > "$OUT_DIR/launch-timing.txt" 2>&1; then
+  RC=0
+else
   RC=$?
+fi
+if [ "$RC" -ne 0 ]; then
   STEP_COUNT=$(( STEP_COUNT + 1 ))
   record_failure "cold_launch_cmd" "CMD_FAILED" "am start failed with rc=${RC}: $(head -c 220 "$OUT_DIR/launch-timing.txt" | tr '\n\r' '  ')" "$(( $(now_ms) - T0 ))" "" "adb shell am start -W -n $ACTIVITY"
 fi
@@ -610,10 +632,14 @@ for ROUTE in "${ROUTE_LIST[@]}"; do
   [ "$INFRA_ABORTED" -ne 0 ] && break
   T0="$(now_ms)"
   REPRO="adb shell am start -W -n $ACTIVITY --es extra_open_route $ROUTE"
-  run_checked_adb "launch_route:${ROUTE}" shell am start -W -n "$ACTIVITY" --es extra_open_route "$ROUTE" || true
-  ROUTES_VISITED=$(( ROUTES_VISITED + 1 ))
-  if verify_screen_state "route:${ROUTE}" "$T0" "$ROUTE" "" "1" "$REPRO"; then
-    ROUTES_PASSED=$(( ROUTES_PASSED + 1 ))
+  if run_checked_adb "launch_route:${ROUTE}" shell am start -W -n "$ACTIVITY" --es extra_open_route "$ROUTE"; then
+    if verify_screen_state "route:${ROUTE}" "$T0" "$ROUTE" "" "1" "$REPRO"; then
+      ROUTES_VISITED=$(( ROUTES_VISITED + 1 ))
+      ROUTES_PASSED=$(( ROUTES_PASSED + 1 ))
+    elif [ "$INFRA_ABORTED" -eq 0 ]; then
+      ROUTES_VISITED=$(( ROUTES_VISITED + 1 ))
+      ROUTES_FAILED=$(( ROUTES_FAILED + 1 ))
+    fi
   else
     ROUTES_FAILED=$(( ROUTES_FAILED + 1 ))
   fi
@@ -633,14 +659,18 @@ for HUB in "${HUB_LIST[@]}"; do
   [ "$INFRA_ABORTED" -ne 0 ] && break
   T0="$(now_ms)"
   REPRO="adb shell am start -W -n $ACTIVITY --es extra_open_route growth --es extra_open_hub $HUB"
-  run_checked_adb "launch_hub:${HUB}" shell am start -W -n "$ACTIVITY" --es extra_open_route "growth" --es extra_open_hub "$HUB" || true
   SHOT="0"
   case "$HUB" in
     life_atlas|body|mindmap|virtues) SHOT="1" ;;
   esac
-  HUBS_VISITED=$(( HUBS_VISITED + 1 ))
-  if verify_screen_state "hub:${HUB}" "$T0" "growth" "$HUB" "$SHOT" "$REPRO"; then
-    HUBS_PASSED=$(( HUBS_PASSED + 1 ))
+  if run_checked_adb "launch_hub:${HUB}" shell am start -W -n "$ACTIVITY" --es extra_open_route "growth" --es extra_open_hub "$HUB"; then
+    if verify_screen_state "hub:${HUB}" "$T0" "growth" "$HUB" "$SHOT" "$REPRO"; then
+      HUBS_VISITED=$(( HUBS_VISITED + 1 ))
+      HUBS_PASSED=$(( HUBS_PASSED + 1 ))
+    elif [ "$INFRA_ABORTED" -eq 0 ]; then
+      HUBS_VISITED=$(( HUBS_VISITED + 1 ))
+      HUBS_FAILED=$(( HUBS_FAILED + 1 ))
+    fi
   else
     HUBS_FAILED=$(( HUBS_FAILED + 1 ))
   fi
@@ -663,8 +693,12 @@ for PAYLOAD in \
   T0="$(now_ms)"
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   REPRO="adb shell \"am start -W -n $ACTIVITY --es extra_open_route $QUOTED_PAYLOAD\""
-  if ! adb shell "am start -W -n $ACTIVITY --es extra_open_route $QUOTED_PAYLOAD" >/dev/null 2>&1; then
+  if adb shell "am start -W -n $ACTIVITY --es extra_open_route $QUOTED_PAYLOAD" >/dev/null 2>&1; then
+    RC=0
+  else
     RC=$?
+  fi
+  if [ "$RC" -ne 0 ]; then
     STEP_COUNT=$(( STEP_COUNT + 1 ))
     record_failure "$LABEL" "CMD_FAILED" "am start failed with rc=${RC}" "$(( $(now_ms) - T0 ))" "" "$REPRO"
   else
@@ -871,11 +905,11 @@ if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$STATE_EXPLORER" ]; then
   python3 "$STATE_EXPLORER" --seed "$MONKEY_SEED" --max-steps 12 --route "today" --out-dir "$OUT_DIR" >> "$SUMMARY_FILE" 2>&1 || true
 fi
 
-if [ "$ROUTES_VISITED" -lt "$EXPECTED_ROUTES_COUNT" ] || [ "$HUBS_VISITED" -lt "$EXPECTED_HUBS_COUNT" ] || [ "$APK_INSTALLED" -ne 1 ]; then
-  echo "INCOMPLETE_COVERAGE: apk_installed=$APK_INSTALLED routes=$ROUTES_VISITED/$EXPECTED_ROUTES_COUNT hubs=$HUBS_VISITED/$EXPECTED_HUBS_COUNT" | tee -a "$SUMMARY_FILE"
+if [ "$ROUTES_VISITED" -lt "$EXPECTED_ROUTES_COUNT" ] || [ "$HUBS_VISITED" -lt "$EXPECTED_HUBS_COUNT" ] || [ "$APK_INSTALLED" -ne 1 ] || [ "$INFRA_ABORTED" -ne 0 ]; then
+  echo "INCOMPLETE_COVERAGE: apk_installed=$APK_INSTALLED routes=$ROUTES_VISITED/$EXPECTED_ROUTES_COUNT hubs=$HUBS_VISITED/$EXPECTED_HUBS_COUNT aborted=$INFRA_ABORTED" | tee -a "$SUMMARY_FILE"
   CHAOS_RC=1
 fi
 write_coverage
-echo "Chaos summary: steps=$STEP_COUNT passed=$PASS_COUNT failures=$FAIL_COUNT routes=$ROUTES_VISITED/$EXPECTED_ROUTES_COUNT(pass=$ROUTES_PASSED) hubs=$HUBS_VISITED/$EXPECTED_HUBS_COUNT(pass=$HUBS_PASSED) infra_incidents=$INFRA_INCIDENT_COUNT infra_recovered=$INFRA_RECOVERED_COUNT aborted=$INFRA_ABORTED rc=$CHAOS_RC" | tee -a "$SUMMARY_FILE"
+echo "Chaos summary: steps=$STEP_COUNT passed=$PASS_COUNT failures=$FAIL_COUNT routes=$ROUTES_VISITED/$EXPECTED_ROUTES_COUNT(pass=$ROUTES_PASSED,fail=$ROUTES_FAILED) hubs=$HUBS_VISITED/$EXPECTED_HUBS_COUNT(pass=$HUBS_PASSED,fail=$HUBS_FAILED) infra_incidents=$INFRA_INCIDENT_COUNT infra_recovered=$INFRA_RECOVERED_COUNT aborted=$INFRA_ABORTED rc=$CHAOS_RC" | tee -a "$SUMMARY_FILE"
 echo "Repro command: MONKEY_SEED=$MONKEY_SEED bash scripts/quality/run-aggressive-emulator-chaos.sh $OUT_DIR $MONKEY_EVENTS $APP_APK" | tee -a "$SUMMARY_FILE"
 exit "$CHAOS_RC"
