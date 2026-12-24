@@ -1,18 +1,24 @@
-name: Cairn Android Emulator QA Lab
+name: Cairn Visual QA Lab & Emulator CI
 
 on:
   workflow_dispatch:
     inputs:
       api_level:
-        description: "Android 12 target emulator API level (SM-M315F / One UI Core 4.1)"
+        description: "Primary emulator API level"
         required: false
         default: "31"
         type: choice
         options:
           - "31"
           - "34"
+          - "35"
       run_variations:
-        description: "Run Android 12 shuffled-order & large-font accessibility variation pass"
+        description: "Run shuffled-order & font-scale variation matrix"
+        required: false
+        default: true
+        type: boolean
+      run_nightly_apis:
+        description: "Also run API 34 & API 35 compatibility matrix"
         required: false
         default: true
         type: boolean
@@ -22,7 +28,7 @@ on:
         default: "2500"
         type: string
       debug_marker:
-        description: "Optional harmless visible debug-only build marker for provenance verification"
+        description: "Optional visible build marker for provenance verification"
         required: false
         default: ""
         type: string
@@ -35,19 +41,104 @@ on:
       - main
       - master
   schedule:
-    # Daily at 04:20 UTC on main (includes compatibility matrix)
+    # Daily at 04:20 UTC — runs full API 31 + API 34 + API 35 matrix
     - cron: "20 4 * * *"
 
 permissions:
   contents: read
   issues: write
+  pull-requests: write
+  pages: write
+  id-token: write
 
-# Cancel superseded PR commits only; never cancel in-flight main/scheduled/manual deep investigations.
+# Cancel stale PR commits only; preserve main/scheduled/manual full runs.
 concurrency:
-  group: cairn-emulator-qa-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('{0}-{1}-{2}', github.event_name, github.ref, github.run_id) }}
+  group: cairn-qa-lab-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('{0}-{1}-{2}', github.event_name, github.ref, github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  plan-and-guardrails:
+    name: Change-Impact Plan & AI Guardrails
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository (full diff history)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node 22, Bun 1.4.5 & verify bun.lock parity
+        uses: ./.github/actions/setup-cairn-bun
+
+      - name: Generate Change-Impact & Untested-New-Changes Plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p qa-lab-meta
+          BASE_REF=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_REF="${{ github.event.pull_request.base.sha }}"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            BASE_REF="${{ github.event.before }}"
+          fi
+          if [ -n "$BASE_REF" ]; then
+            git diff --name-only "$BASE_REF" HEAD > qa-lab-meta/changed-files.txt || true
+          else
+            : > qa-lab-meta/changed-files.txt
+          fi
+          python3 scripts/quality/change_impact_planner.py \
+            --base-ref "$BASE_REF" \
+            --head-ref HEAD \
+            --output-json qa-lab-meta/change-impact.json \
+            --output-md qa-lab-meta/change-impact.md
+          cat qa-lab-meta/change-impact.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run AI-Agent Limitation & Anti-Cheat Guardrails
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/quality/agent_guardrails.py \
+            --changed-files-file qa-lab-meta/changed-files.txt \
+            --output-json qa-lab-meta/guardrails.json \
+            --output-md qa-lab-meta/guardrails.md \
+            --strict
+          cat qa-lab-meta/guardrails.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run QA Lab v2 self-tests & Web Companion checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/verify_agent_skills.py
+          python3 native/scripts/check_kotlin_syntax.py native/app/src
+          python3 native/scripts/check_static_quality.py
+          python3 scripts/quality/validate-test-inventory.py
+          bash -n scripts/quality/*.sh native/scripts/*.sh
+          python3 scripts/quality/agent_guardrails.py --self-test
+          python3 scripts/quality/change_impact_planner.py --self-test
+          python3 scripts/quality/visual_qa_lab.py --self-test
+          python3 scripts/quality/qa_lab_report_builder.py --self-test
+          python3 scripts/quality/fetch_latest_qa_report.py --self-test
+          python3 scripts/quality/verify_apk_build_identity.py --self-test
+          python3 scripts/quality/generate-bug-report.py --self-test
+          python3 scripts/quality/verify_uiautomator_screen.py --self-test
+          python3 scripts/quality/state_aware_explorer.py --self-test
+          python3 scripts/quality/analyze_ui_layout_and_a11y.py --self-test
+          python3 scripts/quality/run-android-instrumentation-fast.py --self-test
+          bash scripts/quality/run-aggressive-emulator-chaos.test.sh
+          node --test scripts/quality/sync-bugs-to-github-issues.test.js scripts/quality/upsert-pr-comment.test.js
+          bun run lint
+          bun run test
+          bun run build
+
+      - name: Upload plan & guardrails JSON
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cairn-qa-meta-${{ github.run_id }}
+          path: qa-lab-meta/
+          if-no-files-found: warn
+          retention-days: 7
+
   build-app-apk:
     name: Build App Debug APK
     runs-on: ubuntu-latest
@@ -56,82 +147,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
+      - name: Set up JDK 17, Android SDK 36 & runner-aware Gradle memory
+        uses: ./.github/actions/setup-cairn-android
 
-      - name: Cache Android SDK 36
-        uses: actions/cache@v6
-        with:
-          path: ~/.android-sdk
-          key: ${{ runner.os }}-android-sdk-36-36.0.0-cmdline-11076708
-
-      - name: Configure Android SDK 36 (deterministic Google cmdline-tools)
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="$HOME/.android-sdk"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
-
-          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
-            echo "Downloading Android commandline-tools..."
-            curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-            rm -rf "$SDK_ROOT/cmdline-tools/latest"
-            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
-            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-            rm -f /tmp/cmdline-tools.zip
-          fi
-
-          export ANDROID_HOME="$SDK_ROOT"
-          export ANDROID_SDK_ROOT="$SDK_ROOT"
-          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
-
-          if [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/build-tools/36.0.0" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
-            set +o pipefail
-            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-            set -o pipefail
-            sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-          else
-            echo "Using cached Android SDK 36 & build-tools 36.0.0"
-          fi
-
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-cleanup: on-success
-
-      - name: Configure runner-aware Gradle & Kotlin JVM memory
-        shell: bash
-        run: |
-          set -euo pipefail
-          MEM_MB=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 7168)
-          GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
-          mkdir -p "$GRADLE_HOME_DIR"
-          if [ "$MEM_MB" -ge 12000 ]; then
-            GRADLE_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            KOTLIN_JVM_ARGS="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            echo "CAIRN_UNIT_TEST_MAX_HEAP=2048m" >> "$GITHUB_ENV"
-            echo "CAIRN_UNIT_TEST_MAX_FORKS=2" >> "$GITHUB_ENV"
-          else
-            GRADLE_JVM_ARGS="-Xmx2048m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            KOTLIN_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            echo "CAIRN_UNIT_TEST_MAX_HEAP=1536m" >> "$GITHUB_ENV"
-            echo "CAIRN_UNIT_TEST_MAX_FORKS=1" >> "$GITHUB_ENV"
-          fi
-          cat > "${GRADLE_HOME_DIR}/gradle.properties" <<EOF
-          org.gradle.jvmargs=${GRADLE_JVM_ARGS}
-          kotlin.daemon.jvmargs=${KOTLIN_JVM_ARGS}
-          EOF
-          echo "Detected runner RAM: ${MEM_MB} MB"
-
-      - name: Assemble debug app APK (independent of androidTest)
+      - name: Assemble debug app APK
         shell: bash
         env:
           CAIRN_GIT_COMMIT_SHA: ${{ github.sha }}
@@ -143,13 +162,9 @@ jobs:
           mkdir -p native/app/build/reports/cairn-app-build
           bash native/scripts/prune_legacy_files.sh
           cd native
-          chmod +x ./gradlew
           (
             ./gradlew :app:assembleDebug \
-              --no-daemon \
-              --max-workers=1 \
-              --console=plain \
-              --stacktrace 2>&1
+              --no-daemon --max-workers=1 --console=plain --stacktrace 2>&1
             echo $? > app/build/reports/cairn-app-build/gradle-app-build.rc
           ) | tee app/build/reports/cairn-app-build/gradle-app-build.log
           RC=$(cat app/build/reports/cairn-app-build/gradle-app-build.rc 2>/dev/null || echo "1")
@@ -178,13 +193,6 @@ jobs:
             --build-time-utc "${CAIRN_BUILD_TIME_UTC:-unknown}" \
             --debug-marker "${CAIRN_RESOLVED_MARKER:-}" \
             --artifact-kind "app-debug"
-          {
-            echo "### Built App Debug APK Identity"
-            echo "- Commit: \`${GITHUB_SHA}\`"
-            echo "- Run ID: \`${GITHUB_RUN_ID}\`"
-            echo "- SHA-256: \`$(awk '{print $1}' "${APK}.sha256")\`"
-            echo "- Marker: \`${CAIRN_RESOLVED_MARKER:-}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload app debug APK & identity manifest
         uses: actions/upload-artifact@v6
@@ -197,42 +205,6 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-      - name: Publish app APK build Bug Radar report on failure
-        if: failure()
-        shell: bash
-        run: |
-          GRADLE_RC=$(cat native/app/build/reports/cairn-app-build/gradle-app-build.rc 2>/dev/null || echo "1")
-          python3 scripts/quality/generate-bug-report.py \
-            --gradle-log native/app/build/reports/cairn-app-build/gradle-app-build.log \
-            --gradle-rc "$GRADLE_RC" \
-            --output-dir native/app/build/reports/cairn-app-build
-          if [ -f native/app/build/reports/cairn-app-build/BUG_LOG.md ]; then
-            cat native/app/build/reports/cairn-app-build/BUG_LOG.md >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Upload app APK build failure report
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: cairn-app-build-report-${{ github.run_id }}
-          path: native/app/build/reports/cairn-app-build/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Auto-log app APK build failures to GitHub Issues
-        if: failure() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const { syncBugsToGitHubIssues } = require('./scripts/quality/sync-bugs-to-github-issues.js');
-            await syncBugsToGitHubIssues({
-              github,
-              context,
-              core,
-              bugJsonPath: 'native/app/build/reports/cairn-app-build/bug-log.json',
-              jobLabel: 'Android App Debug APK Build',
-            });
-
   build-test-apk:
     name: Build Instrumentation Test APK
     runs-on: ubuntu-latest
@@ -241,78 +213,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
+      - name: Set up JDK 17, Android SDK 36 & runner-aware Gradle memory
+        uses: ./.github/actions/setup-cairn-android
 
-      - name: Cache Android SDK 36
-        uses: actions/cache@v6
-        with:
-          path: ~/.android-sdk
-          key: ${{ runner.os }}-android-sdk-36-36.0.0-cmdline-11076708
-
-      - name: Configure Android SDK 36 (deterministic Google cmdline-tools)
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="$HOME/.android-sdk"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
-
-          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
-            echo "Downloading Android commandline-tools..."
-            curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-            rm -rf "$SDK_ROOT/cmdline-tools/latest"
-            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
-            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-            rm -f /tmp/cmdline-tools.zip
-          fi
-
-          export ANDROID_HOME="$SDK_ROOT"
-          export ANDROID_SDK_ROOT="$SDK_ROOT"
-          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
-
-          if [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/build-tools/36.0.0" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
-            set +o pipefail
-            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-            set -o pipefail
-            sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-          else
-            echo "Using cached Android SDK 36 & build-tools 36.0.0"
-          fi
-
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-cleanup: on-success
-
-      - name: Configure runner-aware Gradle & Kotlin JVM memory
-        shell: bash
-        run: |
-          set -euo pipefail
-          MEM_MB=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 7168)
-          GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
-          mkdir -p "$GRADLE_HOME_DIR"
-          if [ "$MEM_MB" -ge 12000 ]; then
-            GRADLE_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            KOTLIN_JVM_ARGS="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-          else
-            GRADLE_JVM_ARGS="-Xmx2048m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            KOTLIN_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-          fi
-          cat > "${GRADLE_HOME_DIR}/gradle.properties" <<EOF
-          org.gradle.jvmargs=${GRADLE_JVM_ARGS}
-          kotlin.daemon.jvmargs=${KOTLIN_JVM_ARGS}
-          EOF
-          echo "Detected runner RAM: ${MEM_MB} MB"
-
-      - name: Assemble debug androidTest APK (independent of app exploration)
+      - name: Assemble debug androidTest APK
         shell: bash
         env:
           CAIRN_GIT_COMMIT_SHA: ${{ github.sha }}
@@ -324,13 +228,9 @@ jobs:
           mkdir -p native/app/build/reports/cairn-test-build
           bash native/scripts/prune_legacy_files.sh
           cd native
-          chmod +x ./gradlew
           (
             ./gradlew :app:assembleDebugAndroidTest \
-              --no-daemon \
-              --max-workers=1 \
-              --console=plain \
-              --stacktrace 2>&1
+              --no-daemon --max-workers=1 --console=plain --stacktrace 2>&1
             echo $? > app/build/reports/cairn-test-build/gradle-test-build.rc
           ) | tee app/build/reports/cairn-test-build/gradle-test-build.log
           RC=$(cat app/build/reports/cairn-test-build/gradle-test-build.rc 2>/dev/null || echo "1")
@@ -371,183 +271,27 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-      - name: Publish androidTest compile Bug Radar report on failure
-        if: failure()
-        shell: bash
-        run: |
-          GRADLE_RC=$(cat native/app/build/reports/cairn-test-build/gradle-test-build.rc 2>/dev/null || echo "1")
-          python3 scripts/quality/generate-bug-report.py \
-            --gradle-log native/app/build/reports/cairn-test-build/gradle-test-build.log \
-            --gradle-rc "$GRADLE_RC" \
-            --output-dir native/app/build/reports/cairn-test-build
-          if [ -f native/app/build/reports/cairn-test-build/BUG_LOG.md ]; then
-            cat native/app/build/reports/cairn-test-build/BUG_LOG.md >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Upload androidTest build failure report
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: cairn-test-build-report-${{ github.run_id }}
-          path: native/app/build/reports/cairn-test-build/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Auto-log androidTest build failures to GitHub Issues
-        if: failure() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const { syncBugsToGitHubIssues } = require('./scripts/quality/sync-bugs-to-github-issues.js');
-            await syncBugsToGitHubIssues({
-              github,
-              context,
-              core,
-              bugJsonPath: 'native/app/build/reports/cairn-test-build/bug-log.json',
-              jobLabel: 'Android Instrumentation Test APK Build',
-            });
-
-  web-companion:
-    name: Static QA & Web Companion Verification
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-
-      - name: Verify agent skills, Kotlin syntax, static QA, inventory & QA script self-tests
-        run: |
-          python3 .github/scripts/verify_agent_skills.py
-          python3 native/scripts/check_kotlin_syntax.py native/app/src
-          python3 native/scripts/check_static_quality.py
-          python3 scripts/quality/validate-test-inventory.py
-          bash -n scripts/quality/*.sh
-          python3 scripts/quality/run-android-instrumentation-fast.py --self-test
-          python3 scripts/quality/verify_apk_build_identity.py --self-test
-          python3 scripts/quality/generate-bug-report.py --self-test
-          python3 scripts/quality/verify_uiautomator_screen.py --self-test
-          python3 scripts/quality/state_aware_explorer.py --self-test
-          python3 scripts/quality/analyze_ui_layout_and_a11y.py --self-test
-          bash scripts/quality/run-aggressive-emulator-chaos.test.sh
-          node --check scripts/quality/sync-bugs-to-github-issues.js
-          node --test scripts/quality/sync-bugs-to-github-issues.test.js
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.5"
-
-      - name: Verify Web companion (install, lint, test, build)
-        run: |
-          bun install --frozen-lockfile
-          bun run lint
-          bun run test
-          bun run build
-
   android-static-and-jvm:
-    name: Android Static QA & JVM Verification
+    name: Android JVM Unit Tests, Coverage & Lint
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
+      - name: Set up JDK 17, Android SDK 36 & runner-aware Gradle memory
+        uses: ./.github/actions/setup-cairn-android
 
-      - name: Cache Android SDK 36
-        uses: actions/cache@v6
-        with:
-          path: ~/.android-sdk
-          key: ${{ runner.os }}-android-sdk-36-36.0.0-cmdline-11076708
-
-      - name: Configure Android SDK 36 (deterministic Google cmdline-tools)
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="$HOME/.android-sdk"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
-
-          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
-            echo "Downloading Android commandline-tools..."
-            curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-            rm -rf "$SDK_ROOT/cmdline-tools/latest"
-            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
-            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-            rm -f /tmp/cmdline-tools.zip
-          fi
-
-          export ANDROID_HOME="$SDK_ROOT"
-          export ANDROID_SDK_ROOT="$SDK_ROOT"
-          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
-
-          if [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/build-tools/36.0.0" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
-            set +o pipefail
-            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-            set -o pipefail
-            sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-          else
-            echo "Using cached Android SDK 36 & build-tools 36.0.0"
-          fi
-
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-cleanup: on-success
-
-      - name: Configure runner-aware Gradle & Kotlin JVM memory
-        shell: bash
-        run: |
-          set -euo pipefail
-          MEM_MB=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 7168)
-          GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
-          mkdir -p "$GRADLE_HOME_DIR"
-          if [ "$MEM_MB" -ge 12000 ]; then
-            GRADLE_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            KOTLIN_JVM_ARGS="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            echo "CAIRN_UNIT_TEST_MAX_HEAP=2048m" >> "$GITHUB_ENV"
-            echo "CAIRN_UNIT_TEST_MAX_FORKS=2" >> "$GITHUB_ENV"
-          else
-            GRADLE_JVM_ARGS="-Xmx2048m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            KOTLIN_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            echo "CAIRN_UNIT_TEST_MAX_HEAP=1536m" >> "$GITHUB_ENV"
-            echo "CAIRN_UNIT_TEST_MAX_FORKS=1" >> "$GITHUB_ENV"
-          fi
-          cat > "${GRADLE_HOME_DIR}/gradle.properties" <<EOF
-          org.gradle.jvmargs=${GRADLE_JVM_ARGS}
-          kotlin.daemon.jvmargs=${KOTLIN_JVM_ARGS}
-          EOF
-          echo "Detected runner RAM: ${MEM_MB} MB"
-
-      - name: Run JVM unit tests, JaCoCo coverage, Android Lint, and QA Report
-        id: jvm_gradle
+      - name: Run JVM unit tests, JaCoCo, Android Lint & cairnQaReport (--continue)
         shell: bash
         run: |
           set -uo pipefail
           mkdir -p native/app/build/reports/cairn-qa
           bash native/scripts/prune_legacy_files.sh
           cd native
-          chmod +x ./gradlew
           (
             ./gradlew :app:testDebugUnitTest :app:jacocoTestDebugUnitTestReport :app:lintDebug :app:cairnQaReport \
-              --continue \
-              --no-daemon \
-              --max-workers=1 \
-              --console=plain \
-              --stacktrace 2>&1
+              --continue --no-daemon --max-workers=1 --console=plain --stacktrace 2>&1
             echo $? > app/build/reports/cairn-qa/gradle-unit.rc
           ) | tee app/build/reports/cairn-qa/gradle-unit.log
           RC=$(cat app/build/reports/cairn-qa/gradle-unit.rc 2>/dev/null || echo "1")
@@ -559,7 +303,7 @@ jobs:
           fi
           exit "$RC"
 
-      - name: Publish JVM QA summary and deduplicated BUG_LOG.md (Bug Radar v3)
+      - name: Publish deduplicated Bug Radar report (collapses shared infra failures)
         if: always()
         shell: bash
         run: |
@@ -572,32 +316,11 @@ jobs:
             --require-tests
             --output-dir native/app/build/reports/cairn-qa
           )
-          if [ -n "$GRADLE_RC" ]; then
-            ARGS+=(--gradle-rc "$GRADLE_RC")
-          fi
+          [ -n "$GRADLE_RC" ] && ARGS+=(--gradle-rc "$GRADLE_RC")
           python3 scripts/quality/generate-bug-report.py "${ARGS[@]}"
-          if [ -f native/app/build/reports/cairn-qa/BUG_LOG.md ]; then
-            cat native/app/build/reports/cairn-qa/BUG_LOG.md >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f native/app/build/reports/cairn-qa/summary.md ]; then
-            cat native/app/build/reports/cairn-qa/summary.md >> "$GITHUB_STEP_SUMMARY"
-          fi
+          [ -f native/app/build/reports/cairn-qa/BUG_LOG.md ] && cat native/app/build/reports/cairn-qa/BUG_LOG.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Auto-log unique JVM QA failures to GitHub Issues
-        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const { syncBugsToGitHubIssues } = require('./scripts/quality/sync-bugs-to-github-issues.js');
-            await syncBugsToGitHubIssues({
-              github,
-              context,
-              core,
-              bugJsonPath: 'native/app/build/reports/cairn-qa/bug-log.json',
-              jobLabel: 'JVM Unit & Fuzz Suite',
-            });
-
-      - name: Upload JVM QA, JaCoCo, and Lint reports
+      - name: Upload JVM QA, JaCoCo & Lint reports
         if: always()
         uses: actions/upload-artifact@v6
         with:
@@ -610,8 +333,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  emulator-app-exploration:
-    name: Emulator App Exploration & Chaos (Android 12 API 31)
+  emulator-visual-exploration:
+    name: Visual QA Lab & Chaos Exploration (API 31)
     needs: [build-app-apk]
     if: needs.build-app-apk.result == 'success'
     runs-on: ubuntu-latest
@@ -631,43 +354,35 @@ jobs:
           name: cairn-app-debug-apk-${{ github.run_id }}
           path: prebuilt-app-apk
 
-      - name: Cache Android emulator system image (API 31)
+      - name: Cache Android emulator system image (API ${{ inputs.api_level || '31' }})
         uses: actions/cache@v6
         with:
-          path: /usr/local/lib/android/sdk/system-images/android-31
-          key: ${{ runner.os }}-emu-sysimg-google_apis-x86_64-api-31
+          path: /usr/local/lib/android/sdk/system-images/android-${{ inputs.api_level || '31' }}
+          key: ${{ runner.os }}-emu-sysimg-google_apis-x86_64-api-${{ inputs.api_level || '31' }}
 
-      - name: Enable KVM group permissions for hardware-accelerated emulator
+      - name: Enable KVM group permissions
         shell: bash
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules || true
           sudo udevadm trigger --name-match=kvm || true
-          ls -la /dev/kvm || echo "WARN: /dev/kvm not present on runner"
 
-      - name: Run real UI-verified Android 12 exploration & strict Monkey (canonical + shuffled seed)
+      - name: Run Visual QA Lab v2 & strict Monkey exploration (API ${{ inputs.api_level || '31' }})
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 31
+          api-level: ${{ inputs.api_level || 31 }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          avd-name: cairn-explore-api-31
+          avd-name: cairn-explore-api-${{ inputs.api_level || '31' }}
           disable-animations: true
           emulator-options: >-
-            -no-window
-            -gpu swiftshader_indirect
-            -noaudio
-            -no-boot-anim
-            -camera-back none
-            -camera-front none
-            -memory 3072
-            -cores 4
-            -no-metrics
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+            -camera-back none -camera-front none -memory 3072 -cores 4 -no-metrics
           script: |
             env SHUFFLE_ORDER=1 MONKEY_SEED=20261434 bash scripts/quality/run-cairn-emulator-exploration.sh native/app/build/reports/cairn-exploration "${{ inputs.monkey_events || '2500' }}" prebuilt-app-apk
 
-      - name: Publish App Exploration Bug Radar report
+      - name: Append exploration & Visual QA Lab summary
         if: always()
         shell: bash
         run: |
@@ -682,50 +397,24 @@ jobs:
             --require-exploration-steps \
             --require-route-coverage \
             --require-apk-installed \
-            --run-label "emulator-app-exploration-android12-api31" \
+            --run-label "emulator-visual-exploration-api${EMU_API}" \
             --monkey-log "$DIAG_DIR/monkey.txt" \
             --logcat-log "$DIAG_DIR/logcat.txt" \
             --output-dir "$DIAG_DIR"
-          if [ -f "$DIAG_DIR/chaos-summary.txt" ]; then
-            {
-              echo "### Android 12 (API 31) Exploration Summary"
-              echo '```text'
-              cat "$DIAG_DIR/chaos-summary.txt"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f "$DIAG_DIR/BUG_LOG.md" ]; then
-            cat "$DIAG_DIR/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f "$DIAG_DIR/LAYOUT_AND_A11Y.md" ]; then
-            cat "$DIAG_DIR/LAYOUT_AND_A11Y.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          [ -f "$DIAG_DIR/BUG_LOG.md" ] && cat "$DIAG_DIR/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
+          [ -f "$DIAG_DIR/LAYOUT_AND_A11Y.md" ] && cat "$DIAG_DIR/LAYOUT_AND_A11Y.md" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Auto-log unique App Exploration bugs to GitHub Issues
-        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const { syncBugsToGitHubIssues } = require('./scripts/quality/sync-bugs-to-github-issues.js');
-            await syncBugsToGitHubIssues({
-              github,
-              context,
-              core,
-              bugJsonPath: 'native/app/build/reports/cairn-exploration/bug-log.json',
-              jobLabel: "Android 12 Exploration & Chaos (API 31)",
-            });
-
-      - name: Upload exploration screenshots, UI dumps, logs & reports
+      - name: Upload exploration screenshots, HTML QA report & logs
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: cairn-emulator-exploration-api31-${{ github.run_id }}
+          name: cairn-emulator-exploration-${{ github.run_id }}
           path: native/app/build/reports/cairn-exploration/
           if-no-files-found: warn
           retention-days: 14
 
   instrumentation-smoke:
-    name: Emulator Instrumentation Tests (Android 12 API 31 · Standard)
+    name: Emulator Instrumentation Tests (API 31)
     needs: [build-app-apk, build-test-apk]
     if: needs.build-app-apk.result == 'success' && needs.build-test-apk.result == 'success'
     runs-on: ubuntu-latest
@@ -739,138 +428,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Download prebuilt app debug APK
-        uses: actions/download-artifact@v6
-        with:
-          name: cairn-app-debug-apk-${{ github.run_id }}
-          path: prebuilt-apks/app
-
-      - name: Download prebuilt androidTest APK
-        uses: actions/download-artifact@v6
-        with:
-          name: cairn-androidtest-apk-${{ github.run_id }}
-          path: prebuilt-apks/test
-
-      - name: Cache Android emulator system image (API 31)
-        uses: actions/cache@v6
-        with:
-          path: /usr/local/lib/android/sdk/system-images/android-31
-          key: ${{ runner.os }}-emu-sysimg-google_apis-x86_64-api-31
-
-      - name: Enable KVM group permissions for hardware-accelerated emulator
-        shell: bash
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules || true
-          sudo udevadm trigger --name-match=kvm || true
-          ls -la /dev/kvm || echo "WARN: /dev/kvm not present on runner"
-
-      - name: Run zero-Gradle ADB instrumentation suite (Android 12 · Standard)
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 31
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          avd-name: cairn-api-31
-          disable-animations: true
-          emulator-options: >-
-            -no-window
-            -gpu swiftshader_indirect
-            -noaudio
-            -no-boot-anim
-            -camera-back none
-            -camera-front none
-            -memory 3072
-            -cores 4
-            -no-metrics
-          script: bash scripts/quality/run-cairn-emulator-instrumentation.sh native/app/build/reports/cairn-emulator native/app/build/outputs/androidTest-results/connected prebuilt-apks/app prebuilt-apks/test 900
-
-      - name: Summarize instrumentation tests, timings & BUG_LOG.md (Bug Radar v3)
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          DIAG_DIR="native/app/build/reports/cairn-emulator"
-          XML_DIR="native/app/build/outputs/androidTest-results/connected"
-          mkdir -p "$DIAG_DIR" "$XML_DIR"
-          python3 scripts/quality/generate-bug-report.py \
-            --android-xml-dir "$XML_DIR" \
-            --logcat-log "$DIAG_DIR/logcat.txt" \
-            --timings-json "$DIAG_DIR/test-timings.json" \
-            --require-tests \
-            --output-dir "$DIAG_DIR"
-          if [ -f "$DIAG_DIR/BUG_LOG.md" ]; then
-            cat "$DIAG_DIR/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f "$DIAG_DIR/test-timings.md" ]; then
-            cat "$DIAG_DIR/test-timings.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          set +e
-          python3 native/scripts/summarize_android_tests.py \
-            --results-dir "$XML_DIR" \
-            --android-test-src native/app/src/androidTest/java \
-            --output-dir "$DIAG_DIR" \
-            --min-tests 80 \
-            --require-all-discovered
-          SUM_RC=$?
-          set -e
-          if [ -f "$DIAG_DIR/instrumentation-summary.md" ]; then
-            cat "$DIAG_DIR/instrumentation-summary.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          exit "$SUM_RC"
-
-      - name: Auto-log unique Instrumentation/Logcat bugs to GitHub Issues
-        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const { syncBugsToGitHubIssues } = require('./scripts/quality/sync-bugs-to-github-issues.js');
-            await syncBugsToGitHubIssues({
-              github,
-              context,
-              core,
-              bugJsonPath: 'native/app/build/reports/cairn-emulator/bug-log.json',
-              jobLabel: "Android 12 Instrumentation Suite (API 31 Standard)",
-            });
-
-      - name: Upload instrumentation reports, timings, and emulator evidence
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: cairn-emulator-smoke-api31-${{ github.run_id }}
-          path: |
-            native/app/build/outputs/androidTest-results/
-            native/app/build/reports/cairn-emulator/
-          if-no-files-found: warn
-          retention-days: 14
-
-  instrumentation-matrix:
-    name: Android 12 Shuffled Order & Large-Font Variation (${{ matrix.variation_id }})
-    needs: [build-app-apk, build-test-apk]
-    if: needs.build-app-apk.result == 'success' && needs.build-test-apk.result == 'success' && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_variations != false))
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - variation_id: "shuffled-font16"
-            shuffle_seed: "20261434"
-            font_scale: "1.6"
-          - variation_id: "shuffled-compact085"
-            shuffle_seed: "20261485"
-            font_scale: "0.85"
-    env:
-      EMU_API: "31"
-      EXPECTED_COMMIT_SHA: ${{ github.sha }}
-      EXPECTED_RUN_ID: ${{ github.run_id }}
-      EXPECTED_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Download prebuilt app debug APK
+      - name: Download prebuilt APKs
         uses: actions/download-artifact@v6
         with:
           name: cairn-app-debug-apk-${{ github.run_id }}
@@ -895,33 +453,129 @@ jobs:
           sudo udevadm control --reload-rules || true
           sudo udevadm trigger --name-match=kvm || true
 
-      - name: Run zero-Gradle Android 12 variation suite & capture diagnostics
+      - name: Run zero-Gradle ADB instrumentation suite (API 31)
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 31
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          avd-name: cairn-api31-${{ matrix.variation_id }}
+          avd-name: cairn-api-31
           disable-animations: true
           emulator-options: >-
-            -no-window
-            -gpu swiftshader_indirect
-            -noaudio
-            -no-boot-anim
-            -camera-back none
-            -camera-front none
-            -memory 3072
-            -cores 4
-            -no-metrics
-          script: bash scripts/quality/run-cairn-emulator-instrumentation.sh "native/app/build/reports/cairn-emulator-${{ matrix.variation_id }}" native/app/build/outputs/androidTest-results/connected prebuilt-apks/app prebuilt-apks/test 1200 "${{ matrix.shuffle_seed }}" "${{ matrix.font_scale }}"
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+            -camera-back none -camera-front none -memory 3072 -cores 4 -no-metrics
+          script: bash scripts/quality/run-cairn-emulator-instrumentation.sh native/app/build/reports/cairn-emulator native/app/build/outputs/androidTest-results/connected prebuilt-apks/app prebuilt-apks/test 900
 
-      - name: Summarize variation instrumentation run & timings
+      - name: Summarize instrumentation results & timings
         if: always()
         shell: bash
         run: |
           set -euo pipefail
-          DIAG_DIR="native/app/build/reports/cairn-emulator-${{ matrix.variation_id }}"
+          DIAG_DIR="native/app/build/reports/cairn-emulator"
+          XML_DIR="native/app/build/outputs/androidTest-results/connected"
+          mkdir -p "$DIAG_DIR" "$XML_DIR"
+          python3 scripts/quality/generate-bug-report.py \
+            --android-xml-dir "$XML_DIR" \
+            --logcat-log "$DIAG_DIR/logcat.txt" \
+            --timings-json "$DIAG_DIR/test-timings.json" \
+            --require-tests \
+            --output-dir "$DIAG_DIR"
+          [ -f "$DIAG_DIR/BUG_LOG.md" ] && cat "$DIAG_DIR/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
+          [ -f "$DIAG_DIR/test-timings.md" ] && cat "$DIAG_DIR/test-timings.md" >> "$GITHUB_STEP_SUMMARY"
+          set +e
+          python3 native/scripts/summarize_android_tests.py \
+            --results-dir "$XML_DIR" \
+            --android-test-src native/app/src/androidTest/java \
+            --output-dir "$DIAG_DIR" \
+            --min-tests 80 \
+            --require-all-discovered
+          SUM_RC=$?
+          set -e
+          [ -f "$DIAG_DIR/instrumentation-summary.md" ] && cat "$DIAG_DIR/instrumentation-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$SUM_RC"
+
+      - name: Upload instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cairn-emulator-smoke-api31-${{ github.run_id }}
+          path: |
+            native/app/build/outputs/androidTest-results/
+            native/app/build/reports/cairn-emulator/
+          if-no-files-found: warn
+          retention-days: 14
+
+  instrumentation-nightly-matrix:
+    name: Nightly Compatibility Matrix (API ${{ matrix.api_level }} · font ${{ matrix.font_scale }})
+    needs: [build-app-apk, build-test-apk]
+    if: needs.build-app-apk.result == 'success' && needs.build-test-apk.result == 'success' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_nightly_apis != false))
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api_level: "34"
+            shuffle_seed: "20261434"
+            font_scale: "1.6"
+          - api_level: "35"
+            shuffle_seed: "20261485"
+            font_scale: "0.85"
+    env:
+      EMU_API: ${{ matrix.api_level }}
+      EXPECTED_COMMIT_SHA: ${{ github.sha }}
+      EXPECTED_RUN_ID: ${{ github.run_id }}
+      EXPECTED_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Download prebuilt APKs
+        uses: actions/download-artifact@v6
+        with:
+          name: cairn-app-debug-apk-${{ github.run_id }}
+          path: prebuilt-apks/app
+
+      - name: Download prebuilt androidTest APK
+        uses: actions/download-artifact@v6
+        with:
+          name: cairn-androidtest-apk-${{ github.run_id }}
+          path: prebuilt-apks/test
+
+      - name: Cache Android emulator system image (API ${{ matrix.api_level }})
+        uses: actions/cache@v6
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-${{ matrix.api_level }}
+          key: ${{ runner.os }}-emu-sysimg-google_apis-x86_64-api-${{ matrix.api_level }}
+
+      - name: Enable KVM group permissions
+        shell: bash
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules || true
+          sudo udevadm trigger --name-match=kvm || true
+
+      - name: Run zero-Gradle ADB suite (API ${{ matrix.api_level }})
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          avd-name: cairn-api-${{ matrix.api_level }}
+          disable-animations: true
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+            -camera-back none -camera-front none -memory 3072 -cores 4 -no-metrics
+          script: bash scripts/quality/run-cairn-emulator-instrumentation.sh "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}" native/app/build/outputs/androidTest-results/connected prebuilt-apks/app prebuilt-apks/test 1200 "${{ matrix.shuffle_seed }}" "${{ matrix.font_scale }}"
+
+      - name: Summarize API ${{ matrix.api_level }} results
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIAG_DIR="native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}"
           XML_DIR="native/app/build/outputs/androidTest-results/connected"
           mkdir -p "$DIAG_DIR" "$XML_DIR"
           python3 scripts/quality/generate-bug-report.py \
@@ -939,115 +593,248 @@ jobs:
             --require-all-discovered
           SUM_RC=$?
           set -e
-          if [ -f "$DIAG_DIR/BUG_LOG.md" ]; then
-            cat "$DIAG_DIR/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f "$DIAG_DIR/test-timings.md" ]; then
-            cat "$DIAG_DIR/test-timings.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f "$DIAG_DIR/instrumentation-summary.md" ]; then
-            cat "$DIAG_DIR/instrumentation-summary.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          [ -f "$DIAG_DIR/BUG_LOG.md" ] && cat "$DIAG_DIR/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
+          [ -f "$DIAG_DIR/instrumentation-summary.md" ] && cat "$DIAG_DIR/instrumentation-summary.md" >> "$GITHUB_STEP_SUMMARY"
           exit "$SUM_RC"
 
-      - name: Auto-log unique Variation bugs to GitHub Issues
-        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      - name: Upload API ${{ matrix.api_level }} reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cairn-emulator-api${{ matrix.api_level }}-${{ github.run_id }}
+          path: |
+            native/app/build/outputs/androidTest-results/
+            native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish-qa-lab:
+    name: Publish HTML QA Lab, Sticky PR Comment & Quality Gate
+    needs:
+      - plan-and-guardrails
+      - build-app-apk
+      - build-test-apk
+      - android-static-and-jvm
+      - emulator-visual-exploration
+      - instrumentation-smoke
+      - instrumentation-nightly-matrix
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      pages_uploaded: ${{ steps.upload-pages.outputs.uploaded }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Download all QA Lab artifacts (best effort)
+        uses: actions/download-artifact@v6
+        with:
+          path: collected-artifacts
+
+      - name: Build unified HTML QA Lab report, machine-readable latest JSON & PR comment
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site/qa-lab
+          cp -r docs/site/* _site/ 2>/dev/null || true
+
+          find_first() {
+            local dir="$1"
+            local name="$2"
+            if [ -d "$dir" ]; then
+              find "$dir" -type f -name "$name" 2>/dev/null | sort | head -n1 || true
+            fi
+          }
+
+          META_DIR="collected-artifacts/cairn-qa-meta-${{ github.run_id }}"
+          EXP_DIR="collected-artifacts/cairn-emulator-exploration-${{ github.run_id }}"
+          JVM_ROOT="collected-artifacts/cairn-static-unit-qa-${{ github.run_id }}"
+          SMK_ROOT="collected-artifacts/cairn-emulator-smoke-api31-${{ github.run_id }}"
+
+          GUARDRAILS_JSON="$(find_first "$META_DIR" "guardrails.json")"
+          IMPACT_JSON="$(find_first "$META_DIR" "change-impact.json")"
+          VISUAL_JSON="$(find_first "$EXP_DIR" "visual-qa-report.json")"
+          SMK_BUG_JSON="$(find_first "$SMK_ROOT" "bug-log.json")"
+          EXP_BUG_JSON="$(find_first "$EXP_DIR" "bug-log.json")"
+          JVM_BUG_JSON="$(find_first "$JVM_ROOT" "bug-log.json")"
+
+          BUG_JSON=""
+          if [ -n "$SMK_BUG_JSON" ]; then BUG_JSON="$SMK_BUG_JSON"
+          elif [ -n "$EXP_BUG_JSON" ]; then BUG_JSON="$EXP_BUG_JSON"
+          elif [ -n "$JVM_BUG_JSON" ]; then BUG_JSON="$JVM_BUG_JSON"
+          fi
+
+          # Export resolved paths for the umbrella infra issue sync step.
+          {
+            echo "CAIRN_JVM_BUG_JSON=$JVM_BUG_JSON"
+            echo "CAIRN_SMK_BUG_JSON=$SMK_BUG_JSON"
+            echo "CAIRN_EXP_BUG_JSON=$EXP_BUG_JSON"
+          } >> "$GITHUB_ENV"
+
+          SHOTS_DIR=""
+          if [ -d "$EXP_DIR" ]; then
+            SHOTS_DIR="$(find "$EXP_DIR" -type d -name "screenshots" 2>/dev/null | sort | head -n1 || true)"
+          fi
+          if [ -n "$SHOTS_DIR" ] && [ -d "$SHOTS_DIR" ]; then
+            cp -r "$SHOTS_DIR" _site/qa-lab/screenshots
+          fi
+
+          PAGES_BASE="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/qa-lab"
+          BUILDER_ARGS=(
+            --run-label "ci-${{ github.run_id }}-${{ github.sha }}"
+            --artifact-url "${PAGES_BASE}/qa-lab-report.html (run #${{ github.run_id }})"
+            --output-html _site/qa-lab/qa-lab-report.html
+            --output-pr-comment _site/qa-lab/pr-comment.md
+          )
+          [ -n "$GUARDRAILS_JSON" ] && BUILDER_ARGS+=(--guardrails-json "$GUARDRAILS_JSON")
+          [ -n "$IMPACT_JSON" ] && BUILDER_ARGS+=(--change-impact-json "$IMPACT_JSON")
+          [ -n "$BUG_JSON" ] && BUILDER_ARGS+=(--bug-log-json "$BUG_JSON")
+          [ -n "$VISUAL_JSON" ] && BUILDER_ARGS+=(--visual-qa-json "$VISUAL_JSON")
+
+          python3 scripts/quality/qa_lab_report_builder.py "${BUILDER_ARGS[@]}"
+          cp _site/qa-lab/qa-lab-report.html _site/qa-lab/index.html
+
+          # Machine-readable bundle so AI agents & devs can auto-pull via fetch_latest_qa_report.py
+          python3 - "$GUARDRAILS_JSON" "$IMPACT_JSON" "$VISUAL_JSON" "$BUG_JSON" "$GITHUB_SHA" "$GITHUB_RUN_ID" <<'PYEOF'
+          import json, sys
+          from pathlib import Path
+          guard_p, impact_p, visual_p, bug_p, sha, run_id = sys.argv[1:7]
+          def load(p):
+              if not p:
+                  return {}
+              pp = Path(p)
+              if pp.is_file():
+                  try:
+                      return json.loads(pp.read_text(encoding="utf-8", errors="replace"))
+                  except Exception:
+                      pass
+              return {}
+          bundle = {
+              "schema_version": 2,
+              "run_label": f"ci-{run_id}-{sha[:8]}",
+              "commit_sha": sha,
+              "run_id": run_id,
+              "guardrails": load(guard_p),
+              "change_impact": load(impact_p),
+              "bug_log": load(bug_p),
+              "visual": load(visual_p),
+          }
+          Path("_site/qa-lab/qa-lab-latest.json").write_text(json.dumps(bundle, indent=2) + "\n", encoding="utf-8")
+          PYEOF
+
+          cat _site/qa-lab/pr-comment.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload unified QA Lab HTML & JSON artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: cairn-qa-lab-html-${{ github.run_id }}
+          path: _site/qa-lab/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Update single sticky PR comment (replaces issue flooding)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { upsertStickyPrComment } = require('./scripts/quality/upsert-pr-comment.js');
+            await upsertStickyPrComment({
+              github,
+              context,
+              core,
+              commentPath: '_site/qa-lab/pr-comment.md',
+            });
+
+      - name: Sync at most 1 umbrella INFRA issue (no app-defect issue flood)
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@v8
         with:
           script: |
             const { syncBugsToGitHubIssues } = require('./scripts/quality/sync-bugs-to-github-issues.js');
-            await syncBugsToGitHubIssues({
-              github,
-              context,
-              core,
-              bugJsonPath: "native/app/build/reports/cairn-emulator-${{ matrix.variation_id }}/bug-log.json",
-              jobLabel: "Android 12 Variation (${{ matrix.variation_id }})",
-            });
+            const fs = require('node:fs');
+            const bugPaths = [
+              process.env.CAIRN_JVM_BUG_JSON,
+              process.env.CAIRN_SMK_BUG_JSON,
+              process.env.CAIRN_EXP_BUG_JSON,
+            ].filter(Boolean);
+            for (const p of bugPaths) {
+              if (!fs.existsSync(p)) continue;
+              await syncBugsToGitHubIssues({
+                github,
+                context,
+                core,
+                bugJsonPath: p,
+                jobLabel: 'Cairn QA Lab v2',
+                onlyUmbrellaInfra: true,
+                maxNewIssuesPerRun: 1,
+              });
+            }
 
-      - name: Upload variation artifacts
-        if: always()
-        uses: actions/upload-artifact@v6
+      - name: Configure GitHub Pages (main / nightly / dispatch only)
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact (main / nightly / dispatch only)
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
         with:
-          name: cairn-emulator-${{ matrix.variation_id }}-${{ github.run_id }}
-          path: |
-            native/app/build/outputs/androidTest-results/
-            native/app/build/reports/cairn-emulator-${{ matrix.variation_id }}/
-          if-no-files-found: warn
-          retention-days: 14
+          path: _site
 
-  qa-quality-gate:
-    name: Final Honest Quality Gate
-    needs:
-      - build-app-apk
-      - build-test-apk
-      - web-companion
-      - android-static-and-jvm
-      - emulator-app-exploration
-      - instrumentation-smoke
-      - instrumentation-matrix
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Enforce truthful per-lane quality gate
+      - name: Record Pages artifact upload status
+        id: upload-pages
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: echo "uploaded=true" >> "$GITHUB_OUTPUT"
+
+      - name: Enforce truthful quality gate
         shell: bash
         env:
+          R_PLAN: ${{ needs.plan-and-guardrails.result }}
           R_APP: ${{ needs.build-app-apk.result }}
           R_TEST: ${{ needs.build-test-apk.result }}
-          R_WEB: ${{ needs.web-companion.result }}
           R_JVM: ${{ needs.android-static-and-jvm.result }}
-          R_EXPLORE: ${{ needs.emulator-app-exploration.result }}
-          R_SMOKE: ${{ needs.instrumentation-smoke.result }}
-          R_MATRIX: ${{ needs.instrumentation-matrix.result }}
+          R_EXP: ${{ needs.emulator-visual-exploration.result }}
+          R_SMK: ${{ needs.instrumentation-smoke.result }}
+          R_NIGHTLY: ${{ needs.instrumentation-nightly-matrix.result }}
           EVENT_NAME: ${{ github.event_name }}
-          RUN_VARIATIONS: ${{ inputs.run_variations }}
         run: |
           set -euo pipefail
-          EXPECT_MATRIX="false"
-          if [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "pull_request" ] || [ "$EVENT_NAME" = "schedule" ] || [ "$RUN_VARIATIONS" = "true" ]; then
-            EXPECT_MATRIX="true"
-          fi
-
-          {
-            echo "## Cairn Android 12 (API 31) Emulator QA Lab — Truthful Lane Summary"
-            echo ""
-            echo "| Lane | Result | Required |"
-            echo "|---|---|---|"
-            echo "| build-app-apk | \`$R_APP\` | YES |"
-            echo "| build-test-apk | \`$R_TEST\` | YES |"
-            echo "| web-companion | \`$R_WEB\` | YES |"
-            echo "| android-static-and-jvm | \`$R_JVM\` | YES |"
-            echo "| emulator-app-exploration (API 31 shuffled) | \`$R_EXPLORE\` | YES |"
-            echo "| instrumentation-smoke (API 31 standard) | \`$R_SMOKE\` | YES |"
-            echo "| instrumentation-variations (API 31 shuffled + font scale 1.6 / 0.85) | \`$R_MATRIX\` | $EXPECT_MATRIX |"
-            echo ""
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          cat "$GITHUB_STEP_SUMMARY"
-
           FAILED=0
           for pair in \
+            "plan-and-guardrails:$R_PLAN" \
             "build-app-apk:$R_APP" \
             "build-test-apk:$R_TEST" \
-            "web-companion:$R_WEB" \
             "android-static-and-jvm:$R_JVM" \
-            "emulator-app-exploration:$R_EXPLORE" \
-            "instrumentation-smoke:$R_SMOKE"; do
+            "emulator-visual-exploration:$R_EXP" \
+            "instrumentation-smoke:$R_SMK"; do
             NAME="${pair%%:*}"
             VAL="${pair#*:}"
             if [ "$VAL" != "success" ]; then
-              echo "GATE FAIL: Required lane '$NAME' finished with '$VAL' (expected 'success')."
+              echo "GATE FAIL: Required lane '$NAME' finished with '$VAL'."
               FAILED=1
             fi
           done
-
-          if [ "$EXPECT_MATRIX" = "true" ] && [ "$R_MATRIX" != "success" ]; then
-            echo "GATE FAIL: Expected Android 12 variation lane 'instrumentation-matrix' finished with '$R_MATRIX'."
+          if [ "$EVENT_NAME" = "schedule" ] && [ "$R_NIGHTLY" != "success" ]; then
+            echo "GATE FAIL: Nightly API 34/35 matrix finished with '$R_NIGHTLY'."
             FAILED=1
           fi
+          exit "$FAILED"
 
-          if [ "$FAILED" -ne 0 ]; then
-            echo "Overall QA Gate: FAILED — refusing to report green when any required lane failed, was skipped, or was cancelled."
-            exit 1
-          fi
-          echo "Overall QA Gate: PASSED — all required Android 12 lanes succeeded."
+  deploy-pages-qa-lab:
+    name: Deploy HTML QA Lab & latest JSON to GitHub Pages
+    needs: [publish-qa-lab]
+    if: always() && github.event_name != 'pull_request' && needs.publish-qa-lab.outputs.pages_uploaded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy QA Lab bundle to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+

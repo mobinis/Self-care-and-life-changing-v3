@@ -84,44 +84,63 @@ case "$ARGS" in
   shell\ uiautomator\ dump\ *)
     exit 0
     ;;
-  pull\ *)
-    DEST="$3"
-    cat > "$DEST" <<'XML'
+  pull\ *|shell\ cat\ /data/local/tmp/cairn-explore.xml)
+    XML_OUT=$(cat <<'XML'
 <hierarchy rotation="0">
-  <node package="io.github.mobinis.cairn" text="Cairn" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Small stones, steady days." content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Plan" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Time Blocking" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Learn" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="You" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Whole-Life Domains" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Insights" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Reflect &amp; Journal" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Urge Surfing" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Settings" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Alarms &amp; Reminders" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Plugins &amp; Builder" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Visual Builder" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Plugin Runner" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Life Systems" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Things I Learned" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Roadmap" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Mind Map" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Calisthenics &amp; Body" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Transformation Studio" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Progression Lab" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Feynman Recall" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Library" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Explorations" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Compounding" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Franklin Virtues" content-desc="" />
-  <node package="io.github.mobinis.cairn" text="Life Atlas" content-desc="" />
+  <node package="io.github.mobinis.cairn" text="Cairn" content-desc="" clickable="true" enabled="true" bounds="[40,140][440,280]" />
+  <node package="io.github.mobinis.cairn" text="Small stones, steady days." content-desc="" clickable="false" enabled="true" bounds="[40,290][640,350]" />
+  <node package="io.github.mobinis.cairn" text="Plan" content-desc="" clickable="false" enabled="true" bounds="[40,360][240,420]" />
+  <node package="io.github.mobinis.cairn" text="Time Blocking" content-desc="" clickable="false" enabled="true" bounds="[40,430][360,490]" />
+  <node package="io.github.mobinis.cairn" text="Learn" content-desc="" clickable="false" enabled="true" bounds="[40,500][240,560]" />
+  <node package="io.github.mobinis.cairn" text="You" content-desc="" clickable="false" enabled="true" bounds="[40,570][240,630]" />
+  <node package="io.github.mobinis.cairn" text="Whole-Life Domains" content-desc="" clickable="false" enabled="true" bounds="[40,640][460,700]" />
+  <node package="io.github.mobinis.cairn" text="Insights" content-desc="" clickable="false" enabled="true" bounds="[40,710][320,770]" />
+  <node package="io.github.mobinis.cairn" text="Reflect &amp; Journal" content-desc="" clickable="false" enabled="true" bounds="[40,780][460,840]" />
+  <node package="io.github.mobinis.cairn" text="Urge Surfing" content-desc="" clickable="false" enabled="true" bounds="[40,850][360,910]" />
+  <node package="io.github.mobinis.cairn" text="Settings" content-desc="" clickable="false" enabled="true" bounds="[40,920][320,980]" />
+  <node package="io.github.mobinis.cairn" text="Alarms &amp; Reminders" content-desc="" clickable="false" enabled="true" bounds="[40,990][460,1050]" />
+  <node package="io.github.mobinis.cairn" text="Plugins &amp; Builder" content-desc="" clickable="false" enabled="true" bounds="[40,1060][460,1120]" />
+  <node package="io.github.mobinis.cairn" text="Visual Builder" content-desc="" clickable="false" enabled="true" bounds="[40,1130][380,1190]" />
+  <node package="io.github.mobinis.cairn" text="Plugin Runner" content-desc="" clickable="false" enabled="true" bounds="[40,1200][380,1260]" />
+  <node package="io.github.mobinis.cairn" text="Life Systems" content-desc="" clickable="false" enabled="true" bounds="[40,1270][380,1330]" />
+  <node package="io.github.mobinis.cairn" text="Things I Learned" content-desc="" clickable="false" enabled="true" bounds="[40,1340][420,1400]" />
+  <node package="io.github.mobinis.cairn" text="Roadmap" content-desc="" clickable="false" enabled="true" bounds="[40,1410][360,1470]" />
+  <node package="io.github.mobinis.cairn" text="Mind Map" content-desc="" clickable="false" enabled="true" bounds="[40,1480][360,1540]" />
+  <node package="io.github.mobinis.cairn" text="Calisthenics &amp; Body" content-desc="" clickable="false" enabled="true" bounds="[40,1550][480,1610]" />
+  <node package="io.github.mobinis.cairn" text="Transformation Studio" content-desc="" clickable="false" enabled="true" bounds="[40,1620][520,1680]" />
+  <node package="io.github.mobinis.cairn" text="Progression Lab" content-desc="" clickable="false" enabled="true" bounds="[40,1690][420,1750]" />
+  <node package="io.github.mobinis.cairn" text="Feynman Recall" content-desc="" clickable="false" enabled="true" bounds="[40,1760][420,1820]" />
+  <node package="io.github.mobinis.cairn" text="Library" content-desc="" clickable="false" enabled="true" bounds="[40,1830][320,1890]" />
+  <node package="io.github.mobinis.cairn" text="Explorations" content-desc="" clickable="false" enabled="true" bounds="[40,1900][380,1960]" />
+  <node package="io.github.mobinis.cairn" text="Compounding" content-desc="" clickable="false" enabled="true" bounds="[40,1970][400,2030]" />
+  <node package="io.github.mobinis.cairn" text="Franklin Virtues" content-desc="" clickable="false" enabled="true" bounds="[40,2040][440,2100]" />
+  <node package="io.github.mobinis.cairn" text="Life Atlas" content-desc="" clickable="false" enabled="true" bounds="[40,2110][360,2170]" />
 </hierarchy>
 XML
+    )
+    if [[ "$ARGS" == pull* ]]; then
+      DEST="$3"
+      printf '%s\n' "$XML_OUT" > "$DEST"
+    else
+      printf '%s\n' "$XML_OUT"
+    fi
     exit 0
     ;;
   exec-out\ screencap\ -p)
-    printf "PNGMOCK"
+    CACHE_PNG="${MOCK_PNG_CACHE:-/tmp/cairn-mock-1080x2400.png}"
+    if [ ! -s "$CACHE_PNG" ]; then
+      python3 -c '
+import struct, zlib, sys
+w, h = 1080, 2400
+dark = b"\x00" + bytes([22]) * w
+light = b"\x00" + bytes([236]) * w
+raw = b"".join(dark if (y // 120) % 2 == 0 else light for y in range(h))
+def chunk(t, d):
+    return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 1)) + chunk(b"IEND", b""))
+' "$CACHE_PNG"
+    fi
+    cat "$CACHE_PNG"
     exit 0
     ;;
   shell\ monkey\ *)

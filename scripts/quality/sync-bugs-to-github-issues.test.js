@@ -593,3 +593,50 @@ test('null/non-Error rejection in createLabel warns safely without throwing Type
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('onlyUmbrellaInfra collapses multiple infra failures into max 1 umbrella issue and ignores app defects', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-sync-umbrella-'));
+  try {
+    const bugJsonPath = writeTempBugReport(tmpDir, {
+      status: 'BUILD_OR_INFRA_FAILED',
+      bugs: [
+        { severity: 'HIGH', category: 'INFRA', finding_class: 'infra_failure', source: 'jvm_unit', signature: 'JUNIT_INFRA:maven1', location: 'A.xml', message: 'maven fail 1', child_evidence: ['A#t1', 'A#t2'] },
+        { severity: 'HIGH', category: 'INFRA', finding_class: 'infra_failure', source: 'gradle_build', signature: 'SDK_MISSING', location: 'gradle.log', message: 'sdk missing' },
+        { severity: 'MEDIUM', category: 'TEST_FAILURE', finding_class: 'app_defect', source: 'android_emulator', signature: 'AppBug#x', location: 'X.xml', message: 'button hidden' },
+      ],
+    });
+    const mock = createMockGitHub({ issues: [] });
+    const res = await syncBugsToGitHubIssues({
+      ...mock,
+      bugJsonPath,
+      jobLabel: 'API 31 Lab',
+      onlyUmbrellaInfra: true,
+      maxNewIssuesPerRun: 1,
+    });
+    assert.equal(res.created, 1);
+    assert.equal(mock.createdIssues.length, 1);
+    assert.match(mock.createdIssues[0].title, /CI Infra Umbrella/);
+    assert.ok(!mock.createdIssues[0].body.includes('button hidden'));
+
+    // App defects only -> 0 issues opened
+    const appOnlyPath = writeTempBugReport(tmpDir, {
+      status: 'BUGS_FOUND',
+      bugs: [
+        { severity: 'HIGH', category: 'TEST_FAILURE', finding_class: 'app_defect', source: 'android_emulator', signature: 'AppBug#y', location: 'Y.xml', message: 'visual overlap' },
+      ],
+    });
+    const mock2 = createMockGitHub({ issues: [] });
+    const res2 = await syncBugsToGitHubIssues({
+      ...mock2,
+      bugJsonPath: appOnlyPath,
+      jobLabel: 'API 31 Lab',
+      onlyUmbrellaInfra: true,
+      maxNewIssuesPerRun: 1,
+    });
+    assert.equal(res2.created, 0);
+    assert.equal(mock2.createdIssues.length, 0);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+

@@ -1,0 +1,104 @@
+name: "Setup Cairn Android Toolchain"
+description: "Centralized JDK 17, cached Android SDK 36, Gradle cache, and runner-aware JVM memory/fork caps."
+inputs:
+  java-version:
+    description: "Temurin JDK version"
+    required: false
+    default: "17"
+  compile-sdk:
+    description: "Android compile/target SDK level"
+    required: false
+    default: "36"
+  build-tools:
+    description: "Android build-tools version"
+    required: false
+    default: "36.0.0"
+  enable-gradle-cache:
+    description: "Whether to configure gradle/actions/setup-gradle"
+    required: false
+    default: "true"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up JDK ${{ inputs.java-version }}
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java-version }}
+
+    - name: Cache Android SDK ${{ inputs.compile-sdk }}
+      uses: actions/cache@v6
+      with:
+        path: ~/.android-sdk
+        key: ${{ runner.os }}-android-sdk-${{ inputs.compile-sdk }}-${{ inputs.build-tools }}-cmdline-11076708
+
+    - name: Configure Android SDK ${{ inputs.compile-sdk }} (deterministic Google cmdline-tools)
+      shell: bash
+      run: |
+        set -euo pipefail
+        SDK_ROOT="$HOME/.android-sdk"
+        mkdir -p "$SDK_ROOT/cmdline-tools"
+
+        if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+          echo "Downloading Android commandline-tools..."
+          curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          rm -rf "$SDK_ROOT/cmdline-tools/latest"
+          unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
+          mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          rm -f /tmp/cmdline-tools.zip
+        fi
+
+        export ANDROID_HOME="$SDK_ROOT"
+        export ANDROID_SDK_ROOT="$SDK_ROOT"
+        export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
+
+        if [ ! -d "$SDK_ROOT/platforms/android-${{ inputs.compile-sdk }}" ] || [ ! -d "$SDK_ROOT/build-tools/${{ inputs.build-tools }}" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          set -o pipefail
+          sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-${{ inputs.compile-sdk }}" "build-tools;${{ inputs.build-tools }}"
+        else
+          echo "Using cached Android SDK ${{ inputs.compile-sdk }} & build-tools ${{ inputs.build-tools }}"
+        fi
+
+        echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+        echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+        echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+        echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+    - name: Set up Gradle cache
+      if: ${{ inputs.enable-gradle-cache == 'true' }}
+      uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-cleanup: on-success
+
+    - name: Configure runner-aware Gradle, Kotlin & unit-test JVM memory caps
+      shell: bash
+      run: |
+        set -euo pipefail
+        MEM_MB=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 7168)
+        GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
+        mkdir -p "$GRADLE_HOME_DIR"
+        if [ "$MEM_MB" -ge 12000 ]; then
+          GRADLE_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+          KOTLIN_JVM_ARGS="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+          echo "CAIRN_UNIT_TEST_MAX_HEAP=2048m" >> "$GITHUB_ENV"
+          echo "CAIRN_UNIT_TEST_MAX_FORKS=2" >> "$GITHUB_ENV"
+        else
+          GRADLE_JVM_ARGS="-Xmx2048m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+          KOTLIN_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+          echo "CAIRN_UNIT_TEST_MAX_HEAP=1536m" >> "$GITHUB_ENV"
+          echo "CAIRN_UNIT_TEST_MAX_FORKS=1" >> "$GITHUB_ENV"
+        fi
+        cat > "${GRADLE_HOME_DIR}/gradle.properties" <<EOF
+        org.gradle.jvmargs=${GRADLE_JVM_ARGS}
+        kotlin.daemon.jvmargs=${KOTLIN_JVM_ARGS}
+        EOF
+        echo "Detected runner RAM: ${MEM_MB} MB"
+        echo "Configured ${GRADLE_HOME_DIR}/gradle.properties"
+        if [ -f native/gradlew ]; then
+          chmod +x native/gradlew
+        elif [ -f gradlew ]; then
+          chmod +x gradlew
+        fi

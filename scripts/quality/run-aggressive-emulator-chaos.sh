@@ -806,14 +806,16 @@ else
   echo "Skipping Monkey because emulator exploration was aborted by unrecoverable infra incident." | tee -a "$SUMMARY_FILE"
 fi
 
-# 11. Viewport profile sweep (360dp narrow, 390dp common, 840dp tablet) + layout/a11y analysis
-LAYOUT_A11Y_JSON="$OUT_DIR/layout-a11y-report.json"
-LAYOUT_A11Y_MD="$OUT_DIR/LAYOUT_AND_A11Y.md"
-LAYOUT_ANALYZER="$SCRIPT_DIR/analyze_ui_layout_and_a11y.py"
+# 11. Pixel + Layout + Accessibility Visual QA Lab v2 across ALL captured screens
+# (routes, hubs, 360/390/840dp viewports, dark mode, font scale, landscape; baseline diffs disabled by policy)
+VISUAL_QA_SCRIPT="$SCRIPT_DIR/visual_qa_lab.py"
+VISUAL_QA_JSON="$OUT_DIR/visual-qa-report.json"
+VISUAL_QA_MD="$OUT_DIR/LAYOUT_AND_A11Y.md"
+REPORT_BUILDER="$SCRIPT_DIR/qa_lab_report_builder.py"
 STATE_EXPLORER="$SCRIPT_DIR/state_aware_explorer.py"
 
-if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$LAYOUT_ANALYZER" ]; then
-  echo "--- Multi-viewport visual & TalkBack layout sweep (360dp, 390dp, 840dp) ---" | tee -a "$SUMMARY_FILE"
+if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$VISUAL_QA_SCRIPT" ]; then
+  echo "--- Multi-viewport sweep (360dp, 390dp, 840dp) + Visual QA Lab v2 ---" | tee -a "$SUMMARY_FILE"
   for PROFILE_SPEC in \
     "phone_narrow_360:720x1600:320:720:1600" \
     "phone_common_390:1024x2216:420:1024:2216" \
@@ -822,90 +824,41 @@ if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$LAYOUT_ANALYZER" ]; then
     IFS=':' read -r P_ID P_SIZE P_DPI P_W P_H <<< "$PROFILE_SPEC"
     run_checked_adb "wm_size:${P_ID}" shell wm size "$P_SIZE" || true
     run_checked_adb "wm_density:${P_ID}" shell wm density "$P_DPI" || true
-    # Monkey gestures can pull down the Quick Settings shade (com.android.systemui);
-    # collapse it so layout profiling measures Cairn rather than SystemUI.
     adb shell cmd statusbar collapse >/dev/null 2>&1 || true
     T0="$(now_ms)"
     run_checked_adb "launch_profile:${P_ID}" shell am start -W -n "$ACTIVITY" --es extra_open_route "today" || true
     verify_screen_state "profile:${P_ID}" "$T0" "today" "" "1" "adb shell wm size $P_SIZE && adb shell wm density $P_DPI" || true
-    P_DUMP="$DUMP_DIR/profile_${P_ID}.xml"
-    if [ -f "$P_DUMP" ]; then
-      python3 "$LAYOUT_ANALYZER" \
-        --xml "$P_DUMP" \
-        --route "today" \
-        --device-profile "$P_ID" \
-        --screen-width "$P_W" \
-        --screen-height "$P_H" \
-        --density-dpi "$P_DPI" \
-        --screenshot "screenshots/profile_${P_ID}.png" \
-        --app-version "$APP_VERSION" >> "$LAYOUT_A11Y_JSON.jsonl" 2>&1 || true
-    fi
   done
   adb shell wm size reset >/dev/null 2>&1 || true
   adb shell wm density reset >/dev/null 2>&1 || true
 
-  # Analyze captured route dumps against default pixel_6 profile
-  for R_NAME in \
-    "today" "plan" "timeblocking" "learn" "you" \
-    "growth" "insights" "reflect" "urge" "settings" "reminders" \
-    "plugins" "plugin_editor" "plugin_detail"; do
-    R_DUMP="$DUMP_DIR/route_${R_NAME}.xml"
-    if [ -f "$R_DUMP" ]; then
-      python3 "$LAYOUT_ANALYZER" \
-        --xml "$R_DUMP" \
-        --route "$R_NAME" \
-        --device-profile "pixel_6" \
-        --screen-width 1080 \
-        --screen-height 2400 \
-        --density-dpi 420 \
-        --screenshot "screenshots/route_${R_NAME}.png" \
-        --app-version "$APP_VERSION" >> "$LAYOUT_A11Y_JSON.jsonl" 2>&1 || true
-    fi
-  done
-
-  python3 - "$LAYOUT_A11Y_JSON.jsonl" "$LAYOUT_A11Y_JSON" "$LAYOUT_A11Y_MD" <<'PYEOF'
-import json, sys
-from pathlib import Path
-src, out_json, out_md = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
-entries = []
-if src.is_file():
-    for line in src.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = line.strip()
-        if line.startswith("{"):
-            try:
-                entries.append(json.loads(line))
-            except Exception:
-                pass
-defects = [d for e in entries for d in e.get("defects", [])]
-payload = {
-    "schema_version": 1,
-    "screens_analyzed": len(entries),
-    "defects_total": len(defects),
-    "layout_defects": sum(1 for d in defects if d.get("category") == "layout"),
-    "a11y_defects": sum(1 for d in defects if d.get("category") == "accessibility"),
-    "needs_baseline_review": sum(1 for e in entries if (e.get("baseline") or {}).get("needs_review")),
-    "coverage_gaps": [
-        "API 36 emulator image not pinned in CI workflow",
-        "Physical OEM battery/Doze & hardware BiometricPrompt require real devices",
-        "Visual baselines require explicit human review; auto_approve=false",
-    ],
-    "results": entries,
-}
-out_json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-lines = [
-    "### Layout, Visual Baseline & Accessibility Report",
-    f"- Screens analyzed: `{len(entries)}` | Total findings: `{len(defects)}` (layout=`{payload['layout_defects']}`, a11y=`{payload['a11y_defects']}`)",
-    f"- Screenshots needing manual baseline review: `{payload['needs_baseline_review']}` (`auto_approve=false`)",
-    "- **Coverage note:** Exposes layout/a11y gaps; never claims all bugs found.",
-]
-out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
-PYEOF
+  if python3 "$VISUAL_QA_SCRIPT" \
+    --capture-dir "$OUT_DIR" \
+    --config "$SCRIPT_DIR/qa_lab_config.json" \
+    --output-json "$VISUAL_QA_JSON" \
+    --output-md "$VISUAL_QA_MD" \
+    --embed-thumbnails \
+    --fail-on-defect; then
+    echo "Visual QA Lab v2: PASS (no critical/high pixel, layout, or accessibility defects)." | tee -a "$SUMMARY_FILE"
+  else
+    VIS_RC=$?
+    echo "Visual QA Lab v2: FAIL (exit=$VIS_RC — real pixel/layout/a11y defect detected; inspect qa-lab-report.html)." | tee -a "$SUMMARY_FILE"
+    STEP_COUNT=$(( STEP_COUNT + 1 ))
+    FAIL_COUNT=$(( FAIL_COUNT + 1 ))
+    echo "visual_qa_lab|VISUAL_DEFECT|Real pixel/layout/a11y defects detected (see visual-qa-report.json & qa-lab-report.html)" >> "$FAILURES_FILE"
+    CHAOS_RC=1
+  fi
 fi
 
 # 12. Deterministic state-aware exploration (safety-guarded: QA_FX_ only for destructive actions)
 if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$STATE_EXPLORER" ]; then
   echo "--- Running deterministic state-aware UI explorer (seed=$MONKEY_SEED, 12 steps) ---" | tee -a "$SUMMARY_FILE"
-  python3 "$STATE_EXPLORER" --seed "$MONKEY_SEED" --max-steps 12 --route "today" --out-dir "$OUT_DIR" >> "$SUMMARY_FILE" 2>&1 || true
+  if ! python3 "$STATE_EXPLORER" --seed "$MONKEY_SEED" --max-steps 12 --route "today" --out-dir "$OUT_DIR" >> "$SUMMARY_FILE" 2>&1; then
+    STEP_COUNT=$(( STEP_COUNT + 1 ))
+    FAIL_COUNT=$(( FAIL_COUNT + 1 ))
+    echo "state_aware_explorer|EXPLORER_FAIL|Deterministic explorer reported a hard failure or crash" >> "$FAILURES_FILE"
+    CHAOS_RC=1
+  fi
 fi
 
 if [ "$ROUTES_VISITED" -lt "$EXPECTED_ROUTES_COUNT" ] || [ "$HUBS_VISITED" -lt "$EXPECTED_HUBS_COUNT" ] || [ "$APK_INSTALLED" -ne 1 ] || [ "$INFRA_ABORTED" -ne 0 ]; then
@@ -913,6 +866,14 @@ if [ "$ROUTES_VISITED" -lt "$EXPECTED_ROUTES_COUNT" ] || [ "$HUBS_VISITED" -lt "
   CHAOS_RC=1
 fi
 write_coverage
+
+if [ -f "$REPORT_BUILDER" ]; then
+  python3 "$REPORT_BUILDER" \
+    --run-label "emulator-exploration-api${API_LEVEL:-unknown}" \
+    --visual-qa-json "$VISUAL_QA_JSON" \
+    --output-html "$OUT_DIR/qa-lab-report.html" || true
+fi
+
 echo "Chaos summary: steps=$STEP_COUNT passed=$PASS_COUNT failures=$FAIL_COUNT routes=$ROUTES_VISITED/$EXPECTED_ROUTES_COUNT(pass=$ROUTES_PASSED,fail=$ROUTES_FAILED) hubs=$HUBS_VISITED/$EXPECTED_HUBS_COUNT(pass=$HUBS_PASSED,fail=$HUBS_FAILED) infra_incidents=$INFRA_INCIDENT_COUNT infra_recovered=$INFRA_RECOVERED_COUNT aborted=$INFRA_ABORTED rc=$CHAOS_RC" | tee -a "$SUMMARY_FILE"
 echo "Repro command: MONKEY_SEED=$MONKEY_SEED bash scripts/quality/run-aggressive-emulator-chaos.sh $OUT_DIR $MONKEY_EVENTS $APP_APK" | tee -a "$SUMMARY_FILE"
 exit "$CHAOS_RC"

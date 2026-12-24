@@ -7,40 +7,71 @@ on:
       - master
   pull_request:
 
+permissions:
+  contents: read
+  pull-requests: write
+
 concurrency:
   group: repo-checks-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify-agent-skills:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Verify installed agent skills, licenses, and check-in links
-        run: python3 .github/scripts/verify_agent_skills.py
-
-  verify-static-and-ts:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
         with:
-          node-version: "22"
+          fetch-depth: 0
 
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.5"
+      - name: Verify installed agent skills, licenses, and check-in links
+        run: python3 .github/scripts/verify_agent_skills.py
 
-      - name: Install dependencies from the committed Bun lockfile
-        run: bun install --frozen-lockfile
+      - name: Run Change-Impact & New-Change Test Verifier
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p qa-lab-out
+          BASE_REF=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_REF="${{ github.event.pull_request.base.sha }}"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            BASE_REF="${{ github.event.before }}"
+          fi
+          if [ -n "$BASE_REF" ]; then
+            git diff --name-only "$BASE_REF" HEAD > qa-lab-out/changed-files.txt || true
+          else
+            : > qa-lab-out/changed-files.txt
+          fi
+          python3 scripts/quality/change_impact_planner.py \
+            --base-ref "$BASE_REF" \
+            --head-ref HEAD \
+            --output-json qa-lab-out/change-impact.json \
+            --output-md qa-lab-out/change-impact.md
+          cat qa-lab-out/change-impact.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run AI-Agent Limitation & Anti-Cheat Guardrails
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p qa-lab-out
+          python3 scripts/quality/agent_guardrails.py \
+            --changed-files-file qa-lab-out/changed-files.txt \
+            --output-json qa-lab-out/guardrails.json \
+            --output-md qa-lab-out/guardrails.md \
+            --strict
+          cat qa-lab-out/guardrails.md >> "$GITHUB_STEP_SUMMARY"
+
+  verify-static-and-ts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node 22, Bun 1.4.5 & verify bun.lock parity
+        uses: ./.github/actions/setup-cairn-bun
 
       - name: TypeScript typecheck
         run: bun run lint
@@ -51,9 +82,26 @@ jobs:
       - name: Build web preview bundle
         run: bun run build
 
-      - name: Verify Kotlin syntax, static quality policy, test inventory, and QA scripts
+      - name: Verify Kotlin syntax, static quality, test inventory & all QA Lab v2 self-tests
+        shell: bash
         run: |
+          set -euo pipefail
           python3 native/scripts/check_kotlin_syntax.py native/app/src
           python3 native/scripts/check_static_quality.py
           python3 scripts/quality/validate-test-inventory.py
-          bash -n scripts/quality/*.sh
+          bash -n scripts/quality/*.sh native/scripts/*.sh
+          python3 scripts/quality/agent_guardrails.py --self-test
+          python3 scripts/quality/change_impact_planner.py --self-test
+          python3 scripts/quality/visual_qa_lab.py --self-test
+          python3 scripts/quality/qa_lab_report_builder.py --self-test
+          python3 scripts/quality/fetch_latest_qa_report.py --self-test
+          python3 scripts/quality/verify_apk_build_identity.py --self-test
+          python3 scripts/quality/generate-bug-report.py --self-test
+          python3 scripts/quality/verify_uiautomator_screen.py --self-test
+          python3 scripts/quality/state_aware_explorer.py --self-test
+          python3 scripts/quality/analyze_ui_layout_and_a11y.py --self-test
+          python3 scripts/quality/run-android-instrumentation-fast.py --self-test
+          bash scripts/quality/run-aggressive-emulator-chaos.test.sh
+          node --check scripts/quality/sync-bugs-to-github-issues.js
+          node --check scripts/quality/upsert-pr-comment.js
+          node --test scripts/quality/sync-bugs-to-github-issues.test.js scripts/quality/upsert-pr-comment.test.js

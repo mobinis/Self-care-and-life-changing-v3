@@ -238,6 +238,8 @@ async function syncBugsToGitHubIssues({
   verifiedFixedSha = null,
   regressionTestName = null,
   regressionTestPassed = false,
+  onlyUmbrellaInfra = false,
+  maxNewIssuesPerRun = 20,
 }) {
   if (!fs.existsSync(bugJsonPath)) {
     core.info(`No bug-log.json found at ${bugJsonPath}; skipping GitHub Issue sync.`);
@@ -405,8 +407,27 @@ async function syncBugsToGitHubIssues({
 
   let created = 0;
   let commented = 0;
-  const cap = 20; // Safety cap per CI run to prevent flooding on cascading errors
-  const toProcess = bugs.slice(0, cap);
+  let candidateBugs = bugs;
+  if (onlyUmbrellaInfra) {
+    const infraBugs = bugs.filter((b) => b && (b.finding_class === 'infra_failure' || b.category === 'INFRA'));
+    if (infraBugs.length === 0) {
+      core.info(`onlyUmbrellaInfra=true (${jobLabel}): 0 infra failures (${bugs.length} app defect(s) reported via sticky PR comment / HTML QA Lab).`);
+      return { created: 0, commented: 0, cleanNoted: 0, closed: 0, candidateClosures: [], skipped: bugs.length };
+    }
+    candidateBugs = [{
+      fingerprint: getBugFingerprint({ source: 'ci_umbrella', signature: `infra-umbrella:${jobSlug}` }),
+      category: 'INFRA',
+      finding_class: 'infra_failure',
+      severity: 'HIGH',
+      source: 'ci_umbrella',
+      signature: `CI Infra Umbrella (${jobLabel})`,
+      location: jobSlug,
+      message: infraBugs.map((b) => `[${b.category}] ${b.signature}: ${String(b.message || '').slice(0, 220)}`).join('\n'),
+      child_evidence: infraBugs.slice(0, 20),
+    }];
+  }
+  const cap = Number.isFinite(maxNewIssuesPerRun) && maxNewIssuesPerRun > 0 ? Math.floor(maxNewIssuesPerRun) : 20;
+  const toProcess = candidateBugs.slice(0, cap);
   const reproMarker = `<!-- cairn-job-repro:${jobSlug} -->`;
 
   const nowIso = report.generated_at_utc || new Date().toISOString();
@@ -459,7 +480,11 @@ async function syncBugsToGitHubIssues({
       ? [
           '',
           `### Grouped Child Evidence (${childEvidence.length})`,
-          ...childEvidence.slice(0, 10).map((c) => `- \`${c.location || 'unknown'}\`: ${String(c.message || c.signature || '').slice(0, 200)}`),
+          ...childEvidence.slice(0, 10).map((c) => (
+            typeof c === 'string'
+              ? `- \`${c.slice(0, 200)}\``
+              : `- \`${c && c.location ? c.location : 'unknown'}\`: ${String((c && (c.message || c.signature)) || '').slice(0, 200)}`
+          )),
         ]
       : [];
     const body = [
@@ -508,7 +533,7 @@ async function syncBugsToGitHubIssues({
     created += 1;
   }
 
-  const skipped = Math.max(0, bugs.length - toProcess.length);
+  const skipped = Math.max(0, candidateBugs.length - toProcess.length);
   core.info(`GitHub Issue sync (${jobLabel}): created=${created}, commented=${commented}, capped_skipped=${skipped}`);
   return { created, commented, cleanNoted: 0, closed: 0, candidateClosures: [], skipped };
 }

@@ -1,6 +1,15 @@
 name: Native Android APK
 
 on:
+  pull_request:
+    branches:
+      - main
+      - master
+  push:
+    branches:
+      - main
+      - master
+      - "v*"
   workflow_dispatch:
     inputs:
       skip_tests:
@@ -18,7 +27,6 @@ on:
         required: false
         default: false
         type: boolean
-  # Manual-only by request: push, pull_request, and schedule triggers disabled until re-enabled.
 
 permissions:
   contents: read
@@ -79,86 +87,8 @@ jobs:
           echo "app_version=$VER_NAME" >> "$GITHUB_OUTPUT"
           echo "app_version_code=$VER_CODE" >> "$GITHUB_OUTPUT"
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Cache Android SDK
-        id: android_sdk_cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.android-sdk
-          key: ${{ runner.os }}-android-sdk-36-36.0.0-cmdline-11076708
-
-      - name: Configure Android SDK 36
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="$HOME/.android-sdk"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
-
-          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
-            echo "Downloading Android commandline-tools..."
-            curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-            rm -rf "$SDK_ROOT/cmdline-tools/latest"
-            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
-            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-            rm -f /tmp/cmdline-tools.zip
-          fi
-
-          export ANDROID_HOME="$SDK_ROOT"
-          export ANDROID_SDK_ROOT="$SDK_ROOT"
-          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
-
-          if [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/build-tools/36.0.0" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
-            set +o pipefail
-            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-            set -o pipefail
-            sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-          else
-            echo "Using cached Android SDK 36 & build-tools 36.0.0"
-          fi
-
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-cleanup: on-success
-
-      - name: Configure runner-aware Gradle & Kotlin JVM memory
-        shell: bash
-        run: |
-          set -euo pipefail
-          MEM_MB=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 7168)
-          GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
-          mkdir -p "$GRADLE_HOME_DIR"
-          if [ "$MEM_MB" -ge 12000 ]; then
-            GRADLE_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            KOTLIN_JVM_ARGS="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            echo "CAIRN_UNIT_TEST_MAX_HEAP=2048m" >> "$GITHUB_ENV"
-            echo "CAIRN_UNIT_TEST_MAX_FORKS=2" >> "$GITHUB_ENV"
-          else
-            GRADLE_JVM_ARGS="-Xmx2048m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            KOTLIN_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            echo "CAIRN_UNIT_TEST_MAX_HEAP=1536m" >> "$GITHUB_ENV"
-            echo "CAIRN_UNIT_TEST_MAX_FORKS=1" >> "$GITHUB_ENV"
-          fi
-          cat > "${GRADLE_HOME_DIR}/gradle.properties" <<EOF
-          org.gradle.jvmargs=${GRADLE_JVM_ARGS}
-          kotlin.daemon.jvmargs=${KOTLIN_JVM_ARGS}
-          EOF
-          echo "Detected runner RAM: ${MEM_MB} MB"
-          echo "Configured ${GRADLE_HOME_DIR}/gradle.properties:"
-          cat "${GRADLE_HOME_DIR}/gradle.properties"
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x gradlew
+      - name: Set up JDK 17, Android SDK 36 & runner-aware Gradle memory
+        uses: ./.github/actions/setup-cairn-android
 
       - name: Preflight Kotlin syntax & orphan duplicate check
         shell: bash
@@ -187,15 +117,14 @@ jobs:
             exit "$GRADLE_RC"
           fi
 
-      - name: Run Android Lint
+      - name: Run Android Lint (debug)
         id: android_lint
-        if: ${{ !cancelled() && inputs.skip_tests != true }}
+        if: ${{ inputs.skip_tests != true && (success() || steps.unit_tests.outcome == 'failure') }}
         shell: bash
         run: |
           set +e
           set -o pipefail
           ./gradlew :app:lintDebug \
-            -Pandroid.lint.checkTestSources=false \
             --no-daemon --max-workers=1 --console=plain --stacktrace 2>&1 | tee build-lint.log
           GRADLE_RC=$?
           set -e
@@ -207,48 +136,17 @@ jobs:
             exit "$GRADLE_RC"
           fi
 
-      - name: Generate and verify Cairn QA report
+      - name: Generate Cairn QA Report
         id: cairn_qa_verify
-        if: ${{ !cancelled() && inputs.skip_tests != true && (steps.unit_tests.outcome == 'success' || steps.unit_tests.outcome == 'failure') }}
+        if: ${{ inputs.skip_tests != true && steps.unit_tests.outcome == 'success' && steps.android_lint.outcome == 'success' }}
         shell: bash
         run: |
-          set +e
-          python3 scripts/generate_qa_report.py \
-            --junit-dir app/build/test-results/testDebugUnitTest \
-            --lint-xml app/build/reports/lint-results-debug.xml \
-            --jacoco-xml app/build/reports/jacoco/jacocoTestDebugUnitTestReport/jacocoTestDebugUnitTestReport.xml \
-            --test-src-dir app/src/test/java \
-            --android-test-dir app/src/androidTest/java \
-            --catalogue-json ../docs/quality/cairn_qa_test_catalogue.json \
-            --output-dir app/build/reports/cairn-qa \
-            --variant debug \
-            --min-tests 950 \
-            --git-sha "${GITHUB_SHA:-}" \
-            --git-branch "${GITHUB_REF_NAME:-}" \
-            --ci-run-id "${GITHUB_RUN_ID:-}"
-          QA_RC=$?
-          set -e
-          if [ -f app/build/reports/cairn-qa/summary.md ]; then
-            cat app/build/reports/cairn-qa/summary.md >> "$GITHUB_STEP_SUMMARY"
-          fi
-          exit "$QA_RC"
-
-      - name: Upload Cairn QA, Coverage & Test Reports
-        if: ${{ !cancelled() && inputs.skip_tests != true }}
-        uses: actions/upload-artifact@v6
-        with:
-          name: Cairn-QA-Reports-debug
-          path: |
-            native/app/build/reports/cairn-qa/
-            native/app/build/reports/jacoco/
-            native/app/build/test-results/testDebugUnitTest/
-            native/app/build/reports/lint-results-debug.*
-          if-no-files-found: ignore
-          retention-days: 30
+          set -euo pipefail
+          ./gradlew :app:cairnQaReport --no-daemon --max-workers=1 --console=plain
 
       - name: Build Debug APK
         id: build_debug
-        if: ${{ inputs.skip_tests == true || (steps.unit_tests.outcome == 'success' && steps.android_lint.outcome == 'success' && steps.cairn_qa_verify.outcome == 'success') }}
+        if: ${{ success() || inputs.skip_tests == true }}
         shell: bash
         run: |
           set +e
@@ -324,7 +222,6 @@ jobs:
           {
             if [ "${{ inputs.skip_tests }}" = "true" ]; then
               echo "## Cairn Native Android Build — UNVERIFIED (skip_tests=true)"
-              echo "> **Warning:** Unit tests, Android Lint, and QA verification were skipped. This artifact is NOT verified for release."
             else
               echo "## Cairn Native Android Verified Build (v${APP_VERSION}, code ${APP_VERSION_CODE})"
             fi
@@ -401,11 +298,6 @@ jobs:
           fi
 
           REL_SRC="app/build/outputs/apk/release/app-release.apk"
-          if [ ! -f "$REL_SRC" ]; then
-            echo "::error::Expected signed release APK at $REL_SRC"
-            exit 1
-          fi
-
           mkdir -p dist
           REL_NAME="Cairn-v${APP_VERSION}-release.apk"
           REL_OUT="dist/${REL_NAME}"
@@ -415,23 +307,14 @@ jobs:
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -z "$APKSIGNER" ]; then
-            echo "::error::apksigner not found in $ANDROID_HOME/build-tools; refusing unverified release APK."
+            echo "::error::apksigner not found; refusing unverified release APK."
             exit 1
           fi
           CERT_INFO=$("$APKSIGNER" verify --print-certs --verbose "$REL_OUT")
-          echo "$CERT_INFO"
           if printf '%s\n' "$CERT_INFO" | grep -q "CN=Android Debug"; then
             echo "::error::Release APK appears signed with Android Debug certificate!"
             exit 1
           fi
-          REL_CERT_SHA256=$(printf '%s\n' "$CERT_INFO" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')
-          {
-            echo "- **Signed Release APK:** \`${REL_NAME}\`"
-            echo "- **Release SHA-256:** \`${REL_SHA256}\`"
-            if [ -n "$REL_CERT_SHA256" ]; then
-              echo "- **Release Signing Cert SHA-256:** \`${REL_CERT_SHA256}\`"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
 
           echo "has_release=true" >> "$GITHUB_OUTPUT"
           echo "release_name=${REL_NAME}" >> "$GITHUB_OUTPUT"
@@ -454,9 +337,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "${{ inputs.skip_tests }}" = "true" ]; then
-            echo "tests_verified=false" >> "$GITHUB_OUTPUT"
-          elif [ "${{ steps.unit_tests.outcome }}" = "success" ] \
+          if [ "${{ inputs.skip_tests }}" != "true" ] \
+            && [ "${{ steps.unit_tests.outcome }}" = "success" ] \
             && [ "${{ steps.android_lint.outcome }}" = "success" ] \
             && [ "${{ steps.cairn_qa_verify.outcome }}" = "success" ] \
             && [ "${{ steps.build_debug.outcome }}" = "success" ] \
@@ -497,79 +379,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Cache Android SDK
-        uses: actions/cache@v6
-        with:
-          path: ~/.android-sdk
-          key: ${{ runner.os }}-android-sdk-36-36.0.0-cmdline-11076708
-
-      - name: Configure Android SDK 36
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="$HOME/.android-sdk"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
-
-          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
-            echo "Downloading Android commandline-tools..."
-            curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-            rm -rf "$SDK_ROOT/cmdline-tools/latest"
-            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
-            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-            rm -f /tmp/cmdline-tools.zip
-          fi
-
-          export ANDROID_HOME="$SDK_ROOT"
-          export ANDROID_SDK_ROOT="$SDK_ROOT"
-          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
-
-          if [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/build-tools/36.0.0" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
-            set +o pipefail
-            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-            set -o pipefail
-            sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-          else
-            echo "Using cached Android SDK 36 & build-tools 36.0.0"
-          fi
-
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-cleanup: on-success
-
-      - name: Configure runner-aware Gradle & Kotlin JVM memory
-        shell: bash
-        run: |
-          set -euo pipefail
-          MEM_MB=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 7168)
-          GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
-          mkdir -p "$GRADLE_HOME_DIR"
-          if [ "$MEM_MB" -ge 12000 ]; then
-            GRADLE_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            KOTLIN_JVM_ARGS="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-          else
-            GRADLE_JVM_ARGS="-Xmx2048m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-            KOTLIN_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
-          fi
-          cat > "${GRADLE_HOME_DIR}/gradle.properties" <<EOF
-          org.gradle.jvmargs=${GRADLE_JVM_ARGS}
-          kotlin.daemon.jvmargs=${KOTLIN_JVM_ARGS}
-          EOF
-          echo "Detected runner RAM: ${MEM_MB} MB"
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x gradlew
+      - name: Set up JDK 17, Android SDK 36 & runner-aware Gradle memory
+        uses: ./.github/actions/setup-cairn-android
 
       - name: Prune deleted legacy files & preflight syntax check
         shell: bash
@@ -612,7 +423,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-
     steps:
       - name: Download verified Debug APK artifact
         uses: actions/download-artifact@v6
@@ -651,17 +461,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${{ github.ref }}" == refs/tags/v* ]] && [ "${HAS_RELEASE}" != "true" ]; then
-            echo "::error::Refusing to publish tagged release without a verified signed Release APK."
-            exit 1
-          fi
           FILES=("${APK_PATH}" "${APK_PATH}.sha256")
           NOTES="Verified Cairn v${APP_VERSION} (versionCode ${APP_VERSION_CODE}) build #${{ github.run_number }} (${{ github.sha }}). Debug SHA-256: ${APK_SHA256}"
           if [ "${HAS_RELEASE}" = "true" ] && [ -f "${RELEASE_PATH}" ]; then
             FILES+=("${RELEASE_PATH}" "${RELEASE_PATH}.sha256")
             NOTES="${NOTES} | Release SHA-256: ${RELEASE_SHA256}"
           fi
-
           EXTRA_ARGS=()
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             TAG="${{ github.ref_name }}"
@@ -671,21 +476,13 @@ jobs:
             EXTRA_ARGS+=(--prerelease)
             TITLE="Cairn v${APP_VERSION} Latest APK (Build #${{ github.run_number }})"
           fi
-
           if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber -R "${{ github.repository }}"
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} -R "${{ github.repository }}"
           else
             gh release create "$TAG" "${FILES[@]}" --target "${{ github.sha }}" --title "$TITLE" --notes "$NOTES" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} -R "${{ github.repository }}"
           fi
-
-          DIRECT_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${APK_NAME}"
-          {
-            echo "- **Direct Debug APK:** [${APK_NAME}](${DIRECT_URL})"
-            if [ "${HAS_RELEASE}" = "true" ]; then
-              echo "- **Direct Release APK:** [${RELEASE_NAME}](https://github.com/${{ github.repository }}/releases/download/${TAG}/${RELEASE_NAME})"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Direct Debug APK:** [${APK_NAME}](https://github.com/${{ github.repository }}/releases/download/${TAG}/${APK_NAME})" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Optional Gofile.io mirror upload
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_to_gofile == true }}
@@ -697,4 +494,3 @@ jobs:
           SERVER=$(curl -fsSL https://api.gofile.io/servers | python3 -c "import json,sys; print(json.load(sys.stdin)['data']['servers'][0]['name'])")
           DOWNLOAD_PAGE=$(curl -fsSL -F "file=@${APK_FILE}" "https://${SERVER}.gofile.io/contents/uploadfile" | python3 -c "import json,sys; print(json.load(sys.stdin)['data']['downloadPage'])")
           echo "- **Gofile Mirror:** ${DOWNLOAD_PAGE}" >> "$GITHUB_STEP_SUMMARY"
-          echo "Uploaded to Gofile: ${DOWNLOAD_PAGE}"

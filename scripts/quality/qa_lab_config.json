@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "app_id": "io.github.mobinis.cairn",
+  "min_sdk": 26,
+  "compile_sdk": 36,
+  "target_sdk": 36,
+  "java_version": "17",
+  "bun_version": "1.4.5",
+  "node_version": "22",
+  "default_emulator_api": 31,
+  "pr_push_emulator_apis": [31],
+  "nightly_emulator_apis": [34, 35],
+  "supported_emulator_apis": [31, 34, 35],
+  "min_unit_tests": 950,
+  "min_instrumentation_tests": 80,
+  "visual_policy": {
+    "enable_baseline_diffs": false,
+    "fail_on_real_visual_defects": true,
+    "warn_on_untested_code": true,
+    "publish_html_to_pages": true,
+    "pages_subdir": "qa-lab"
+  },
+  "routes": [
+    "today",
+    "plan",
+    "timeblocking",
+    "learn",
+    "you",
+    "growth",
+    "insights",
+    "reflect",
+    "urge",
+    "settings",
+    "reminders",
+    "plugins",
+    "plugin_editor",
+    "plugin_detail"
+  ],
+  "growth_hubs": [
+    "money",
+    "skills",
+    "career",
+    "health",
+    "mind",
+    "relationships",
+    "creativity",
+    "systems",
+    "habits",
+    "goals",
+    "knowledge",
+    "focus",
+    "identity",
+    "review"
+  ],
+  "viewports": [
+    { "id": "phone_narrow_360", "width": 720, "height": 1600, "density_dpi": 320 },
+    { "id": "phone_common_390", "width": 1024, "height": 2216, "density_dpi": 420 },
+    { "id": "pixel_6", "width": 1080, "height": 2400, "density_dpi": 420 },
+    { "id": "tablet_expanded_840", "width": 1260, "height": 1920, "density_dpi": 240 }
+  ],
+  "visual_thresholds": {
+    "min_touch_target_dp": 48.0,
+    "solid_screen_dominant_ratio": 0.94,
+    "low_contrast_luminance_spread": 18.0,
+    "blank_variance_threshold": 4.0,
+    "status_bar_ignore_ratio": 0.045,
+    "nav_bar_ignore_ratio": 0.055,
+    "max_short_label_ellipsis_len": 26
+  },
+  "protected_invariants": [
+    "native/app/schemas/com.selfcarehero.nativeapp.data.AppDatabase/5.json",
+    "native/app/src/main/AndroidManifest.xml",
+    "native/app/src/main/java/com/selfcarehero/nativeapp/security/",
+    "native/app/src/main/java/com/selfcarehero/nativeapp/data/AppDatabase.kt",
+    "native/app/src/main/java/com/selfcarehero/nativeapp/alarm/"
+  ],
+  "issue_sync": {
+    "max_new_issues_per_run": 1,
+    "collapse_infra_to_single_umbrella": true,
+    "create_issues_for_app_defects": false,
+    "auto_close_resolved_default": false,
+    "sticky_pr_comment": true
+  },
+  "known_ci_limitations": [
+    "AI coding containers lack JDK 17, Android SDK 36, adb, and /dev/kvm — native Gradle/Robolectric/emulator verification MUST execute on GitHub Actions.",
+    "Software-rendered emulators (SwiftShader) run slower than physical GPUs; logcat/animation timing races must be bounded by polling rather than fixed sleeps.",
+    "Physical OEM battery optimization (Doze), vendor notification throttling, and hardware BiometricPrompt sensors cannot be verified on cloud emulators.",
+    "Baseline pixel diffs are disabled per repository policy; Visual QA Lab runs real pixel (blank/solid/contrast) + layout + accessibility checks on every captured screen."
+  ]
+}
