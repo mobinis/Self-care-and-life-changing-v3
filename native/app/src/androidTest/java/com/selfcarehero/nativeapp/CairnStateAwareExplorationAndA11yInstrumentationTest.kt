@@ -49,7 +49,7 @@ class CairnStateAwareExplorationAndA11yInstrumentationTest {
 
     @Test
     fun primaryRoutesHaveAccessibleLabelsAndValidPersistedInvariants() {
-        val primaryTabs = listOf("Today", "Plan", "Learn", "Vault", "You")
+        val primaryTabs = listOf("Today", "Plan", "Learn", "You")
         val a11yDefects = mutableListOf<String>()
 
         ActivityScenario.launch(MainActivity::class.java).use {

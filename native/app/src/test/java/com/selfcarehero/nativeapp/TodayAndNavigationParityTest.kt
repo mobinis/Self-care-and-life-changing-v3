@@ -70,10 +70,11 @@ class TodayAndNavigationParityTest {
         assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveRouteMeta("growth", "roadmap").navGroup)
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveRouteMeta("growth", "recall").navGroup)
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveRouteMeta("growth", "library").navGroup)
-        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveRouteMeta("growth", "mindmap").navGroup)
-        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveRouteMeta("growth", "things_learned").navGroup)
+        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveRouteMeta("growth", "mindmap").navGroup)
+        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveRouteMeta("growth", "things_learned").navGroup)
         assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveRouteMeta("growth", "domains").navGroup)
         assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveRouteMeta("growth", "body").navGroup)
+        assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveRouteMeta("growth", "life_atlas").navGroup)
     }
 
     @Test
@@ -83,8 +84,8 @@ class TodayAndNavigationParityTest {
         assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("timeblocking"))
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("learn"))
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("growth"))
-        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("vault"))
-        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("reflect"))
+        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("vault"))
+        assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("reflect"))
         assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("you"))
         assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("insights"))
         assertEquals(BottomNavGroupId.TODAY, TodayNavigationEngine.resolveBottomNavGroup("urge"))
@@ -544,9 +545,9 @@ class TodayAndNavigationParityTest {
             "recall" to BottomNavGroupId.LEARN,
             "library" to BottomNavGroupId.LEARN,
             "exploration" to BottomNavGroupId.LEARN,
-            "things_learned" to BottomNavGroupId.VAULT,
-            "mindmap" to BottomNavGroupId.VAULT,
-            "life_atlas" to BottomNavGroupId.VAULT,
+            "things_learned" to BottomNavGroupId.LEARN,
+            "mindmap" to BottomNavGroupId.LEARN,
+            "life_atlas" to BottomNavGroupId.YOU,
             "domains" to BottomNavGroupId.YOU,
             "body" to BottomNavGroupId.YOU,
             "studio" to BottomNavGroupId.YOU,
@@ -586,7 +587,7 @@ class TodayAndNavigationParityTest {
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("growth"))
         assertNull(TodayNavigationEngine.resolveBottomNavGroup("settings", "systems"))
 
-        // Legacy serialized history round-trips intact across process death / state restoration
+        // Legacy serialized history round-trips intact (legacy vault normalizes to learn)
         val raw = TodayNavigationEngine.serializeNavHistory(
             listOf(
                 NavDestinationRecord("learn", null),
@@ -599,7 +600,7 @@ class TodayAndNavigationParityTest {
             listOf(
                 NavDestinationRecord("learn", null),
                 NavDestinationRecord("growth", "library"),
-                NavDestinationRecord("vault", null),
+                NavDestinationRecord("learn", null),
                 NavDestinationRecord("growth", "life_atlas")
             ),
             TodayNavigationEngine.deserializeNavHistory(raw)

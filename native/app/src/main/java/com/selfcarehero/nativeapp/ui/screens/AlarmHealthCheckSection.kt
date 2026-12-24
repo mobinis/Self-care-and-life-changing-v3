@@ -327,10 +327,13 @@ fun AlarmHealthCheckSection(
     ) {
         HealthCheckRow(
             title = "1. Notification Permission (Android 13+)",
-            detail = if (health.permissions.notificationsGranted) {
-                "Runtime POST_NOTIFICATIONS permission is granted."
-            } else {
-                "Blocked: without this, reminders and foreground alarm controls cannot appear. Tap Fix Notifications to grant it."
+            detail = when {
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ->
+                    "Auto-granted on Android 12 and older (no runtime prompt). Control alerts via System App Notifications."
+                health.permissions.notificationsGranted ->
+                    "Runtime POST_NOTIFICATIONS permission is granted."
+                else ->
+                    "Blocked: without this, reminders and foreground alarm controls cannot appear. Tap Fix Notifications to grant it."
             },
             healthy = health.permissions.notificationsGranted,
             fixLabel = "Fix Notifications",
@@ -395,10 +398,13 @@ fun AlarmHealthCheckSection(
 
         HealthCheckRow(
             title = "5. Full-Screen Lockscreen Alerts (Android 14+)",
-            detail = if (health.permissions.fullScreenIntentGranted) {
-                "Allowed: hard alarms wake the lockscreen via Full-Screen Intent (no overlay permission)."
-            } else {
-                "Denied: lockscreen wake posts a banner only. Tap Allow Full-Screen and enable Full screen intents."
+            detail = when {
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+                    "Auto-granted on Android 13 and older: hard alarms wake the lockscreen via Full-Screen Intent (no overlay permission)."
+                health.permissions.fullScreenIntentGranted ->
+                    "Allowed: hard alarms wake the lockscreen via Full-Screen Intent (no overlay permission)."
+                else ->
+                    "Denied: lockscreen wake posts a banner only. Tap Allow Full-Screen and enable Full screen intents."
             },
             healthy = health.permissions.fullScreenIntentGranted,
             fixLabel = "Allow Full-Screen",
@@ -521,7 +527,7 @@ fun AlarmHealthCheckSection(
                     )
 
                     listOf(
-                        "Samsung (One UI)" to "App Info > Battery > Unrestricted. Also open Settings > Battery > Background usage limits > Never auto sleeping apps and add Cairn. Turn OFF Put unused apps to sleep.",
+                        "Samsung (One UI 4.1 / Android 12+)" to "App Info > Battery > Unrestricted. Also open Settings > Battery and device care > Battery > Background usage limits > Never sleeping apps and add Cairn. Turn OFF Put unused apps to sleep, and allow Settings > Apps > Special access > Alarms & reminders.",
                         "Xiaomi / MIUI / HyperOS / POCO" to "App Info > Autostart ON, Battery saver > No restrictions. Also App Info > Other permissions > Show on Lock screen + Display pop-up windows while running in background. Lock app card in Recents.",
                         "Oppo / Realme (ColorOS)" to "App Info > Battery usage > Allow foreground & background activity + Allow auto-launch. Turn OFF Sleep standby optimization in Battery > More settings, and lock app in Recents.",
                         "Vivo / iQOO (FuntouchOS / OriginOS)" to "iManager / Settings > Battery > Background power consumption management > set Cairn to High background power usage. Enable Autostart in Permissions.",

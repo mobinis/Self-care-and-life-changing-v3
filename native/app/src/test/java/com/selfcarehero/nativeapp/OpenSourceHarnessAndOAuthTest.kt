@@ -324,9 +324,10 @@ class OpenSourceHarnessAndOAuthTest {
         }
         assertTrue(aiHub.contains("var probingServer by remember { mutableStateOf(false) }"))
 
-        // D-11: Cold-start OAuth deep link navigates to ai_hub & hydrates verifier from checked encrypted vault
-        assertTrue(mainActivity.contains("""if (pendingOAuthCode.value != null && pendingOpenRoute.value == null)"""))
-        assertTrue(mainActivity.contains("""pendingOpenRoute.value = "ai_hub""""))
+        // D-11 / 4-tab contract: MainActivity no longer routes OAuth callbacks into the removed ai_hub route,
+        // while encrypted vault protection checks remain intact in SanctuaryViewModelAgentHarness.
+        assertFalse(mainActivity.contains("pendingOAuthCode"))
+        assertFalse(mainActivity.contains("""pendingOpenRoute.value = "ai_hub""""))
         assertTrue(harnessVm.contains("""repository.loadEncryptedCompanionStoreChecked("cairn_ai_agent_vault_json")"""))
         assertTrue(harnessVm.contains("""companionStoreDecryptBlockedKeys.add("cairn_ai_agent_vault_json")"""))
 

@@ -74,7 +74,7 @@ cleanup_font_scale() {
 trap cleanup_font_scale EXIT
 
 if [ "$FONT_SCALE" != "1.0" ]; then
-  echo "Applying Android 14 test variation font_scale=$FONT_SCALE"
+  echo "Applying Android 12 test variation font_scale=$FONT_SCALE"
   adb shell settings put system font_scale "$FONT_SCALE" >/dev/null 2>&1 || echo "WARN: failed to set font_scale=$FONT_SCALE"
 fi
 

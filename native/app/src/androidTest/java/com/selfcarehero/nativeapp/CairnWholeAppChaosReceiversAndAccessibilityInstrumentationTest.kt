@@ -60,7 +60,7 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
             CairnUiTestDriver.waitForHomeChrome(composeRule)
             // Double-tap primary tabs rapidly to expose race/IndexOutOfBounds bugs
             repeat(3) {
-                listOf("Plan", "Learn", "Vault", "You", "Today").forEach { tab ->
+                listOf("Plan", "Learn", "You", "Today").forEach { tab ->
                     composeRule.onAllNodesWithContentDescription(tab).onFirst().performClick()
                     composeRule.onAllNodesWithContentDescription(tab).onFirst().performClick()
                 }
@@ -186,7 +186,7 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
                 composeRule.onNodeWithContentDescription("Switch to Dark Mode").performClick()
                 composeRule.waitForIdle()
             }
-            listOf("Plan", "Learn", "Vault", "You", "Today").forEach { tab ->
+            listOf("Plan", "Learn", "You", "Today").forEach { tab ->
                 composeRule.onNodeWithContentDescription(tab).performClick()
                 composeRule.waitForIdle()
             }
@@ -288,42 +288,21 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
     }
 
     @Test
-    fun aiHubRapidProviderSwitchingLoopNeverLeaksOpenRouterOrCrashes() {
+    fun pluginsAndBuilderRapidTabSwitchingLoopNeverCrashes() {
         ActivityScenario.launch<MainActivity>(
-            CairnUiTestDriver.routeIntent(context, SanctuaryRoute.AI_HUB.route)
+            CairnUiTestDriver.routeIntent(context, SanctuaryRoute.PLUGINS.route)
         ).use {
-            composeRule.waitUntilAtLeastOneExists(hasText("Connect"), timeoutMillis = 12_000L)
-            CairnUiTestDriver.requireClickTab(composeRule, "Connect")
-            CairnUiTestDriver.requireClickText(composeRule, "BYOK Provider Vault (Encrypted)")
-
+            composeRule.waitUntilAtLeastOneExists(hasText("Plugins & Builder"), timeoutMillis = 12_000L)
             repeat(2) {
-                CairnUiTestDriver.requireClickText(composeRule, "Google Gemini")
-                assertTrue(
-                    "Expected 'Google Gemini models' scoped header",
-                    CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Google Gemini models")
-                )
-                assertTrue(
-                    "Expected Gemini 4 Hydrogen chip under Google Gemini",
-                    CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Gemini 4 Hydrogen")
-                )
-                assertTrue(
-                    "Scoped header must not display OpenRouter models under Google Gemini",
-                    composeRule.onAllNodes(hasText("OpenRouter models")).fetchSemanticsNodes().isEmpty()
-                )
-
-                CairnUiTestDriver.requireClickText(composeRule, "Anthropic Claude")
-                assertTrue(
-                    "Expected 'Anthropic Claude models' scoped header",
-                    CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Anthropic Claude models")
-                )
-
-                CairnUiTestDriver.requireClickText(composeRule, "Groq (Free Tier)")
-                assertTrue(
-                    "Expected 'Groq models' scoped header",
-                    CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Groq models")
-                )
+                listOf("Templates", "Triggers", "Permissions", "Installed").forEach { tab ->
+                    CairnUiTestDriver.requireClickTab(composeRule, tab, substring = true)
+                }
             }
-            assertTrue(DirectAiProviderKind.entries.isNotEmpty())
+            CairnUiTestDriver.requireClickText(composeRule, "Open Visual Builder")
+            composeRule.waitUntilAtLeastOneExists(hasText("Canvas"), timeoutMillis = 10_000L)
+            listOf("Palette", "Inspect", "Preview", "Code", "Canvas").forEach { pane ->
+                CairnUiTestDriver.requireClickTab(composeRule, pane)
+            }
         }
     }
 

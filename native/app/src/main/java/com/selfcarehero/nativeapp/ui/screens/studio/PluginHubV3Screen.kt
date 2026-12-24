@@ -43,9 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
-import com.selfcarehero.nativeapp.domain.ToolRiskTier
-import com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel
+import com.selfcarehero.nativeapp.domain.CxextPlatformEngine
 import com.selfcarehero.nativeapp.plugins.InstalledPluginWorkspaceV2
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceCapability
 import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
@@ -77,16 +75,12 @@ import com.selfcarehero.nativeapp.ui.togglePluginV2Enabled
 import com.selfcarehero.nativeapp.ui.uninstallPluginV2
 import com.selfcarehero.nativeapp.ui.updatePluginV2BuilderDraft
 import com.selfcarehero.nativeapp.ui.updatePluginV2Capabilities
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 private enum class PluginHubTab(val id: String, val label: String) {
     INSTALLED("installed", "Installed"),
-    DISCOVER("discover", "Discover"),
-    PERMISSIONS("permissions", "Permissions"),
-    BRIDGES("bridges", "MCP Bridges"),
-    CXEXT("cxext", ".cxext Studio")
+    TEMPLATES("templates", "Templates"),
+    TRIGGERS("triggers", "Triggers"),
+    PERMISSIONS("permissions", "Permissions")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -95,7 +89,6 @@ fun PluginHubV3Screen(
     viewModel: SanctuaryViewModel,
     onOpenRunner: (String) -> Unit,
     onOpenStudio: () -> Unit,
-    onSwitchToLegacyV1: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
@@ -109,12 +102,12 @@ fun PluginHubV3Screen(
     var activeTab by rememberSaveable { mutableStateOf(PluginHubTab.INSTALLED.id) }
     var importJsonInput by rememberSaveable { mutableStateOf("") }
     var uninstallTarget by remember { mutableStateOf<InstalledPluginWorkspaceV2?>(null) }
-    var bridgeDryRunResult by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val pluginSpecs = remember(registry) { McpProtocolKernel.extractPluginToolSpecs(registry) }
-    val allMcpTools = remember(pluginSpecs, registry) {
-        val capMap = registry.associate { it.pluginId to it.grantedCapabilities.toSet() }
-        McpProtocolKernel.listAllTools(pluginSpecs = pluginSpecs, grantedCapsByPlugin = capMap)
+    val cxextCount = remember(appState.cxextState) {
+        CxextPlatformEngine.sanitizeState(appState.cxextState).extensions.size
+    }
+    val offlineTemplates = remember {
+        StudioBlueprintEngine.templates().filterNot { it.id == "ai_console" }
     }
 
     Column(
@@ -143,11 +136,11 @@ fun PluginHubV3Screen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CairnSectionTitle(
-                        title = "Plugins & Extensions",
-                        subtitle = "${registry.count { it.enabled }} active · ${pluginSpecs.size} plugin MCP tool(s)",
+                        title = "Plugins & Builder",
+                        subtitle = "${registry.count { it.enabled }} active · $cxextCount trigger extension(s) · 100% offline",
                         categoryKey = "systems",
                         icon = CairnIcons.Wrench,
-                        badgeText = "V3",
+                        badgeText = "Local",
                         modifier = Modifier.weight(1f)
                     )
                     CairnPrimaryButton(
@@ -156,16 +149,15 @@ fun PluginHubV3Screen(
                         contentColor = style.onEmber,
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Open Studio")
+                        Text("Open Visual Builder")
                     }
                 }
-                val pluginTabs = remember(registry.size, allMcpTools.size) {
+                val pluginTabs = remember(registry.size, cxextCount) {
                     listOf(
                         CairnDomainTabItem(PluginHubTab.INSTALLED.id, "Installed", "systems", CairnIcons.Layers, registry.size),
-                        CairnDomainTabItem(PluginHubTab.DISCOVER.id, "Discover", "joy", CairnIcons.Sparkles),
-                        CairnDomainTabItem(PluginHubTab.PERMISSIONS.id, "Permissions", "rest", CairnIcons.ShieldCheck),
-                        CairnDomainTabItem(PluginHubTab.BRIDGES.id, "MCP Bridges", "deep-work", CairnIcons.Zap, allMcpTools.size),
-                        CairnDomainTabItem(PluginHubTab.CXEXT.id, ".cxext Studio", "learning", CairnIcons.Layers)
+                        CairnDomainTabItem(PluginHubTab.TEMPLATES.id, "Templates", "joy", CairnIcons.Sparkles, offlineTemplates.size),
+                        CairnDomainTabItem(PluginHubTab.TRIGGERS.id, "Triggers", "learning", CairnIcons.Zap, cxextCount),
+                        CairnDomainTabItem(PluginHubTab.PERMISSIONS.id, "Permissions", "rest", CairnIcons.ShieldCheck)
                     )
                 }
                 CairnDomainTabStrip(
@@ -176,7 +168,7 @@ fun PluginHubV3Screen(
             }
         }
 
-        // Pending permission review banner (from Studio V3 or JSON import)
+        // Pending permission review banner (from Visual Builder or JSON import)
         pendingImport?.let { (pkg, report, diff) ->
             Surface(
                 color = style.surfaceRaised,
@@ -223,7 +215,7 @@ fun PluginHubV3Screen(
             PluginHubTab.INSTALLED -> {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(12.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (registry.isEmpty()) {
@@ -232,16 +224,16 @@ fun PluginHubV3Screen(
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("No plugins installed yet", style = MaterialTheme.typography.titleSmall, color = style.text)
                                     Text(
-                                        "Pick a ready-made template from Discover or build your own visually inside Studio V3.",
+                                        "Pick a ready-made template or assemble your own offline workspace in the Visual Builder.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = style.text2
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        CairnPrimaryButton(onClick = { activeTab = PluginHubTab.DISCOVER.id }) {
+                                        CairnPrimaryButton(onClick = { activeTab = PluginHubTab.TEMPLATES.id }) {
                                             Text("Browse Templates")
                                         }
                                         CairnSecondaryButton(onClick = onOpenStudio) {
-                                            Text("Build Visually")
+                                            Text("Open Visual Builder")
                                         }
                                     }
                                 }
@@ -249,7 +241,6 @@ fun PluginHubV3Screen(
                         }
                     } else {
                         items(registry, key = { it.pluginId }) { plugin ->
-                            val toolCount = pluginSpecs.count { it.pluginId == plugin.pluginId }
                             CairnCard {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(
@@ -260,7 +251,7 @@ fun PluginHubV3Screen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(plugin.name, style = MaterialTheme.typography.titleSmall, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(
-                                                "v${plugin.version} · ${plugin.grantedCapabilities.size} perm · $toolCount MCP tool(s)",
+                                                "v${plugin.version} · ${plugin.grantedCapabilities.size} perm · ${plugin.placements.size} placement(s)",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = style.text3
                                             )
@@ -283,7 +274,7 @@ fun PluginHubV3Screen(
                                         CairnSecondaryButton(onClick = {
                                             viewModel.loadInstalledPluginV2IntoBuilder(plugin.pluginId)
                                             onOpenStudio()
-                                        }) { Text("Edit") }
+                                        }) { Text("Edit in Builder") }
                                         CairnSecondaryButton(onClick = {
                                             viewModel.exportPluginV2Json(plugin.pluginId)
                                         }) { Text("Export") }
@@ -322,29 +313,19 @@ fun PluginHubV3Screen(
                             }
                         }
                     }
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            CairnSecondaryButton(onClick = onSwitchToLegacyV1) {
-                                Text("Legacy V1 Plugin View")
-                            }
-                        }
-                    }
                 }
             }
 
-            PluginHubTab.DISCOVER -> {
+            PluginHubTab.TEMPLATES -> {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(12.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
-                        Text("Starter Workspaces", style = MaterialTheme.typography.titleSmall, color = style.text)
+                        Text("Offline Starter Workspaces", style = MaterialTheme.typography.titleSmall, color = style.text)
                     }
-                    items(StudioBlueprintEngine.templates(), key = { it.id }) { tpl ->
+                    items(offlineTemplates, key = { it.id }) { tpl ->
                         CairnCard {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
@@ -353,7 +334,7 @@ fun PluginHubV3Screen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(tpl.name, style = MaterialTheme.typography.titleSmall, color = style.text)
-                                    CairnTagBadge(tpl.badge, isEmber = tpl.badge == "AI & MCP")
+                                    CairnTagBadge(tpl.badge, isEmber = tpl.badge == "Popular")
                                 }
                                 Text(tpl.tagline, style = MaterialTheme.typography.bodySmall, color = style.text2)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -381,7 +362,7 @@ fun PluginHubV3Screen(
                     item {
                         CairnCard {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Import Plugin JSON", style = MaterialTheme.typography.titleSmall, color = style.text)
+                                Text("Import Local Plugin JSON", style = MaterialTheme.typography.titleSmall, color = style.text)
                                 OutlinedTextField(
                                     value = importJsonInput,
                                     onValueChange = { importJsonInput = it },
@@ -397,19 +378,34 @@ fun PluginHubV3Screen(
                 }
             }
 
+            PluginHubTab.TRIGGERS -> {
+                CxextStudioSection(appState = appState, viewModel = viewModel)
+            }
+
             PluginHubTab.PERMISSIONS -> {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(12.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
                         CairnSunkenBox(borderColor = style.ok) {
                             Text(
-                                "Private journal text, PIN/security keys, and wake-up/medicine alarms are permanently inaccessible to all plugins.",
+                                "Private journal text, PIN/security keys, and wake-up/medicine alarms are permanently inaccessible to all plugins and .cxext triggers.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = style.text
                             )
+                        }
+                    }
+                    if (registry.isEmpty()) {
+                        item {
+                            CairnCard {
+                                Text(
+                                    "Install a plugin from Templates or build one in the Visual Builder to review its offline permissions here.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                            }
                         }
                     }
                     items(registry, key = { "perm_${it.pluginId}" }) { plugin ->
@@ -446,117 +442,6 @@ fun PluginHubV3Screen(
                         }
                     }
                 }
-            }
-
-            PluginHubTab.BRIDGES -> {
-                val mcpJson = remember(pluginSpecs.size) {
-                    McpProtocolKernel.exportMcpJsonConfig(includePluginCount = pluginSpecs.size)
-                }
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    item {
-                        CairnCard {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Plugin ↔ AI Harness MCP Bus", style = MaterialTheme.typography.titleSmall, color = style.text)
-                                Text(
-                                    "${allMcpTools.size} total tools registered (${pluginSpecs.size} from enabled plugins). Mutating tools require explicit permission + approval.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = style.text2
-                                )
-                                CairnPrimaryButton(onClick = {
-                                    clipboard.setText(AnnotatedString(mcpJson))
-                                    viewModel.showToast("Copied .mcp.json configuration")
-                                }) { Text("Copy .mcp.json for External Tools") }
-                            }
-                        }
-                    }
-                    bridgeDryRunResult?.let { preview ->
-                        item {
-                            CairnSunkenBox(borderColor = style.ok) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("MCP Bridge Dry Run", style = MaterialTheme.typography.labelSmall, color = style.ok, fontWeight = FontWeight.SemiBold)
-                                        Box(
-                                            modifier = Modifier
-                                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                                .clip(RoundedCornerShape(style.smallCorner))
-                                                .clickable(role = Role.Button) { bridgeDryRunResult = null }
-                                                .padding(horizontal = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text("Clear", style = MaterialTheme.typography.labelSmall, color = style.text2)
-                                        }
-                                    }
-                                    Text(preview, style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily), color = style.text)
-                                }
-                            }
-                        }
-                    }
-                    items(pluginSpecs, key = { "${it.pluginId}_${it.workflowId}" }) { spec ->
-                        CairnCard {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(spec.workflowTitle, style = MaterialTheme.typography.titleSmall, color = style.text)
-                                    CairnTagBadge(spec.riskTier.name, isEmber = spec.riskTier != ToolRiskTier.READ_ONLY)
-                                }
-                                Text(spec.description, style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                Text(
-                                    "Plugin: ${spec.pluginName} · Needs: ${spec.requiredCapability}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                                    color = style.text3
-                                )
-                                CairnSecondaryButton(onClick = {
-                                    val toolName = McpProtocolKernel.buildPluginToolName(spec.pluginId, spec.workflowId)
-                                    val capMap = registry.associate { it.pluginId to it.grantedCapabilities.toSet() }
-                                    val rpc = CloudAiHubEngine.hubJson.encodeToString(
-                                        JsonObject.serializer(),
-                                        buildJsonObject {
-                                            put("jsonrpc", "2.0")
-                                            put("id", 1)
-                                            put("method", "tools/call")
-                                            put("params", buildJsonObject {
-                                                put("name", toolName)
-                                                put("arguments", buildJsonObject {})
-                                            })
-                                        }
-                                    )
-                                    val out = McpProtocolKernel.dispatchJsonRpc(
-                                        rawJson = rpc,
-                                        state = appState,
-                                        pluginSpecs = pluginSpecs,
-                                        grantedCapsByPlugin = capMap,
-                                        allowWrite = false
-                                    )
-                                    bridgeDryRunResult = CloudAiHubEngine.hubJson.encodeToString(JsonObject.serializer(), out).take(600)
-                                }) { Text("Test Tool (Safe Check)") }
-                            }
-                        }
-                    }
-                    if (pluginSpecs.isEmpty()) {
-                        item {
-                            CairnSunkenBox {
-                                Text(
-                                    "Enable a plugin with workflows to publish its actions as MCP tools inside the AI Hub.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = style.text2
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            PluginHubTab.CXEXT -> {
-                CxextStudioSection(appState = appState, viewModel = viewModel)
             }
         }
     }

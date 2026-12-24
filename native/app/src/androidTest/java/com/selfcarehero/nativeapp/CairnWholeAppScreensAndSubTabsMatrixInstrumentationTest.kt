@@ -339,7 +339,6 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             "Evening Closure",
             "Living Life Web",
             "Insights & Analytics",
-            "AI Hub & Agents",
             "Settings & Controls",
             "Export & Backups"
         )
@@ -366,7 +365,6 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                         "Evening Closure" -> hasContentDescription("Close Evening Closure")
                         "Living Life Web" -> hasContentDescription("Close Life Constellation")
                         "Insights & Analytics" -> hasText("Insights")
-                        "AI Hub & Agents" -> hasText("AI Co-Pilot")
                         "Settings & Controls" -> hasText("Settings")
                         "Export & Backups" -> hasText("SAF Backup & Restore")
                         else -> hasContentDescription("More Options")
@@ -611,7 +609,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             "Reflect & Journal",
             "Breath Pacer",
             "Urge Surfing",
-            "AI Co-Pilot",
+            "Add Resource",
             "Reminders & Cues",
             "Reward Store"
         )
@@ -642,17 +640,20 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
     }
 
     @Test
-    fun aiHubAllFiveTabsAndSlashCommandsWorkWithoutCrash() {
+    fun learnAndYouHubsRenderFieldbookAndPrivacySafeJournalEntryPoints() {
         ActivityScenario.launch<MainActivity>(
-            CairnUiTestDriver.routeIntent(context, SanctuaryRoute.AI_HUB.route)
+            CairnUiTestDriver.routeIntent(context, SanctuaryRoute.LEARN.route)
         ).use {
-            composeRule.waitUntilAtLeastOneExists(hasText("Agent"), timeoutMillis = 12_000L)
-            listOf("Squads", "Connect", "MCP Tools", "Queue", "Agent").forEach { tab ->
-                CairnUiTestDriver.requireClickTab(composeRule, tab, substring = true)
-            }
-            listOf("/help", "/status", "/tools").forEach { cmd ->
-                CairnUiTestDriver.requireClickText(composeRule, cmd)
-            }
+            composeRule.waitUntilAtLeastOneExists(hasText("Fieldbook"), timeoutMillis = 12_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Things I Learned", timeoutMs = 8_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Mind Map", timeoutMs = 8_000L)
+        }
+        ActivityScenario.launch<MainActivity>(
+            CairnUiTestDriver.routeIntent(context, SanctuaryRoute.YOU.route)
+        ).use {
+            composeRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 12_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Life Atlas", timeoutMs = 8_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Plugins & Builder", timeoutMs = 8_000L)
         }
     }
 
@@ -661,8 +662,8 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.PLUGINS.route)
         ).use {
-            composeRule.waitUntilAtLeastOneExists(hasText("Plugins & Extensions"), timeoutMillis = 12_000L)
-            listOf("Discover", "Permissions", "MCP Bridges", "Installed").forEach { tab ->
+            composeRule.waitUntilAtLeastOneExists(hasText("Plugins & Builder"), timeoutMillis = 12_000L)
+            listOf("Templates", "Triggers", "Permissions", "Installed").forEach { tab ->
                 CairnUiTestDriver.requireClickTab(composeRule, tab, substring = true)
             }
         }
@@ -671,7 +672,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.PLUGIN_EDITOR.route)
         ).use {
             composeRule.waitUntil(timeoutMillis = 12_000L) {
-                composeRule.onAllNodes(hasText("Studio", substring = true)).fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodes(hasText("Builder", substring = true)).fetchSemanticsNodes().isNotEmpty()
             }
             listOf("Palette", "Inspect", "Preview", "Code", "Canvas").forEach { pane ->
                 CairnUiTestDriver.requireClickTab(composeRule, pane)

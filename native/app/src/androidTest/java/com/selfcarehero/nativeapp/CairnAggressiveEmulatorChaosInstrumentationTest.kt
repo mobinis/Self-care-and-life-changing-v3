@@ -64,7 +64,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
 
             // Rapidly thrash all primary tabs twice in a row
             repeat(2) {
-                listOf("Plan", "Learn", "Vault", "You", "Today").forEach { tab ->
+                listOf("Plan", "Learn", "You", "Today").forEach { tab ->
                     composeRule.onNodeWithContentDescription(tab).performClick()
                     composeRule.waitForIdle()
                 }
@@ -75,7 +75,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
             composeRule.waitUntilExactlyOneExists(hasContentDescription("More Options"), timeoutMillis = 10_000L)
 
             // Open every major tool reachable from the reorganized More Options sheet
-            val moreTargets = listOf("Breath Pacer", "Life Toolkit", "Settings & Controls", "Export & Backups", "AI Hub & Agents")
+            val moreTargets = listOf("Breath Pacer", "Life Toolkit", "Settings & Controls", "Export & Backups")
             moreTargets.forEach { title ->
                 composeRule.onNodeWithContentDescription("More Options").performClick()
                 composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 6_000L)
@@ -88,74 +88,23 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
     }
 
     @Test
-    fun aiHubByokVaultNeverLeaksOpenRouterModelsWhenSwitchingProviders() {
+    fun pluginsAndBuilderStayOfflineWithoutLegacyAiOrMcpPanels() {
         val intent = Intent(context, MainActivity::class.java).apply {
-            putExtra(MainActivity.EXTRA_OPEN_ROUTE, "ai_hub")
+            putExtra(MainActivity.EXTRA_OPEN_ROUTE, "plugins")
         }
         ActivityScenario.launch<MainActivity>(intent).use {
-            composeRule.waitUntilAtLeastOneExists(hasText("Connect"), timeoutMillis = 12_000L)
-            CairnUiTestDriver.requireClickTab(composeRule, "Connect")
-            CairnUiTestDriver.requireClickText(composeRule, "BYOK Provider Vault (Encrypted)")
+            composeRule.waitUntilAtLeastOneExists(hasText("Plugins & Builder"), timeoutMillis = 12_000L)
             assertTrue(
-                "Expected '1-Tap OpenAI-Compatible Presets' inside expanded BYOK vault",
-                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "1-Tap OpenAI-Compatible Presets")
-            )
-
-            // Select Google Gemini and assert strictly Gemini models appear (not Llama 3.3 70B OpenRouter)
-            CairnUiTestDriver.requireClickText(composeRule, "Google Gemini")
-            assertTrue(
-                "Expected 'Google Gemini models' scoped header",
-                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Google Gemini models")
+                "MCP Bridges tab must remain removed from unified offline Plugin Hub",
+                composeRule.onAllNodesWithText("MCP Bridges").fetchSemanticsNodes().isEmpty()
             )
             assertTrue(
-                "Expected 'Gemini 4 Hydrogen' chip under Google Gemini",
-                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Gemini 4 Hydrogen")
+                "Legacy V1 toggle must remain removed from unified offline Plugin Hub",
+                composeRule.onAllNodesWithText("Legacy V1 Plugin View").fetchSemanticsNodes().isEmpty()
             )
-            assertTrue(
-                "OpenRouter model label leaked under Google Gemini!",
-                composeRule.onAllNodesWithText("DeepSeek V3").fetchSemanticsNodes().isEmpty()
-            )
-            assertTrue(
-                "OpenRouter scoped header leaked under Google Gemini!",
-                composeRule.onAllNodesWithText("OpenRouter models").fetchSemanticsNodes().isEmpty()
-            )
-
-            // Switch to Anthropic Claude and assert strictly Claude models appear
-            CairnUiTestDriver.requireClickText(composeRule, "Anthropic Claude")
-            assertTrue(
-                "Expected 'Anthropic Claude models' scoped header",
-                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Anthropic Claude models")
-            )
-            assertTrue(
-                "Expected 'Claude Sonnet 4' chip under Anthropic Claude",
-                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Claude Sonnet 4")
-            )
-            assertTrue(
-                "Gemini model leaked under Anthropic Claude!",
-                composeRule.onAllNodesWithText("Gemini 4 Hydrogen").fetchSemanticsNodes().isEmpty()
-            )
-
-            // Switch to Groq preset and assert strictly Groq models appear
-            CairnUiTestDriver.requireClickText(composeRule, "Groq (Free Tier)")
-            assertTrue(
-                "Expected 'Groq models' scoped header",
-                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Groq models")
-            )
-            assertTrue(
-                "Expected 'Llama 3.3 70B' chip under Groq",
-                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Llama 3.3 70B")
-            )
-
-            // Switch to Local Endpoint (Ollama) and verify OpenRouter labels stay absent
-            CairnUiTestDriver.requireClickText(composeRule, "Local Endpoint")
-            assertTrue(
-                "Expected 'Local Endpoint models' scoped header",
-                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Local Endpoint models")
-            )
-            assertTrue(
-                "Expected 'Qwen 3 8B' chip under Local Endpoint",
-                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Qwen 3 8B")
-            )
+            listOf("Templates", "Triggers", "Permissions", "Installed").forEach { tab ->
+                CairnUiTestDriver.requireClickTab(composeRule, tab, substring = true)
+            }
         }
     }
 
@@ -230,8 +179,8 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
             composeRule.waitUntilExactlyOneExists(hasContentDescription("More Options"), timeoutMillis = 12_000L)
             composeRule.onNodeWithContentDescription("Plan").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 8_000L)
-            composeRule.onNodeWithContentDescription("Vault").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Journal & Reflections"), timeoutMillis = 8_000L)
+            composeRule.onNodeWithContentDescription("You").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 8_000L)
             composeRule.onNodeWithContentDescription("Today").performClick()
             composeRule.waitForIdle()
         }

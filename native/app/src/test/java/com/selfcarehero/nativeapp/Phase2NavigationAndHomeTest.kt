@@ -26,14 +26,14 @@ class Phase2NavigationAndHomeTest {
     }
 
     @Test
-    fun bottomBarUsesFivePrimaryEnvironmentsAndPreservesRouteMapping() {
+    fun bottomBarUsesFourPrimaryEnvironmentsAndPreservesRouteMapping() {
         val chrome = readMainSource("ui/components/AppShellChrome.kt")
 
         assertTrue(chrome.contains("""label = "Today""""))
         assertTrue(chrome.contains("""label = "Plan""""))
         assertTrue(chrome.contains("""label = "Learn""""))
-        assertTrue(chrome.contains("""label = "Vault""""))
         assertTrue(chrome.contains("""label = "You""""))
+        assertFalse(chrome.contains("""label = "Vault""""))
         assertTrue(chrome.contains("""contentDescription = "Quick Add""""))
         assertTrue(chrome.contains("CairnEditorialDivider()"))
         assertFalse(chrome.contains("""label = "Time Block""""))
@@ -44,8 +44,8 @@ class Phase2NavigationAndHomeTest {
         assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("timeblocking"))
         assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("timeblock"))
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("learn"))
-        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("vault"))
-        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("reflect"))
+        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("vault"))
+        assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("reflect"))
         assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("you"))
         assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("insights"))
         assertEquals(BottomNavGroupId.TODAY, TodayNavigationEngine.resolveBottomNavGroup("urge"))
@@ -118,19 +118,21 @@ class Phase2NavigationAndHomeTest {
     }
 
     @Test
-    fun allTwelveRoutesAndAppShortcutsRemainIntact() {
+    fun allFourteenRoutesAndAppShortcutsRemainIntact() {
         val vm = readMainSource("ui/SanctuaryViewModel.kt")
         val appDir = resolveNativeAppDir()
         val shortcuts = File(appDir, "src/main/res/xml/shortcuts.xml").readText()
         val manifest = File(appDir, "src/main/AndroidManifest.xml").readText()
 
         listOf(
-            "TODAY(", "PLAN(", "TIME_BLOCK(", "LEARN(", "VAULT(", "YOU(",
+            "TODAY(", "PLAN(", "TIME_BLOCK(", "LEARN(", "YOU(",
             "GROWTH(", "INSIGHTS(", "REFLECT(", "URGE(", "REMINDERS(", "SETTINGS(",
-            "AI_HUB(", "PLUGINS(", "PLUGIN_DETAIL(", "PLUGIN_EDITOR("
+            "PLUGINS(", "PLUGIN_DETAIL(", "PLUGIN_EDITOR("
         ).forEach { route ->
             assertTrue("SanctuaryRoute missing $route", vm.contains(route))
         }
+        assertFalse("Obsolete VAULT route must remain removed", vm.contains("VAULT("))
+        assertFalse("Obsolete AI_HUB route must remain removed", vm.contains("AI_HUB("))
         assertTrue("shortcuts.xml must preserve 4 shortcuts", Regex("<shortcut\\s").findAll(shortcuts).count() == 4)
         assertTrue(
             "AndroidManifest must preserve cairn://auth/callback deep link",
@@ -180,9 +182,9 @@ class Phase2NavigationAndHomeTest {
     @Test
     fun reflectAndInsightsResolveToDistinctBottomGroupsAndPluginDeepLinksSanitizeSafely() {
         val chrome = readMainSource("ui/components/AppShellChrome.kt")
-        val vaultTabBlock = chrome.substringAfter("""label = "Vault"""")
+        val learnTabBlock = chrome.substringAfter("""label = "Learn"""")
             .substringBefore("modifier = Modifier.weight(1f)")
-        assertTrue("Vault bottom tab must navigate to SanctuaryRoute.VAULT", vaultTabBlock.contains("onSelectRoute(SanctuaryRoute.VAULT)"))
+        assertTrue("Learn bottom tab must navigate to SanctuaryRoute.LEARN", learnTabBlock.contains("onSelectRoute(SanctuaryRoute.LEARN)"))
         val youTabBlock = chrome.substringAfter("""label = "You"""")
             .substringBefore("modifier = Modifier.weight(1f)")
         assertTrue("You bottom tab must navigate to SanctuaryRoute.YOU", youTabBlock.contains("onSelectRoute(SanctuaryRoute.YOU)"))
@@ -193,7 +195,7 @@ class Phase2NavigationAndHomeTest {
         assertTrue("MainActivity must defer plugin:// consumption until initial hydration finishes", mainActivity.contains("if (isStateLoading) return@LaunchedEffect"))
 
         assertEquals("today", CairnDeepLinkSanitizer.sanitizeNavExtra("today"))
-        assertEquals("ai_hub", CairnDeepLinkSanitizer.sanitizeNavExtra("ai_hub"))
+        assertEquals("plugins", CairnDeepLinkSanitizer.sanitizeNavExtra("plugins"))
         assertEquals("plugin://study_hub", CairnDeepLinkSanitizer.sanitizeNavExtra("plugin://study_hub"))
         assertEquals("plugin://my.study-workspace/home", CairnDeepLinkSanitizer.sanitizeNavExtra("plugin://my.study-workspace/home"))
 

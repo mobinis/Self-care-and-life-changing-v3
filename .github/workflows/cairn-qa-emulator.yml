@@ -4,14 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       api_level:
-        description: "Android 14 target emulator API level"
+        description: "Android 12 target emulator API level (SM-M315F / One UI Core 4.1)"
         required: false
-        default: "34"
+        default: "31"
         type: choice
         options:
+          - "31"
           - "34"
       run_variations:
-        description: "Run Android 14 shuffled-order & large-font accessibility variation pass"
+        description: "Run Android 12 shuffled-order & large-font accessibility variation pass"
         required: false
         default: true
         type: boolean
@@ -518,13 +519,13 @@ jobs:
           retention-days: 14
 
   emulator-app-exploration:
-    name: Emulator App Exploration & Chaos (Android 14 API 34)
+    name: Emulator App Exploration & Chaos (Android 12 API 31)
     needs: [build-app-apk]
     if: needs.build-app-apk.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      EMU_API: ${{ inputs.api_level || '34' }}
+      EMU_API: ${{ inputs.api_level || '31' }}
       EXPECTED_COMMIT_SHA: ${{ github.sha }}
       EXPECTED_RUN_ID: ${{ github.run_id }}
       EXPECTED_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}
@@ -538,11 +539,11 @@ jobs:
           name: cairn-app-debug-apk-${{ github.run_id }}
           path: prebuilt-app-apk
 
-      - name: Cache Android emulator system image (API 34)
+      - name: Cache Android emulator system image (API 31)
         uses: actions/cache@v6
         with:
-          path: /usr/local/lib/android/sdk/system-images/android-34
-          key: ${{ runner.os }}-emu-sysimg-google_apis-x86_64-api-34
+          path: /usr/local/lib/android/sdk/system-images/android-31
+          key: ${{ runner.os }}-emu-sysimg-google_apis-x86_64-api-31
 
       - name: Enable KVM group permissions for hardware-accelerated emulator
         shell: bash
@@ -552,14 +553,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm || true
           ls -la /dev/kvm || echo "WARN: /dev/kvm not present on runner"
 
-      - name: Run real UI-verified Android 14 exploration & strict Monkey (canonical + shuffled seed)
+      - name: Run real UI-verified Android 12 exploration & strict Monkey (canonical + shuffled seed)
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 31
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          avd-name: cairn-explore-api-34
+          avd-name: cairn-explore-api-31
           disable-animations: true
           emulator-options: >-
             -no-window
@@ -589,13 +590,13 @@ jobs:
             --require-exploration-steps \
             --require-route-coverage \
             --require-apk-installed \
-            --run-label "emulator-app-exploration-android14-api34" \
+            --run-label "emulator-app-exploration-android12-api31" \
             --monkey-log "$DIAG_DIR/monkey.txt" \
             --logcat-log "$DIAG_DIR/logcat.txt" \
             --output-dir "$DIAG_DIR"
           if [ -f "$DIAG_DIR/chaos-summary.txt" ]; then
             {
-              echo "### Android 14 (API 34) Exploration Summary"
+              echo "### Android 12 (API 31) Exploration Summary"
               echo '```text'
               cat "$DIAG_DIR/chaos-summary.txt"
               echo '```'
@@ -619,26 +620,26 @@ jobs:
               context,
               core,
               bugJsonPath: 'native/app/build/reports/cairn-exploration/bug-log.json',
-              jobLabel: "Android 14 Exploration & Chaos (API 34)",
+              jobLabel: "Android 12 Exploration & Chaos (API 31)",
             });
 
       - name: Upload exploration screenshots, UI dumps, logs & reports
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: cairn-emulator-exploration-api34-${{ github.run_id }}
+          name: cairn-emulator-exploration-api31-${{ github.run_id }}
           path: native/app/build/reports/cairn-exploration/
           if-no-files-found: warn
           retention-days: 14
 
   instrumentation-smoke:
-    name: Emulator Instrumentation Tests (Android 14 API 34 · Standard)
+    name: Emulator Instrumentation Tests (Android 12 API 31 · Standard)
     needs: [build-app-apk, build-test-apk]
     if: needs.build-app-apk.result == 'success' && needs.build-test-apk.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      EMU_API: "34"
+      EMU_API: "31"
       EXPECTED_COMMIT_SHA: ${{ github.sha }}
       EXPECTED_RUN_ID: ${{ github.run_id }}
       EXPECTED_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}
@@ -658,11 +659,11 @@ jobs:
           name: cairn-androidtest-apk-${{ github.run_id }}
           path: prebuilt-apks/test
 
-      - name: Cache Android emulator system image (API 34)
+      - name: Cache Android emulator system image (API 31)
         uses: actions/cache@v6
         with:
-          path: /usr/local/lib/android/sdk/system-images/android-34
-          key: ${{ runner.os }}-emu-sysimg-google_apis-x86_64-api-34
+          path: /usr/local/lib/android/sdk/system-images/android-31
+          key: ${{ runner.os }}-emu-sysimg-google_apis-x86_64-api-31
 
       - name: Enable KVM group permissions for hardware-accelerated emulator
         shell: bash
@@ -672,14 +673,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm || true
           ls -la /dev/kvm || echo "WARN: /dev/kvm not present on runner"
 
-      - name: Run zero-Gradle ADB instrumentation suite (Android 14 · Standard)
+      - name: Run zero-Gradle ADB instrumentation suite (Android 12 · Standard)
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 31
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          avd-name: cairn-api-34
+          avd-name: cairn-api-31
           disable-animations: true
           emulator-options: >-
             -no-window
@@ -734,14 +735,14 @@ jobs:
               context,
               core,
               bugJsonPath: 'native/app/build/reports/cairn-emulator/bug-log.json',
-              jobLabel: "Android 14 Instrumentation Suite (API 34 Standard)",
+              jobLabel: "Android 12 Instrumentation Suite (API 31 Standard)",
             });
 
       - name: Upload instrumentation reports, timings, and emulator evidence
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: cairn-emulator-smoke-api34-${{ github.run_id }}
+          name: cairn-emulator-smoke-api31-${{ github.run_id }}
           path: |
             native/app/build/outputs/androidTest-results/
             native/app/build/reports/cairn-emulator/
@@ -749,7 +750,7 @@ jobs:
           retention-days: 14
 
   instrumentation-matrix:
-    name: Android 14 Shuffled Order & Large-Font Variation (${{ matrix.variation_id }})
+    name: Android 12 Shuffled Order & Large-Font Variation (${{ matrix.variation_id }})
     needs: [build-app-apk, build-test-apk]
     if: needs.build-app-apk.result == 'success' && needs.build-test-apk.result == 'success' && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_variations != false))
     runs-on: ubuntu-latest
@@ -784,11 +785,11 @@ jobs:
           name: cairn-androidtest-apk-${{ github.run_id }}
           path: prebuilt-apks/test
 
-      - name: Cache Android emulator system image (API 34)
+      - name: Cache Android emulator system image (API 31)
         uses: actions/cache@v6
         with:
-          path: /usr/local/lib/android/sdk/system-images/android-34
-          key: ${{ runner.os }}-emu-sysimg-google_apis-x86_64-api-34
+          path: /usr/local/lib/android/sdk/system-images/android-31
+          key: ${{ runner.os }}-emu-sysimg-google_apis-x86_64-api-31
 
       - name: Enable KVM group permissions
         shell: bash
@@ -797,14 +798,14 @@ jobs:
           sudo udevadm control --reload-rules || true
           sudo udevadm trigger --name-match=kvm || true
 
-      - name: Run zero-Gradle Android 14 variation suite & capture diagnostics
+      - name: Run zero-Gradle Android 12 variation suite & capture diagnostics
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 31
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          avd-name: cairn-api34-${{ matrix.variation_id }}
+          avd-name: cairn-api31-${{ matrix.variation_id }}
           disable-animations: true
           emulator-options: >-
             -no-window
@@ -859,7 +860,7 @@ jobs:
               context,
               core,
               bugJsonPath: "native/app/build/reports/cairn-emulator-${{ matrix.variation_id }}/bug-log.json",
-              jobLabel: "Android 14 Variation (${{ matrix.variation_id }})",
+              jobLabel: "Android 12 Variation (${{ matrix.variation_id }})",
             });
 
       - name: Upload variation artifacts
@@ -907,7 +908,7 @@ jobs:
           fi
 
           {
-            echo "## Cairn Android 14 (API 34) Emulator QA Lab — Truthful Lane Summary"
+            echo "## Cairn Android 12 (API 31) Emulator QA Lab — Truthful Lane Summary"
             echo ""
             echo "| Lane | Result | Required |"
             echo "|---|---|---|"
@@ -915,9 +916,9 @@ jobs:
             echo "| build-test-apk | \`$R_TEST\` | YES |"
             echo "| web-companion | \`$R_WEB\` | YES |"
             echo "| android-static-and-jvm | \`$R_JVM\` | YES |"
-            echo "| emulator-app-exploration (API 34 shuffled) | \`$R_EXPLORE\` | YES |"
-            echo "| instrumentation-smoke (API 34 standard) | \`$R_SMOKE\` | YES |"
-            echo "| instrumentation-variations (API 34 shuffled + font scale 1.6 / 0.85) | \`$R_MATRIX\` | $EXPECT_MATRIX |"
+            echo "| emulator-app-exploration (API 31 shuffled) | \`$R_EXPLORE\` | YES |"
+            echo "| instrumentation-smoke (API 31 standard) | \`$R_SMOKE\` | YES |"
+            echo "| instrumentation-variations (API 31 shuffled + font scale 1.6 / 0.85) | \`$R_MATRIX\` | $EXPECT_MATRIX |"
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -940,7 +941,7 @@ jobs:
           done
 
           if [ "$EXPECT_MATRIX" = "true" ] && [ "$R_MATRIX" != "success" ]; then
-            echo "GATE FAIL: Expected Android 14 variation lane 'instrumentation-matrix' finished with '$R_MATRIX'."
+            echo "GATE FAIL: Expected Android 12 variation lane 'instrumentation-matrix' finished with '$R_MATRIX'."
             FAILED=1
           fi
 
@@ -948,4 +949,4 @@ jobs:
             echo "Overall QA Gate: FAILED — refusing to report green when any required lane failed, was skipped, or was cancelled."
             exit 1
           fi
-          echo "Overall QA Gate: PASSED — all required Android 14 lanes succeeded."
+          echo "Overall QA Gate: PASSED — all required Android 12 lanes succeeded."

@@ -40,6 +40,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnStatusBanner
 import com.selfcarehero.nativeapp.ui.openEnglishStudio
+import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.openLearningEcosystem
 import com.selfcarehero.nativeapp.ui.openMoneyPillar
 import com.selfcarehero.nativeapp.ui.openResourceCapture
@@ -127,7 +128,7 @@ fun LearnHubScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (!stateLoadError.isNullOrBlank()) {
@@ -191,7 +192,8 @@ fun LearnHubScreen(
                 onNavigate = onNavigate,
                 onNavigateGrowth = onNavigateGrowth,
                 onSelectLibraryType = { libraryTypeId = it.id },
-                onOpenResourceCapture = { viewModel.openResourceCapture() }
+                onOpenResourceCapture = { viewModel.openResourceCapture() },
+                onOpenFieldbook = { viewModel.openFieldbook() }
             )
 
             LearnSection.DOMAINS -> learnDomainsSection(

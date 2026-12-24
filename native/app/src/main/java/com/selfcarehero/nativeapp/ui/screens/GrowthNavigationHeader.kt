@@ -55,7 +55,6 @@ internal fun categoryKeyForGrowthHub(hub: GrowthHub): String = when (hub) {
 private fun sanctuaryRouteForOwner(group: BottomNavGroupId): SanctuaryRoute = when (group) {
     BottomNavGroupId.PLAN -> SanctuaryRoute.PLAN
     BottomNavGroupId.LEARN -> SanctuaryRoute.LEARN
-    BottomNavGroupId.VAULT -> SanctuaryRoute.VAULT
     BottomNavGroupId.YOU -> SanctuaryRoute.YOU
     BottomNavGroupId.TODAY -> SanctuaryRoute.TODAY
 }
@@ -63,7 +62,6 @@ private fun sanctuaryRouteForOwner(group: BottomNavGroupId): SanctuaryRoute = wh
 private fun labelForOwnerGroup(group: BottomNavGroupId): String = when (group) {
     BottomNavGroupId.PLAN -> "Plan"
     BottomNavGroupId.LEARN -> "Learn"
-    BottomNavGroupId.VAULT -> "Vault"
     BottomNavGroupId.YOU -> "You"
     BottomNavGroupId.TODAY -> "Today"
 }
@@ -170,7 +168,7 @@ internal fun GrowthNavigationHeaderCard(
                 Spacer(Modifier.width(6.dp))
                 Text(ownerAction.actionLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (ownerAction.navGroup == BottomNavGroupId.VAULT) {
+            if (ownerAction.navGroup == BottomNavGroupId.LEARN) {
                 CairnSelectChip(
                     label = if (activeFieldbookCount > 0) "Fieldbook ($activeFieldbookCount)" else "Fieldbook",
                     selected = false,
@@ -223,7 +221,7 @@ internal fun GrowthNavigationHeaderCard(
                     color = style.text2
                 )
                 val relatedTools = buildList {
-                    if (ownerAction.navGroup != BottomNavGroupId.VAULT) {
+                    if (ownerAction.navGroup != BottomNavGroupId.LEARN) {
                         add(
                             Triple(
                                 "fieldbook",

@@ -43,8 +43,8 @@ class CairnEndToEndJourneysInstrumentationTest {
             composeRule.onNodeWithContentDescription("Today").assertExists()
             composeRule.onNodeWithContentDescription("Plan").assertExists()
             composeRule.onNodeWithContentDescription("Learn").assertExists()
-            composeRule.onNodeWithContentDescription("Vault").assertExists()
             composeRule.onNodeWithContentDescription("You").assertExists()
+            composeRule.onNodeWithContentDescription("Vault").assertDoesNotExist()
 
             composeRule.onNodeWithContentDescription("Plan").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 8_000L)
@@ -52,11 +52,9 @@ class CairnEndToEndJourneysInstrumentationTest {
             composeRule.onNodeWithContentDescription("Learn").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Personal Development & Psychology"), timeoutMillis = 8_000L)
 
-            composeRule.onNodeWithContentDescription("Vault").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Journal & Reflections"), timeoutMillis = 8_000L)
-
             composeRule.onNodeWithContentDescription("You").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Money & Venture Pillar"), timeoutMillis = 8_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 8_000L)
 
             composeRule.onNodeWithContentDescription("Today").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 8_000L)
@@ -64,11 +62,11 @@ class CairnEndToEndJourneysInstrumentationTest {
     }
 
     @Test
-    fun quickAddSpeedDialAndMoreOptionsSheetRouteToAiCopilot() {
+    fun quickAddSpeedDialAndMoreOptionsSheetRouteToSettings() {
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.waitUntilExactlyOneExists(hasContentDescription("More Options"), timeoutMillis = 12_000L)
 
-            // Today screen has its own Quick Add card plus center BottomNav FAB; click first Quick Add control safely.
+            // Quick Add opens via floating FAB; click first Quick Add control safely.
             composeRule.onAllNodesWithContentDescription("Quick Add").onFirst().performClick()
             composeRule.waitUntilAtLeastOneExists(hasContentDescription("Close action sheet"), timeoutMillis = 6_000L)
             composeRule.onNodeWithContentDescription("Close action sheet").performClick()
@@ -77,9 +75,9 @@ class CairnEndToEndJourneysInstrumentationTest {
             composeRule.onNodeWithContentDescription("More Options").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 6_000L)
             composeRule.onNodeWithText("Breath Pacer").assertExists()
-            composeRule.onNodeWithText("AI Hub & Agents").performScrollTo().performClick()
+            composeRule.onNodeWithText("Settings & Controls").performScrollTo().performClick()
 
-            composeRule.waitUntilAtLeastOneExists(hasText("AI Co-Pilot"), timeoutMillis = 8_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Settings"), timeoutMillis = 8_000L)
         }
     }
 
@@ -98,16 +96,16 @@ class CairnEndToEndJourneysInstrumentationTest {
         assertTrue("Dark mode preference must persist across recreation", persistedPrefs.isDarkMode == true)
 
         val deepLinkIntent = Intent(context, MainActivity::class.java).apply {
-            putExtra(MainActivity.EXTRA_OPEN_ROUTE, "ai_hub")
+            putExtra(MainActivity.EXTRA_OPEN_ROUTE, "plugins")
         }
         ActivityScenario.launch<MainActivity>(deepLinkIntent).use {
-            composeRule.waitUntilAtLeastOneExists(hasText("AI Co-Pilot"), timeoutMillis = 10_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Plugins & Builder"), timeoutMillis = 10_000L)
         }
     }
 
     @Test
     fun primaryRoutesSatisfyCanonicalContractsAndAdversarialDeepLinksFallBackSafely() {
-        val primaryIds = listOf("today", "plan", "learn", "vault", "you")
+        val primaryIds = listOf("today", "plan", "learn", "you")
         primaryIds.forEach { routeId ->
             val contract = com.selfcarehero.nativeapp.domain.QaContractRegistry.contractForRoute(routeId)
                 ?: throw AssertionError("Missing QaScreenContract for route '$routeId'")

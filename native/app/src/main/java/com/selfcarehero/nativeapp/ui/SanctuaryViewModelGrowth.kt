@@ -876,6 +876,36 @@ fun SanctuaryViewModel.addMasterclassVideo(title: String, instructor: String, ur
     }
 }
 
+fun SanctuaryViewModel.updateVideoResource(
+    videoId: String,
+    title: String,
+    instructor: String,
+    url: String,
+    category: String,
+    durationLabel: String = "",
+    notes: String = ""
+) {
+    val existing = appState.value.videoResources.firstOrNull { it.id == videoId } ?: return
+    val (updated, check) = LibraryResourceEngine.updateVideoResource(
+        existing = existing,
+        title = title,
+        instructor = instructor,
+        url = url,
+        category = category,
+        durationLabel = durationLabel.ifBlank { existing.durationLabel },
+        description = notes.ifBlank { existing.description }
+    )
+    if (!check.ok || updated == null) {
+        showToast(check.error ?: "Invalid video URL.")
+        return
+    }
+    updateState(toast = "Updated video '${updated.title}'") { s ->
+        s.copy(
+            videoResources = s.videoResources.map { if (it.id == videoId) updated else it }
+        )
+    }
+}
+
 fun SanctuaryViewModel.toggleVideoFavorite(videoId: String) {
     updateState { s ->
         s.copy(videoResources = s.videoResources.map {

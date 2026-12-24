@@ -59,12 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
-import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
-import com.selfcarehero.nativeapp.domain.WholeAppControlRegistry
-import com.selfcarehero.nativeapp.domain.harness.AgentRolePreset
-import com.selfcarehero.nativeapp.domain.harness.KeylessExternalBridge
-import com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel
-import com.selfcarehero.nativeapp.domain.harness.UniversalToolCallParser
 import com.selfcarehero.nativeapp.plugins.studio.StudioActionBinding
 import com.selfcarehero.nativeapp.plugins.studio.StudioActionKind
 import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
@@ -83,15 +77,11 @@ import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
-import com.selfcarehero.nativeapp.ui.setPendingAgentPromptDraft
 import com.selfcarehero.nativeapp.ui.stagePluginV2DraftForReview
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.updatePluginV2BuilderDraft
 import com.selfcarehero.nativeapp.ui.updateStudioEditorState
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 private enum class StudioPane(val id: String, val label: String) {
     CANVAS("canvas", "Canvas"),
@@ -106,15 +96,10 @@ private enum class StudioPane(val id: String, val label: String) {
 fun StudioCanvasV3Screen(
     viewModel: SanctuaryViewModel,
     onOpenManager: () -> Unit,
-    onOpenAiHub: () -> Unit = {},
-    onSwitchToLegacy: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
-    val appState by viewModel.appState.collectAsState()
-    val pluginV2Registry by viewModel.pluginV2Registry.collectAsState()
     val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
 
     val editorState by viewModel.studioEditorState.collectAsState()
     var activePane by rememberSaveable { mutableStateOf(StudioPane.CANVAS.id) }
@@ -125,7 +110,7 @@ fun StudioCanvasV3Screen(
     var paletteCategory by rememberSaveable { mutableStateOf("all") }
     var pasteBlueprintText by rememberSaveable { mutableStateOf("") }
     var blueprintError by rememberSaveable { mutableStateOf<String?>(null) }
-    var lastToolOutput by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastActionOutput by rememberSaveable { mutableStateOf<String?>(null) }
     val density = LocalDensity.current
     val dragSlotHeightPx = with(density) { 96.dp.toPx() }.coerceAtLeast(1f)
 
@@ -136,14 +121,20 @@ fun StudioCanvasV3Screen(
     var draggingNodeId by remember { mutableStateOf<String?>(null) }
     var dragAccumulatedY by remember { mutableFloatStateOf(0f) }
 
-    val pluginSpecs = remember(pluginV2Registry) {
-        McpProtocolKernel.extractPluginToolSpecs(pluginV2Registry)
+    val offlineNodeCategories = remember {
+        StudioNodeCategory.entries.filterNot { it == StudioNodeCategory.AGENT }
     }
-    val grantedCaps = remember(pluginV2Registry) {
-        pluginV2Registry.associate { it.pluginId to it.grantedCapabilities.toSet() }
+    val offlineActionKinds = remember {
+        listOf(
+            StudioActionKind.NONE,
+            StudioActionKind.NAVIGATE_SCREEN,
+            StudioActionKind.LOG_HABIT,
+            StudioActionKind.CREATE_TIMEBLOCK,
+            StudioActionKind.SHOW_MESSAGE
+        )
     }
-    val allMcpTools = remember(pluginSpecs, grantedCaps) {
-        McpProtocolKernel.listAllTools(pluginSpecs = pluginSpecs, grantedCapsByPlugin = grantedCaps, includeDisabledPlugins = false)
+    val offlineTemplates = remember {
+        StudioBlueprintEngine.templates().filterNot { it.id == "ai_console" }
     }
 
     val screen = editorState.activeScreen
@@ -181,7 +172,7 @@ fun StudioCanvasV3Screen(
                         subtitle = "${editorState.project.screens.size} screen(s) · ${StudioBlueprintEngine.countNodes(screen?.nodes.orEmpty())} blocks",
                         categoryKey = "deep-work",
                         icon = CairnIcons.LayoutGrid,
-                        badgeText = "Studio V3",
+                        badgeText = "Builder",
                         modifier = Modifier.weight(1f)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -227,7 +218,7 @@ fun StudioCanvasV3Screen(
                             categoryKey = "systems",
                             onClick = {
                                 viewModel.updateStudioEditorState(StudioBlueprintEngine.selectScreen(editorState, scr.id))
-                                lastToolOutput = null
+                                lastActionOutput = null
                             }
                         )
                     }
@@ -290,7 +281,7 @@ fun StudioCanvasV3Screen(
                                 ) {
                                     Text("Empty screen", style = MaterialTheme.typography.titleSmall, color = style.text)
                                     Text(
-                                        "Add cards, KPI metrics, forms, timers, or direct AI & MCP tool buttons.",
+                                        "Add cards, KPI metrics, checklists, timers, sliders, or offline Cairn action buttons.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = style.text2
                                     )
@@ -412,23 +403,25 @@ fun StudioCanvasV3Screen(
             StudioPane.PALETTE -> {
                 val targetContainer = selectedNode?.takeIf { it.kind.isContainer }
                 val filteredKinds = remember(paletteQuery, paletteCategory) {
-                    StudioNodeKind.entries.filter { kind ->
-                        val catOk = paletteCategory == "all" || kind.category.id == paletteCategory
-                        val q = paletteQuery.trim().lowercase()
-                        val qOk = q.isBlank() || kind.label.lowercase().contains(q) || kind.id.lowercase().contains(q)
-                        catOk && qOk
-                    }
+                    StudioNodeKind.entries
+                        .filterNot { it.category == StudioNodeCategory.AGENT }
+                        .filter { kind ->
+                            val catOk = paletteCategory == "all" || kind.category.id == paletteCategory
+                            val q = paletteQuery.trim().lowercase()
+                            val qOk = q.isBlank() || kind.label.lowercase().contains(q) || kind.id.lowercase().contains(q)
+                            catOk && qOk
+                        }
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(12.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     item {
                         OutlinedTextField(
                             value = paletteQuery,
                             onValueChange = { paletteQuery = it },
-                            placeholder = { Text("Search blocks (Metric, Grid, MCP Tool...)") },
+                            placeholder = { Text("Search blocks (Card, Metric, Timer, Button...)") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -439,11 +432,10 @@ fun StudioCanvasV3Screen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             CairnSelectChip("All", paletteCategory == "all", { paletteCategory = "all" })
-                            StudioNodeCategory.entries.forEach { cat ->
+                            offlineNodeCategories.forEach { cat ->
                                 CairnSelectChip(
                                     label = cat.label,
                                     selected = paletteCategory == cat.id,
-                                    isEmberHighlight = cat == StudioNodeCategory.AGENT,
                                     onClick = { paletteCategory = cat.id }
                                 )
                             }
@@ -482,18 +474,14 @@ fun StudioCanvasV3Screen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(kind.label, style = MaterialTheme.typography.titleSmall, color = style.text)
                                     Text(
-                                        when {
-                                            kind.isContainer -> "Container — holds nested blocks"
-                                            kind.category == StudioNodeCategory.AGENT -> "Connects directly to Cairn AI Harness & MCP"
-                                            else -> kind.category.label
-                                        },
+                                        if (kind.isContainer) "Container — holds nested blocks" else kind.category.label,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = style.text3
                                     )
                                 }
                                 CairnTagBadge(
                                     text = if (kind.isContainer) "Nest" else kind.category.label,
-                                    isEmber = kind.category == StudioNodeCategory.AGENT
+                                    isEmber = kind.isContainer
                                 )
                             }
                         }
@@ -511,7 +499,7 @@ fun StudioCanvasV3Screen(
                     if (node == null) {
                         item {
                             CairnCard {
-                                Text("Select a block on the Canvas to edit its label, properties, container, or MCP action.", color = style.text2)
+                                Text("Select a block on the Canvas to edit its label, properties, nesting, or offline Cairn action.", color = style.text2)
                             }
                         }
                     } else {
@@ -524,7 +512,7 @@ fun StudioCanvasV3Screen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(node.kind.label, style = MaterialTheme.typography.titleSmall, color = style.text)
-                                        CairnTagBadge(node.kind.category.label, isEmber = node.kind.category == StudioNodeCategory.AGENT)
+                                        CairnTagBadge(node.kind.category.label, isEmber = node.kind.isContainer)
                                     }
                                     OutlinedTextField(
                                         value = node.label,
@@ -558,20 +546,20 @@ fun StudioCanvasV3Screen(
                             }
                         }
 
-                        // Action & AI Harness / MCP Tool Binder
+                        // Offline Cairn Subsystem Action Binder
                         item {
                             CairnCard {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Action & AI Harness Binding", style = MaterialTheme.typography.titleSmall, color = style.text)
+                                    Text("Cairn Action Binding", style = MaterialTheme.typography.titleSmall, color = style.text)
                                     FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        StudioActionKind.entries.forEach { ak ->
+                                        offlineActionKinds.forEach { ak ->
                                             CairnSelectChip(
                                                 label = ak.label,
                                                 selected = node.action.kind == ak,
-                                                isEmberHighlight = ak == StudioActionKind.RUN_MCP_TOOL || ak == StudioActionKind.OPEN_AGENT_WITH_PROMPT,
+                                                isEmberHighlight = ak == StudioActionKind.LOG_HABIT || ak == StudioActionKind.CREATE_TIMEBLOCK,
                                                 onClick = {
                                                     viewModel.updateStudioEditorState(
                                                         StudioBlueprintEngine.updateNode(editorState, node.id) {
@@ -582,45 +570,7 @@ fun StudioCanvasV3Screen(
                                             )
                                         }
                                     }
-                                    if (node.action.kind == StudioActionKind.RUN_MCP_TOOL) {
-                                        Text("Pick MCP Tool (built-in + enabled plugins):", style = MaterialTheme.typography.labelSmall, color = style.text3)
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            allMcpTools.take(16).forEach { tool ->
-                                                CairnSelectChip(
-                                                    label = tool.name,
-                                                    selected = node.action.target == tool.name,
-                                                    onClick = {
-                                                        viewModel.updateStudioEditorState(
-                                                            StudioBlueprintEngine.updateNode(editorState, node.id) {
-                                                                it.copy(
-                                                                    props = it.props + ("toolName" to tool.name),
-                                                                    action = it.action.copy(target = tool.name)
-                                                                )
-                                                            }
-                                                        )
-                                                    }
-                                                )
-                                            }
-                                        }
-                                        OutlinedTextField(
-                                            value = node.action.argsJson,
-                                            onValueChange = { next ->
-                                                viewModel.updateStudioEditorState(
-                                                    StudioBlueprintEngine.updateNode(editorState, node.id) {
-                                                        it.copy(
-                                                            props = if ("argsJson" in it.props) it.props + ("argsJson" to next) else it.props,
-                                                            action = it.action.copy(argsJson = next)
-                                                        )
-                                                    }
-                                                )
-                                            },
-                                            label = { Text("Arguments JSON") },
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    } else if (node.action.kind != StudioActionKind.NONE) {
+                                    if (node.action.kind in offlineActionKinds && node.action.kind != StudioActionKind.NONE) {
                                         OutlinedTextField(
                                             value = node.action.target,
                                             onValueChange = { next ->
@@ -630,7 +580,16 @@ fun StudioCanvasV3Screen(
                                                     }
                                                 )
                                             },
-                                            label = { Text("Target / Prompt / Message") },
+                                            label = {
+                                                Text(
+                                                    when (node.action.kind) {
+                                                        StudioActionKind.LOG_HABIT -> "Habit ID or Name"
+                                                        StudioActionKind.CREATE_TIMEBLOCK -> "Time Block Title"
+                                                        StudioActionKind.NAVIGATE_SCREEN -> "Screen ID"
+                                                        else -> "Confirmation Message"
+                                                    }
+                                                )
+                                            },
                                             modifier = Modifier.fillMaxWidth()
                                         )
                                     }
@@ -684,10 +643,10 @@ fun StudioCanvasV3Screen(
             StudioPane.PREVIEW -> {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(12.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (!lastToolOutput.isNullOrBlank()) {
+                    if (!lastActionOutput.isNullOrBlank()) {
                         item {
                             CairnSunkenBox(borderColor = style.ok) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -696,12 +655,12 @@ fun StudioCanvasV3Screen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("Live MCP Result", style = MaterialTheme.typography.labelSmall, color = style.ok, fontWeight = FontWeight.SemiBold)
+                                        Text("Offline Action Preview", style = MaterialTheme.typography.labelSmall, color = style.ok, fontWeight = FontWeight.SemiBold)
                                         Box(
                                             modifier = Modifier
                                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                                 .clip(RoundedCornerShape(style.smallCorner))
-                                                .clickable(role = Role.Button) { lastToolOutput = null }
+                                                .clickable(role = Role.Button) { lastActionOutput = null }
                                                 .padding(horizontal = 8.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -709,7 +668,7 @@ fun StudioCanvasV3Screen(
                                         }
                                     }
                                     Text(
-                                        text = lastToolOutput.orEmpty(),
+                                        text = lastActionOutput.orEmpty(),
                                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily),
                                         color = style.text
                                     )
@@ -721,62 +680,31 @@ fun StudioCanvasV3Screen(
                         StudioPreviewNode(
                             node = node,
                             stateValues = previewStateValues,
-                            onInvokeTool = { toolName, argsJson ->
-                                val argsObj: JsonObject = runCatching {
-                                    CloudAiHubEngine.hubJson.parseToJsonElement(argsJson) as? JsonObject
-                                }.getOrNull() ?: buildJsonObject {}
-                                val rpcReq = CloudAiHubEngine.hubJson.encodeToString(
-                                    JsonObject.serializer(),
-                                    buildJsonObject {
-                                        put("jsonrpc", "2.0")
-                                        put("id", 1)
-                                        put("method", "tools/call")
-                                        put("params", buildJsonObject {
-                                            put("name", toolName)
-                                            put("arguments", argsObj)
-                                        })
-                                    }
-                                )
-                                val res = McpProtocolKernel.dispatchJsonRpc(
-                                    rawJson = rpcReq,
-                                    state = appState,
-                                    pluginSpecs = pluginSpecs,
-                                    grantedCapsByPlugin = grantedCaps,
-                                    allowWrite = false
-                                )
-                                lastToolOutput = CloudAiHubEngine.hubJson.encodeToString(JsonObject.serializer(), res).take(600)
-                                viewModel.showToast("Ran MCP tool '$toolName' (safe mode)")
-                            },
-                            onSharePrompt = { prompt ->
-                                val shared = KeylessExternalBridge.shareTextViaAndroidSheet(context, editorState.project.name, prompt)
-                                if (!shared) {
-                                    clipboard.setText(AnnotatedString(prompt))
-                                    viewModel.showToast("Copied prompt for external AI")
-                                }
-                            },
                             onAction = { binding ->
                                 when (binding.kind) {
                                     StudioActionKind.NAVIGATE_SCREEN -> {
                                         viewModel.updateStudioEditorState(StudioBlueprintEngine.selectScreen(editorState, binding.target))
+                                        lastActionOutput = "Navigated to screen '${binding.target.ifBlank { "home" }}'."
+                                    }
+                                    StudioActionKind.LOG_HABIT -> {
+                                        val label = binding.target.ifBlank { "Habit check-in" }
+                                        lastActionOutput = "Preview: would log habit '$label' after install."
+                                        viewModel.showToast("Preview action: Log '$label'")
+                                    }
+                                    StudioActionKind.CREATE_TIMEBLOCK -> {
+                                        val label = binding.target.ifBlank { "Focus Block" }
+                                        lastActionOutput = "Preview: would create time block '$label' after install."
+                                        viewModel.showToast("Preview action: Schedule '$label'")
                                     }
                                     StudioActionKind.SHOW_MESSAGE -> {
-                                        viewModel.showToast(binding.target.ifBlank { "Done" })
+                                        val msg = binding.target.ifBlank { "Done" }
+                                        lastActionOutput = msg
+                                        viewModel.showToast(msg)
                                     }
-                                    StudioActionKind.OPEN_AGENT_WITH_PROMPT -> {
-                                        viewModel.setPendingAgentPromptDraft(binding.target)
-                                        clipboard.setText(AnnotatedString(binding.target))
-                                        viewModel.showToast("Loaded prompt into AI Hub")
-                                        onOpenAiHub()
+                                    else -> {
+                                        lastActionOutput = "Offline action ready after plugin install."
+                                        viewModel.showToast("Action ready after plugin install")
                                     }
-                                    StudioActionKind.RUN_MCP_TOOL -> {
-                                        val toolName = binding.target.ifBlank { "inspect_today_overview" }
-                                        val argsObj: JsonObject = runCatching {
-                                            CloudAiHubEngine.hubJson.parseToJsonElement(binding.argsJson) as? JsonObject
-                                        }.getOrNull() ?: buildJsonObject {}
-                                        val exec = WholeAppControlRegistry.executeTool(appState, toolName, argsObj, allowWrite = false)
-                                        lastToolOutput = "${exec.summary}\n${exec.outputJson}".take(500)
-                                    }
-                                    else -> viewModel.showToast("Action ready after plugin install")
                                 }
                             }
                         )
@@ -788,56 +716,22 @@ fun StudioCanvasV3Screen(
                 val exportedJson = remember(editorState.project) {
                     StudioBlueprintEngine.exportProjectJson(editorState.project)
                 }
-                val mcpConfig = remember(pluginSpecs.size) {
-                    McpProtocolKernel.exportMcpJsonConfig(includePluginCount = pluginSpecs.size)
-                }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(12.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
                         CairnCard {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Generate with Any AI (No API Key)", style = MaterialTheme.typography.titleSmall, color = style.text)
-                                Text(
-                                    "Share the Plugin Architect prompt to ChatGPT, Claude, Gemini, or local Ollama, then paste the returned blueprint JSON below.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = style.text2
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    CairnPrimaryButton(
-                                        onClick = {
-                                            val prompt = AgentRolePreset.PLUGIN_ARCHITECT.systemInstruction +
-                                                "\n\nDesign a custom workspace for: ${editorState.project.name}"
-                                            val ok = KeylessExternalBridge.shareTextViaAndroidSheet(context, "Cairn Plugin Architect", prompt)
-                                            if (!ok) clipboard.setText(AnnotatedString(prompt))
-                                            viewModel.showToast("Shared Plugin Architect prompt")
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Share Prompt") }
-                                    CairnSecondaryButton(
-                                        onClick = {
-                                            clipboard.setText(AnnotatedString(mcpConfig))
-                                            viewModel.showToast("Copied .mcp.json config")
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Copy .mcp.json") }
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        CairnCard {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Import Blueprint JSON", style = MaterialTheme.typography.titleSmall, color = style.text)
+                                Text("Import Local Blueprint JSON", style = MaterialTheme.typography.titleSmall, color = style.text)
                                 OutlinedTextField(
                                     value = pasteBlueprintText,
                                     onValueChange = {
                                         pasteBlueprintText = it
                                         blueprintError = null
                                     },
-                                    placeholder = { Text("Paste ```cairn_studio_blueprint JSON...") },
+                                    placeholder = { Text("Paste Cairn Studio blueprint JSON...") },
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp)
                                 )
                                 blueprintError?.let {
@@ -845,12 +739,10 @@ fun StudioCanvasV3Screen(
                                 }
                                 CairnPrimaryButton(
                                     onClick = {
-                                        val clean = UniversalToolCallParser.parse(pasteBlueprintText)
-                                            .detectedStudioBlueprintJson
-                                            ?: pasteBlueprintText
-                                                .replace(Regex("```[a-zA-Z0-9_]*"), "")
-                                                .replace("```", "")
-                                                .trim()
+                                        val clean = pasteBlueprintText
+                                            .replace(Regex("```[a-zA-Z0-9_]*"), "")
+                                            .replace("```", "")
+                                            .trim()
                                         StudioBlueprintEngine.parseBlueprintJson(clean)
                                             .onSuccess { proj ->
                                                 viewModel.updateStudioEditorState(StudioBlueprintEngine.createInitialState(proj))
@@ -862,7 +754,7 @@ fun StudioCanvasV3Screen(
                                                 blueprintError = err.message ?: "Invalid blueprint JSON"
                                             }
                                     }
-                                ) { Text("Load Into Studio") }
+                                ) { Text("Load Into Builder") }
                             }
                         }
                     }
@@ -890,16 +782,6 @@ fun StudioCanvasV3Screen(
                             }
                         }
                     }
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            CairnSecondaryButton(onClick = onSwitchToLegacy) {
-                                Text("Open Classic V1 Editor")
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -920,8 +802,8 @@ fun StudioCanvasV3Screen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Studio V3 Templates", style = MaterialTheme.typography.titleMedium, color = style.text)
-                    StudioBlueprintEngine.templates().forEach { tpl ->
+                    Text("Offline Workspace Templates", style = MaterialTheme.typography.titleMedium, color = style.text)
+                    offlineTemplates.forEach { tpl ->
                         CairnSunkenBox(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -938,7 +820,7 @@ fun StudioCanvasV3Screen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(tpl.name, style = MaterialTheme.typography.titleSmall, color = style.text)
-                                    CairnTagBadge(tpl.badge, isEmber = tpl.badge == "AI & MCP")
+                                    CairnTagBadge(tpl.badge, isEmber = tpl.badge == "Popular")
                                 }
                                 Text(tpl.tagline, style = MaterialTheme.typography.bodySmall, color = style.text2)
                             }
@@ -1051,7 +933,7 @@ private fun StudioCanvasNodeCard(
                 }
                 CairnTagBadge(
                     text = if (node.kind.isContainer) "Group" else node.kind.category.label,
-                    isEmber = node.kind.category == StudioNodeCategory.AGENT
+                    isEmber = node.kind.isContainer
                 )
             }
 
@@ -1119,8 +1001,6 @@ private fun StudioCanvasNodeCard(
 private fun StudioPreviewNode(
     node: StudioNode,
     stateValues: MutableMap<String, String>,
-    onInvokeTool: (String, String) -> Unit,
-    onSharePrompt: (String) -> Unit,
     onAction: (StudioActionBinding) -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
@@ -1130,7 +1010,7 @@ private fun StudioPreviewNode(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(node.label, style = MaterialTheme.typography.titleSmall, color = style.text)
                     node.children.forEach { child ->
-                        StudioPreviewNode(child, stateValues, onInvokeTool, onSharePrompt, onAction)
+                        StudioPreviewNode(child, stateValues, onAction)
                     }
                 }
             }
@@ -1149,12 +1029,6 @@ private fun StudioPreviewNode(
                             color = style.text
                         )
                         Text(node.props["unit"].orEmpty(), style = MaterialTheme.typography.bodySmall, color = style.text2)
-                    }
-                    if (node.kind == StudioNodeKind.LIVE_MCP_METRIC) {
-                        val t = node.props["toolName"] ?: "inspect_today_overview"
-                        CairnSecondaryButton(onClick = { onInvokeTool(t, "{}") }) {
-                            Text("Refresh via $t")
-                        }
                     }
                 }
             }
@@ -1296,47 +1170,17 @@ private fun StudioPreviewNode(
                 Text(node.props["cta"] ?: node.label)
             }
         }
-        StudioNodeKind.AGENT_TRIGGER -> {
-            CairnCard(borderColor = style.ember) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(node.label, style = MaterialTheme.typography.titleSmall, color = style.text)
-                    Text(node.props["prompt"].orEmpty(), style = MaterialTheme.typography.bodySmall, color = style.text2)
-                    CairnPrimaryButton(onClick = {
-                        onAction(
-                            StudioActionBinding(
-                                kind = StudioActionKind.OPEN_AGENT_WITH_PROMPT,
-                                target = node.props["prompt"].orEmpty()
-                            )
-                        )
-                    }) {
-                        Text(node.props["cta"] ?: "Ask Co-Pilot")
-                    }
-                }
-            }
-        }
-        StudioNodeKind.TOOL_RUNNER -> {
-            val toolName = node.action.target.ifBlank { node.props["toolName"].orEmpty() }.ifBlank { "inspect_today_overview" }
-            val argsJson = node.action.argsJson.ifBlank { node.props["argsJson"].orEmpty() }.ifBlank { "{}" }
-            CairnCard(borderColor = style.lineStrong) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(node.label, style = MaterialTheme.typography.titleSmall, color = style.text)
-                        CairnTagBadge("MCP", isEmber = true)
-                    }
-                    Text(toolName, style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text3)
-                    CairnSecondaryButton(onClick = { onInvokeTool(toolName, argsJson) }) {
-                        Text(node.props["cta"] ?: "Run Tool")
-                    }
-                }
-            }
-        }
-        StudioNodeKind.PROMPT_SHORTCUT -> {
+        StudioNodeKind.AGENT_TRIGGER, StudioNodeKind.TOOL_RUNNER, StudioNodeKind.PROMPT_SHORTCUT -> {
             CairnCard {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(node.label, style = MaterialTheme.typography.titleSmall, color = style.text)
-                    Text("Zero-API share card — sends straight to your external chat app.", style = MaterialTheme.typography.bodySmall, color = style.text3)
-                    CairnSecondaryButton(onClick = { onSharePrompt(node.props["prompt"].orEmpty()) }) {
-                        Text(node.props["cta"] ?: "Share Prompt")
+                    Text(
+                        "Legacy block — replace with an offline Cairn Action Button in the Palette.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text3
+                    )
+                    CairnSecondaryButton(onClick = { onAction(node.action) }) {
+                        Text(node.props["cta"] ?: "Preview Action")
                     }
                 }
             }

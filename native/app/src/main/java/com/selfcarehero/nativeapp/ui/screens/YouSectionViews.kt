@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.selfcarehero.nativeapp.domain.MoneyCurrencyHelper
+import com.selfcarehero.nativeapp.domain.PrivacyRedactedHomeSummary
 import com.selfcarehero.nativeapp.domain.YouSection
 import com.selfcarehero.nativeapp.domain.YouWorkspaceSnapshot
 import com.selfcarehero.nativeapp.ui.GrowthHub
@@ -47,6 +48,10 @@ import java.util.Locale
 @OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.youOverviewSection(
     snapshot: YouWorkspaceSnapshot,
+    journalSummary: PrivacyRedactedHomeSummary,
+    isJournalLocked: Boolean,
+    isReviewsLocked: Boolean,
+    onLockNow: () -> Unit,
     onSelectSection: (YouSection) -> Unit,
     onOpenMoneyTab: (String) -> Unit,
     onOpenPersonalDev: () -> Unit,
@@ -186,7 +191,37 @@ fun LazyListScope.youOverviewSection(
                 categoryKey = "learning",
                 onClick = { onNavigate(SanctuaryRoute.INSIGHTS) }
             )
+            YouSectionRow(
+                title = "Life Atlas",
+                subtitle = "Track habits, vitals, gear & 12 life realms",
+                badge = "Atlas",
+                icon = CairnIcons.Layers,
+                categoryKey = "systems",
+                onClick = { onNavigateGrowth(GrowthHub.LIFE_ATLAS) }
+            )
+            YouSectionRow(
+                title = "Plugins & Builder",
+                subtitle = "Offline declarative extensions, triggers & visual builder",
+                badge = "Offline",
+                icon = CairnIcons.Wrench,
+                categoryKey = "systems",
+                onClick = { onNavigate(SanctuaryRoute.PLUGINS) }
+            )
         }
+    }
+
+    // Privacy-redacted Reflect & Journal card (strictly hides prose, tags, moods & counts when locked)
+    item(key = "you_overview_reflect_journal") {
+        YouReflectJournalCard(
+            journalSummary = journalSummary,
+            isJournalLocked = isJournalLocked,
+            isReviewsLocked = isReviewsLocked,
+            pinLockEnabled = snapshot.settings.pinLockEnabled,
+            isUnlocked = snapshot.settings.isUnlocked,
+            weeklyReviewsCount = snapshot.development.safeWeeklyReviewsCount,
+            onOpenReflect = { onNavigate(SanctuaryRoute.REFLECT) },
+            onLockNow = onLockNow
+        )
     }
 
     // Distinct navigational & visual boundary for Application Settings
@@ -215,8 +250,8 @@ fun LazyListScope.youOverviewSection(
                     CairnSecondaryButton(onClick = { onNavigate(SanctuaryRoute.REMINDERS) }) {
                         Text("Reminders (${snapshot.settings.activeRemindersCount})")
                     }
-                    CairnSecondaryButton(onClick = { onNavigate(SanctuaryRoute.AI_HUB) }) {
-                        Text("AI & Plugins")
+                    CairnSecondaryButton(onClick = { onNavigate(SanctuaryRoute.PLUGINS) }) {
+                        Text("Plugins & Builder")
                     }
                 }
             }
@@ -227,11 +262,16 @@ fun LazyListScope.youOverviewSection(
 @OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.youProfileSection(
     snapshot: YouWorkspaceSnapshot,
+    journalSummary: PrivacyRedactedHomeSummary,
+    isJournalLocked: Boolean,
+    isReviewsLocked: Boolean,
+    onLockNow: () -> Unit,
     templateFeedback: String?,
     onAddFaithTemplate: () -> Unit,
     onAddMedTemplate: () -> Unit,
     onOpenPersonalDev: () -> Unit,
-    onNavigate: (SanctuaryRoute) -> Unit
+    onNavigate: (SanctuaryRoute) -> Unit,
+    onNavigateGrowth: (GrowthHub) -> Unit
 ) {
     val profile = snapshot.profile
 
@@ -334,6 +374,40 @@ fun LazyListScope.youProfileSection(
                     Text(if (snapshot.templates.hasMedReminder) "Medication added" else "+ Medication Reminder")
                 }
             }
+        }
+    }
+
+    item(key = "you_profile_reflect_journal") {
+        YouReflectJournalCard(
+            journalSummary = journalSummary,
+            isJournalLocked = isJournalLocked,
+            isReviewsLocked = isReviewsLocked,
+            pinLockEnabled = snapshot.settings.pinLockEnabled,
+            isUnlocked = snapshot.settings.isUnlocked,
+            weeklyReviewsCount = snapshot.development.safeWeeklyReviewsCount,
+            onOpenReflect = { onNavigate(SanctuaryRoute.REFLECT) },
+            onLockNow = onLockNow
+        )
+    }
+
+    item(key = "you_profile_quick_spaces") {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            YouSectionRow(
+                title = "Life Atlas",
+                subtitle = "12 life realms, maintenance cadences & personal tracking",
+                badge = "Atlas",
+                icon = CairnIcons.Layers,
+                categoryKey = "systems",
+                onClick = { onNavigateGrowth(GrowthHub.LIFE_ATLAS) }
+            )
+            YouSectionRow(
+                title = "Plugins & Builder",
+                subtitle = "Unified offline extension manager & visual drag-and-drop builder",
+                badge = "Offline",
+                icon = CairnIcons.Wrench,
+                categoryKey = "systems",
+                onClick = { onNavigate(SanctuaryRoute.PLUGINS) }
+            )
         }
     }
 }
@@ -623,7 +697,7 @@ fun LazyListScope.youSettingsSection(
         CairnCard(borderColor = style.lineStrong) {
             CairnSectionTitle(
                 title = "Application Settings",
-                subtitle = "Themes, security, backups, reminders, AI & extensions",
+                subtitle = "Themes, security, backups, reminders & extensions",
                 categoryKey = "rest",
                 icon = CairnIcons.Settings,
                 badgeText = "Configuration"
@@ -682,20 +756,20 @@ fun LazyListScope.youSettingsSection(
                 onClick = { onNavigate(SanctuaryRoute.REMINDERS) }
             )
             YouSectionRow(
-                title = "AI Co-Pilot Configuration",
-                subtitle = "Optional assistant modes & provider vault (off unless configured)",
-                badge = "Optional",
-                icon = CairnIcons.Sparkles,
-                categoryKey = "deep-work",
-                onClick = { onNavigate(SanctuaryRoute.AI_HUB) }
-            )
-            YouSectionRow(
-                title = "Plugins & Advanced Tools",
-                subtitle = "Declarative offline extensions & visual plugin builder",
-                badge = "Advanced",
+                title = "Plugins & Builder",
+                subtitle = "Declarative offline extensions, triggers & permissions",
+                badge = "Offline",
                 icon = CairnIcons.Wrench,
                 categoryKey = "systems",
                 onClick = { onNavigate(SanctuaryRoute.PLUGINS) }
+            )
+            YouSectionRow(
+                title = "Visual Plugin Builder",
+                subtitle = "Build custom offline routines & screens directly on device",
+                badge = "Builder",
+                icon = CairnIcons.Layers,
+                categoryKey = "deep-work",
+                onClick = { onNavigate(SanctuaryRoute.PLUGIN_EDITOR) }
             )
         }
     }
@@ -811,6 +885,84 @@ private fun YouSectionRow(
                 tint = style.text2,
                 modifier = Modifier.size(16.dp)
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun YouReflectJournalCard(
+    journalSummary: PrivacyRedactedHomeSummary,
+    isJournalLocked: Boolean,
+    isReviewsLocked: Boolean,
+    pinLockEnabled: Boolean,
+    isUnlocked: Boolean,
+    weeklyReviewsCount: Int?,
+    onOpenReflect: () -> Unit,
+    onLockNow: () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val restPal = style.categoryPalette("rest")
+    CairnCard(borderColor = restPal.border) {
+        CairnSectionTitle(
+            title = "Reflect & Journal",
+            subtitle = "Private daily logs, mood check-ins & weekly reviews",
+            categoryKey = "rest",
+            icon = if (isJournalLocked) CairnIcons.Lock else CairnIcons.FileText,
+            badgeText = when {
+                isJournalLocked -> "Protected"
+                pinLockEnabled -> "Unlocked"
+                else -> "Local"
+            }
+        )
+        CairnSunkenBox {
+            if (isJournalLocked) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = CairnIcons.Lock,
+                        contentDescription = null,
+                        tint = style.text2,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Protected by App Lock. Entry titles, text, tags, moods, and counts are hidden here.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                }
+            } else {
+                val reviewsText = if (isReviewsLocked) {
+                    "Weekly reviews: Locked"
+                } else {
+                    "Weekly reviews: ${weeklyReviewsCount ?: 0}"
+                }
+                Text(
+                    text = "${journalSummary.totalActiveCount} reflection record(s) stored privately on this device · ${journalSummary.todayCount} today · $reviewsText.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text
+                )
+                Text(
+                    text = "Private entries open inside the dedicated Reflect workspace — never previewed here.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
+            }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CairnPrimaryButton(onClick = onOpenReflect) {
+                Text(if (isJournalLocked) "Unlock & Open Journal" else "Open Reflect & Journal")
+            }
+            if (pinLockEnabled && isUnlocked) {
+                CairnSecondaryButton(onClick = onLockNow) {
+                    Text("Lock Now")
+                }
+            }
         }
     }
 }

@@ -78,7 +78,8 @@ fun LazyListScope.learnOverviewSection(
     onNavigate: (SanctuaryRoute) -> Unit,
     onNavigateGrowth: (GrowthHub) -> Unit,
     onSelectLibraryType: (LearnLibraryTypeFilter) -> Unit,
-    onOpenResourceCapture: () -> Unit = {}
+    onOpenResourceCapture: () -> Unit = {},
+    onOpenFieldbook: () -> Unit = {}
 ) {
     // Summary stat row (strictly derived from real canonical counts)
     item(key = "learn_overview_stats") {
@@ -455,8 +456,14 @@ fun LazyListScope.learnOverviewSection(
                 CairnSecondaryButton(onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) }) {
                     Text("Schedule Block")
                 }
-                CairnSecondaryButton(onClick = { onNavigate(SanctuaryRoute.VAULT) }) {
-                    Text("Open Vault")
+                CairnSecondaryButton(onClick = onOpenFieldbook) {
+                    Text("Fieldbook")
+                }
+                CairnSecondaryButton(onClick = { onNavigateGrowth(GrowthHub.THINGS_LEARNED) }) {
+                    Text("Things I Learned")
+                }
+                CairnSecondaryButton(onClick = { onNavigateGrowth(GrowthHub.MINDMAP) }) {
+                    Text("Mind Map")
                 }
             }
         }

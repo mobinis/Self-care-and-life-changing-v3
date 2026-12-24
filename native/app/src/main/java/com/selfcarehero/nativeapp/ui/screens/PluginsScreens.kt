@@ -97,17 +97,22 @@ fun PluginsManagerScreen(
     onOpenVisualEditor: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showLegacyV1 by rememberSaveable { mutableStateOf(false) }
-    if (!showLegacyV1) {
-        PluginHubV3Screen(
-            viewModel = viewModel,
-            onOpenRunner = onOpenRunner,
-            onOpenStudio = onOpenVisualEditor,
-            onSwitchToLegacyV1 = { showLegacyV1 = true },
-            modifier = modifier
-        )
-        return
-    }
+    PluginHubV3Screen(
+        viewModel = viewModel,
+        onOpenRunner = onOpenRunner,
+        onOpenStudio = onOpenVisualEditor,
+        modifier = modifier
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LegacyPluginsManagerScreenRemovedPlaceholder(
+    viewModel: SanctuaryViewModel,
+    onOpenRunner: (String) -> Unit,
+    onOpenVisualEditor: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val style = LocalSanctuaryStyle.current
     val registry by viewModel.pluginRegistry.collectAsState()
     val orphanedData by viewModel.orphanedPluginData.collectAsState()

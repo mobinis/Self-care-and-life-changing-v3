@@ -96,15 +96,12 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
         composeTestRule.waitUntilAtLeastOneExists(hasText("Personal Development & Psychology"), timeoutMillis = 5_000L)
         composeTestRule.onNodeWithContentDescription("Learn").assertIsSelected()
 
-        composeTestRule.onNodeWithContentDescription("Vault").performClick()
-        composeTestRule.waitUntilAtLeastOneExists(hasText("Journal & Reflections"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithContentDescription("Vault").assertIsSelected()
-
         composeTestRule.onNodeWithContentDescription("You").performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("Money & Venture Pillar"), timeoutMillis = 5_000L)
         composeTestRule.onNodeWithContentDescription("You").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Vault").assertDoesNotExist()
 
-        // More Options -> Insights & Analytics must route to INSIGHTS under YOU, distinct from VAULT/REFLECT
+        // More Options -> Insights & Analytics must route to INSIGHTS under YOU, distinct from REFLECT
         composeTestRule.onNodeWithContentDescription("More Options").performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("Insights & Analytics"), timeoutMillis = 5_000L)
         composeTestRule.onNodeWithText("Insights & Analytics").performScrollTo().performClick()

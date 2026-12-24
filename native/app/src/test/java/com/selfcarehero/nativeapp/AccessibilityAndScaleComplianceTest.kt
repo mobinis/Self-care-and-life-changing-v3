@@ -154,14 +154,16 @@ class AccessibilityAndScaleComplianceTest {
         val todayBounds = composeTestRule.onNodeWithContentDescription("Today").getUnclippedBoundsInRoot()
         assertTrue("Bottom nav Today item height ${todayBounds.height} must be >= 48.dp", todayBounds.height >= 48.dp)
 
+        val planBounds = composeTestRule.onNodeWithContentDescription("Plan").getUnclippedBoundsInRoot()
+        assertTrue("Bottom nav Plan item height ${planBounds.height} must be >= 48.dp", planBounds.height >= 48.dp)
+
         val learnBounds = composeTestRule.onNodeWithContentDescription("Learn").getUnclippedBoundsInRoot()
         assertTrue("Bottom nav Learn item height ${learnBounds.height} must be >= 48.dp", learnBounds.height >= 48.dp)
 
-        val vaultBounds = composeTestRule.onNodeWithContentDescription("Vault").getUnclippedBoundsInRoot()
-        assertTrue("Bottom nav Vault item height ${vaultBounds.height} must be >= 48.dp", vaultBounds.height >= 48.dp)
-
         val youBounds = composeTestRule.onNodeWithContentDescription("You").getUnclippedBoundsInRoot()
         assertTrue("Bottom nav You item height ${youBounds.height} must be >= 48.dp", youBounds.height >= 48.dp)
+
+        composeTestRule.onNodeWithContentDescription("Vault").assertDoesNotExist()
     }
 
     @Test

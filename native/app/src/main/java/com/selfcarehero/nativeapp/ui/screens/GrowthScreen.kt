@@ -2126,6 +2126,7 @@ private fun LibraryBooksAndVideosHubSection(
     var addChapterForBook by remember { mutableStateOf<BookResourceItem?>(null) }
     var showAddBook by remember { mutableStateOf(false) }
     var showAddVideo by remember { mutableStateOf(false) }
+    var editingVideo by remember { mutableStateOf<VideoResourceItem?>(null) }
     var showAddCourse by remember { mutableStateOf(false) }
     var logCourseSessionTarget by remember { mutableStateOf<Pair<CourseItem, String?>?>(null) }
     var addModuleForCourse by remember { mutableStateOf<CourseItem?>(null) }
@@ -2376,7 +2377,7 @@ private fun LibraryBooksAndVideosHubSection(
                                 viewModel.removeSampleVideos()
                                 confirmRemoveSamples = false
                             }
-                        ) { Text("Clear Sample Videos", style = MaterialTheme.typography.labelSmall) }
+                        ) { Text("Remove Starter Videos", style = MaterialTheme.typography.labelSmall) }
                     }
                 }
             }
@@ -3316,7 +3317,7 @@ private fun LibraryBooksAndVideosHubSection(
                                 Text(vid.title, fontWeight = FontWeight.SemiBold, color = style.text)
                             }
                             Text(
-                                "${vid.instructor ?: vid.category} • ${vid.durationLabel} • ${if (isCompleted) "Completed" else "$watchPct% watched"}${if (isSampleVideo) " · Sample" else ""}",
+                                "${vid.instructor ?: vid.category} • ${vid.durationLabel} • ${if (isCompleted) "Completed" else "$watchPct% watched"}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = CairnMonoFamily,
                                 color = style.text2
@@ -3424,6 +3425,12 @@ private fun LibraryBooksAndVideosHubSection(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text("Write Private Note", style = MaterialTheme.typography.labelSmall)
+                        }
+                        CairnSecondaryButton(
+                            onClick = { editingVideo = vid },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Edit Link", style = MaterialTheme.typography.labelSmall)
                         }
                         if (!isSampleVideo) {
                             if (confirmDeleteVideoId == vid.id) {
@@ -4457,12 +4464,20 @@ private fun LibraryBooksAndVideosHubSection(
         }
     }
 
-    if (showAddVideo) {
-        var title by remember { mutableStateOf("") }
-        var instructor by remember { mutableStateOf("") }
-        var url by remember { mutableStateOf("") }
-        var titleError by remember { mutableStateOf<String?>(null) }
-        Dialog(onDismissRequest = { showAddVideo = false }) {
+    if (showAddVideo || editingVideo != null) {
+        val target = editingVideo
+        var title by remember(target?.id) { mutableStateOf(target?.title.orEmpty()) }
+        var instructor by remember(target?.id) { mutableStateOf(target?.instructor.orEmpty()) }
+        var url by remember(target?.id) { mutableStateOf(target?.url.orEmpty()) }
+        var category by remember(target?.id) { mutableStateOf(target?.category.orEmpty().ifBlank { "Masterclass" }) }
+        var durationLabel by remember(target?.id) { mutableStateOf(target?.durationLabel.orEmpty()) }
+        var titleError by remember(target?.id) { mutableStateOf<String?>(null) }
+        var urlError by remember(target?.id) { mutableStateOf<String?>(null) }
+        val closeDialog = {
+            showAddVideo = false
+            editingVideo = null
+        }
+        Dialog(onDismissRequest = closeDialog) {
             Surface(
                 shape = RoundedCornerShape(style.cardCorner),
                 color = style.surface,
@@ -4474,7 +4489,7 @@ private fun LibraryBooksAndVideosHubSection(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        "Add Masterclass Video",
+                        if (target != null) "Edit Video Link" else "Add Masterclass Video",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = style.text,
@@ -4494,31 +4509,77 @@ private fun LibraryBooksAndVideosHubSection(
                     titleError?.let { err ->
                         Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
-                    OutlinedTextField(value = instructor, onValueChange = { instructor = it }, label = { Text("Instructor") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = instructor,
+                        onValueChange = { instructor = it },
+                        label = { Text("Channel / Instructor") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     OutlinedTextField(
                         value = url,
                         onValueChange = {
                             url = it
-                            if (titleError != null) titleError = null
+                            if (urlError != null) urlError = null
                         },
                         label = { Text("Video URL (https://...)") },
+                        isError = urlError != null,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    urlError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    }
+                    OutlinedTextField(
+                        value = category,
+                        onValueChange = { category = it },
+                        label = { Text("Category") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (target != null) {
+                        OutlinedTextField(
+                            value = durationLabel,
+                            onValueChange = { durationLabel = it },
+                            label = { Text("Duration (e.g. 10 min)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        CairnSecondaryButton(onClick = { showAddVideo = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnSecondaryButton(onClick = closeDialog, modifier = Modifier.weight(1f)) { Text("Cancel") }
                         CairnPrimaryButton(
                             onClick = {
-                                val check = LibraryResourceEngine.validateMasterclassInput(title, url)
-                                if (!check.ok) {
-                                    titleError = check.error
-                                } else {
-                                    viewModel.addMasterclassVideo(title.trim(), instructor.trim(), check.normalizedUrl, "Masterclass")
-                                    showAddVideo = false
+                                if (title.trim().isEmpty()) {
+                                    titleError = "Enter a video title."
+                                    return@CairnPrimaryButton
                                 }
+                                val urlCheck = LibraryResourceEngine.validateHttpUrl(url, allowEmpty = false)
+                                if (!urlCheck.ok) {
+                                    urlError = urlCheck.error
+                                    return@CairnPrimaryButton
+                                }
+                                if (target != null) {
+                                    viewModel.updateVideoResource(
+                                        videoId = target.id,
+                                        title = title.trim(),
+                                        instructor = instructor.trim(),
+                                        url = urlCheck.normalizedUrl,
+                                        category = category.trim().ifBlank { "Masterclass" },
+                                        durationLabel = durationLabel.trim()
+                                    )
+                                } else {
+                                    viewModel.addMasterclassVideo(
+                                        title = title.trim(),
+                                        instructor = instructor.trim(),
+                                        url = urlCheck.normalizedUrl,
+                                        category = category.trim().ifBlank { "Masterclass" }
+                                    )
+                                }
+                                closeDialog()
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Add") }
+                        ) { Text(if (target != null) "Save" else "Add") }
                     }
                 }
             }

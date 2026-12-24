@@ -116,20 +116,22 @@ import kotlin.math.roundToInt
 fun PluginVisualEditorScreen(
     viewModel: SanctuaryViewModel,
     onOpenManager: () -> Unit,
-    onOpenAiHub: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var showLegacyV1Editor by rememberSaveable { mutableStateOf(false) }
-    if (!showLegacyV1Editor) {
-        StudioCanvasV3Screen(
-            viewModel = viewModel,
-            onOpenManager = onOpenManager,
-            onOpenAiHub = onOpenAiHub,
-            onSwitchToLegacy = { showLegacyV1Editor = true },
-            modifier = modifier
-        )
-        return
-    }
+    StudioCanvasV3Screen(
+        viewModel = viewModel,
+        onOpenManager = onOpenManager,
+        modifier = modifier
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LegacyPluginVisualEditorRemovedPlaceholder(
+    viewModel: SanctuaryViewModel,
+    onOpenManager: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val style = LocalSanctuaryStyle.current
     val session by viewModel.pluginEditorSession.collectAsState()
     val compatReport by viewModel.editorCompatibilityReport.collectAsState()

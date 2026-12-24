@@ -38,11 +38,12 @@ object OemBatteryGuideCatalog {
             id = OemBrandId.SAMSUNG,
             brandTitle = "Samsung (One UI)",
             aliases = listOf("samsung"),
-            summary = "One UI moves quiet apps into Sleeping or Deep Sleeping lists, which blocks alarms and receivers.",
+            summary = "One UI (including One UI Core 4.1 on Android 12) moves quiet apps into Sleeping or Deep Sleeping lists, which blocks alarms and receivers.",
             steps = listOf(
                 "Open App Info -> Battery -> select Unrestricted.",
-                "Open Phone Settings -> Battery -> Background usage limits -> Never auto sleeping apps -> add Cairn.",
+                "Open Phone Settings -> Battery and device care -> Battery -> Background usage limits -> Never sleeping apps -> add Cairn.",
                 "Make sure Cairn is NOT inside Deep sleeping apps or Sleeping apps.",
+                "On Android 12+, allow Settings -> Apps -> Special access -> Alarms & reminders for Cairn.",
                 "If alarms still miss overnight, turn off Adaptive Battery under Battery -> More battery settings."
             )
         ),

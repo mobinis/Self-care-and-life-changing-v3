@@ -49,7 +49,7 @@ class CairnShareAndResourceImportInstrumentationTest {
             composeRule.onNodeWithText("Commit Staged Resources").performScrollTo().performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Saved to Library"), timeoutMillis = 8_000L)
             composeRule.onNodeWithText("Open Saved Resources").performScrollTo().performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Vault"), timeoutMillis = 6_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Courses & Library Studio"), timeoutMillis = 6_000L)
         }
     }
 

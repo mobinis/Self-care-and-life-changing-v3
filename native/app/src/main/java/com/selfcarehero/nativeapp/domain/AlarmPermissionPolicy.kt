@@ -239,12 +239,13 @@ object AlarmPermissionPolicy {
         val id = "$manufacturer $brand".lowercase(java.util.Locale.ROOT)
         return when {
             "samsung" in id -> OemBatteryKillerGuide(
-                vendorName = "Samsung (One UI)",
+                vendorName = "Samsung (One UI / Android 12+)",
                 hasAggressiveKiller = true,
-                summary = "One UI can freeze alarms if Cairn lands in Sleeping or Deep Sleeping apps.",
+                summary = "One UI Core 4.1+ can freeze alarms if Cairn lands in Sleeping or Deep Sleeping apps.",
                 steps = listOf(
-                    "Open Device Care -> Battery -> Background usage limits -> Never sleeping apps and add Cairn.",
+                    "Open Battery and device care -> Battery -> Background usage limits -> Never sleeping apps and add Cairn.",
                     "Open App Info -> Battery and choose Unrestricted.",
+                    "On Android 12+, open Settings -> Apps -> Special access -> Alarms & reminders and allow Cairn.",
                     "Keep Remove permissions if app is unused turned off."
                 )
             )

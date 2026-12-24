@@ -222,6 +222,32 @@ object LibraryResourceEngine {
         return validateHttpUrl(url, allowEmpty = false)
     }
 
+    fun updateVideoResource(
+        existing: VideoResourceItem,
+        title: String,
+        instructor: String,
+        url: String,
+        category: String,
+        durationLabel: String = existing.durationLabel,
+        description: String = existing.description
+    ): Pair<VideoResourceItem?, LibraryValidationResult> {
+        val check = validateMasterclassInput(title, url)
+        if (!check.ok) return null to check
+        val cleanCategory = category.trim().ifEmpty { existing.category.ifEmpty { "Masterclass" } }
+        val cleanInstructor = instructor.trim().takeIf { it.isNotEmpty() }
+        val cleanDuration = durationLabel.trim().ifEmpty { existing.durationLabel }
+        val cleanDescription = description.trim()
+        val updated = existing.copy(
+            title = title.trim(),
+            instructor = cleanInstructor,
+            url = check.normalizedUrl,
+            category = cleanCategory,
+            durationLabel = cleanDuration,
+            description = cleanDescription
+        )
+        return updated to check
+    }
+
     fun parseDurationLabelToSeconds(label: String): Int {
         val raw = label.trim().lowercase()
         if (raw.isEmpty()) return 0

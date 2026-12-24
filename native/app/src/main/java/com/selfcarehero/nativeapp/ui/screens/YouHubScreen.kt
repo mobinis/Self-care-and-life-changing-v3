@@ -56,6 +56,7 @@ fun YouHubScreen(
     val appState by viewModel.appState.collectAsState()
     val prefs by viewModel.prefs.collectAsState()
     val isUnlocked by viewModel.isUnlocked.collectAsState()
+    val journalHomeSummary by viewModel.journalHomeSummary.collectAsState()
     val isStateLoading by viewModel.isStateLoading.collectAsState()
     val stateLoadError by viewModel.stateLoadError.collectAsState()
 
@@ -112,7 +113,7 @@ fun YouHubScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (!stateLoadError.isNullOrBlank()) {
@@ -169,6 +170,10 @@ fun YouHubScreen(
         when (activeSection) {
             YouSection.OVERVIEW -> youOverviewSection(
                 snapshot = snapshot,
+                journalSummary = journalHomeSummary,
+                isJournalLocked = appState.pinLockEnabled && appState.lockJournal && !isUnlocked,
+                isReviewsLocked = appState.pinLockEnabled && (appState.lockReviews == true) && !isUnlocked,
+                onLockNow = { viewModel.lockSession() },
                 onSelectSection = { activeSectionId = it.id },
                 onOpenMoneyTab = { tab -> viewModel.openMoneyPillar(tab = tab) },
                 onOpenPersonalDev = { viewModel.openLearningEcosystem(mode = "domains") },
@@ -178,6 +183,10 @@ fun YouHubScreen(
 
             YouSection.PROFILE -> youProfileSection(
                 snapshot = snapshot,
+                journalSummary = journalHomeSummary,
+                isJournalLocked = appState.pinLockEnabled && appState.lockJournal && !isUnlocked,
+                isReviewsLocked = appState.pinLockEnabled && (appState.lockReviews == true) && !isUnlocked,
+                onLockNow = { viewModel.lockSession() },
                 templateFeedback = templateFeedback,
                 onAddFaithTemplate = {
                     var added = 0
@@ -206,7 +215,8 @@ fun YouHubScreen(
                     }
                 },
                 onOpenPersonalDev = { viewModel.openLearningEcosystem(mode = "domains") },
-                onNavigate = onNavigate
+                onNavigate = onNavigate,
+                onNavigateGrowth = onNavigateGrowth
             )
 
             YouSection.DEVELOPMENT -> youDevelopmentSection(
