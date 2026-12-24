@@ -108,7 +108,7 @@ fun PersonalDevelopmentEcosystemWorkspaceOverlay(
     val summary = remember(
         appState.learningEcosystem,
         appState.englishPracticeStudio,
-        appState.journal,
+        appState.jr,
         appState.lowEnergyMode,
         appState.mvdModeEnabled,
         today
@@ -167,7 +167,7 @@ fun PersonalDevelopmentEcosystemWorkspaceOverlay(
                         tint = style.text
                     )
                 }
-                CategoryIconTile(category = activeDomain.categoryKey, size = CategoryTileSize.SM)
+                CategoryIconTile(category = activeDomain?.categoryKey ?: "learning", size = CategoryTileSize.SM)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Personal Development Ecosystem",
@@ -610,7 +610,7 @@ fun PersonalDevelopmentEcosystemEntryCard(
     val summary = remember(
         appState.learningEcosystem,
         appState.englishPracticeStudio,
-        appState.journal,
+        appState.jr,
         appState.lowEnergyMode,
         appState.mvdModeEnabled,
         todayStr

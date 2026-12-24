@@ -250,7 +250,7 @@ fun SanctuaryViewModel.completePersonalDevLesson(
         )
         accepted = cascade.accepted
         if (!cascade.accepted) {
-            return@updateStateWithRipple s
+            return@updateStateWithRipple null
         }
         EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
             state = s,

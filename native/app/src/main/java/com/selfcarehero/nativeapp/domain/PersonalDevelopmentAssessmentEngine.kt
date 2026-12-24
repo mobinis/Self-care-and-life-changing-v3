@@ -131,7 +131,7 @@ object PersonalDevelopmentAssessmentEngine {
                 } else {
                     "You engaged with the prompt and tested one interpretation."
                 },
-                whatWasMissing = if (isCorrect) {
+                missing = if (isCorrect) {
                     "No core element missed for this check."
                 } else {
                     "Look closely at: $criteriaText."
@@ -168,7 +168,7 @@ object PersonalDevelopmentAssessmentEngine {
                     isAlt -> "You picked a valid alternative strategy that still protects clarity and respect."
                     else -> "You weighed the situation directly—now compare assumptions against observable facts."
                 },
-                whatWasMissing = if (isCorrect) {
+                missing = if (isCorrect) {
                     "Nothing essential missed in this scenario check."
                 } else {
                     "Check what evidence is actually available before assuming motive or committing quickly ($criteriaText)."
@@ -210,7 +210,7 @@ object PersonalDevelopmentAssessmentEngine {
                 } else {
                     "You tested the claim—next focus directly on the premise-to-conclusion bridge."
                 },
-                whatWasMissing = if (isCorrect) {
+                missing = if (isCorrect) {
                     "Key gap identified accurately."
                 } else {
                     "Missing check: $criteriaText"
@@ -248,7 +248,7 @@ object PersonalDevelopmentAssessmentEngine {
                     hasLength -> "You drafted a complete thought, which makes refining easy."
                     else -> "Good start—expand into one complete sentence so the skill is concrete."
                 },
-                whatWasMissing = when {
+                missing = when {
                     !hasLength -> "Too brief to evaluate reliably (aim for at least 4 clear words)."
                     !hasSignal -> "Rubric cue not yet spotted. Aim for elements like: ${exercise.requiredSignals.take(4).joinToString(", ")}."
                     else -> "Core criteria met under deterministic keyword check."
@@ -289,7 +289,7 @@ object PersonalDevelopmentAssessmentEngine {
                 } else {
                     "You began breaking the problem down—adding all steps makes the plan much lighter to act on."
                 },
-                whatWasMissing = when {
+                missing = when {
                     !hasSubstance -> "Include brief responses for at least 2 of the $stepCount steps (8+ words total)."
                     !hasSignal -> "Make sure at least one line names a concrete action, time window, or externalized step."
                     else -> "Structure looks complete under deterministic local checks."

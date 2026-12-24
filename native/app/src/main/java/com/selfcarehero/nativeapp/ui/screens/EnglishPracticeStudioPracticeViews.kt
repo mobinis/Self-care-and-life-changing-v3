@@ -57,6 +57,7 @@ import com.selfcarehero.nativeapp.domain.EnglishPracticeStudioState
 import com.selfcarehero.nativeapp.domain.EnglishStudioSummarySnapshot
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.TtsPlaybackAvailability
+import com.selfcarehero.nativeapp.ui.VoiceCaptureCapabilityInspector
 import com.selfcarehero.nativeapp.ui.advanceEnglishScenarioTurn
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -93,7 +94,11 @@ internal fun EnglishSpeakingStudioContent(
     viewModel: SanctuaryViewModel
 ) {
     val style = LocalSanctuaryStyle.current
+    val context = LocalContext.current
     val lowEnergy = appState.lowEnergyMode || appState.mvdModeEnabled == true
+    var voiceStatus by remember(context) {
+        mutableStateOf(VoiceCaptureCapabilityInspector.inspect(context))
+    }
 
     val defaultSeconds = if (lowEnergy) activeLesson.speakingCue.lowEnergySeconds else activeLesson.speakingCue.targetSeconds
     var targetDurationSeconds by rememberSaveable(activeLesson.id, lowEnergy) {
@@ -115,6 +120,9 @@ internal fun EnglishSpeakingStudioContent(
         mutableStateOf(DateTimeUtils.nextUniqueId("spk_sub", System.currentTimeMillis()))
     }
 
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        voiceStatus = VoiceCaptureCapabilityInspector.inspect(context)
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         timerRunning = false
         onStopSpeak()

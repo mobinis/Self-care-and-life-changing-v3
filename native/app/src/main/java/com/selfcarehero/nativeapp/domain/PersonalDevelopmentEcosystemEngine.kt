@@ -609,10 +609,11 @@ object PersonalDevelopmentEcosystemEngine {
         var nextLearned = state.learnedItems
         if (saveToRecallCard && lesson.recallQuestion.isNotBlank()) {
             val cardId = "pd_recall_${lesson.id}"
-            if (nextLearned.none { it.id == cardId }) {
+            val currentLearned = nextLearned.orEmpty()
+            if (currentLearned.none { it.id == cardId }) {
                 val sm2 = SpacedRepetitionEngine.calculateSM2(SM2ReviewInput(grade = 4), fromDateStr = safeToday)
                 val domain = PersonalDevelopmentCurriculumCatalog.domainById(lesson.domainId)
-                nextLearned = nextLearned + LearnedItem(
+                nextLearned = currentLearned + LearnedItem(
                     id = cardId,
                     title = lesson.title,
                     pillarId = "learn",
@@ -643,16 +644,20 @@ object PersonalDevelopmentEcosystemEngine {
         var xpDelta = 0
         var coinsDelta = 0
         if (!alreadyCompleted) {
+            val rewardSpec = GamificationAndRewardEngine.baseRewardFor(RewardActionKind.COURSE_LESSON, lesson.estimatedMinutes)
             val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
                 state = nextState,
                 kind = RewardActionKind.COURSE_LESSON,
-                rawXp = GamificationAndRewardEngine.baseRewardFor(RewardActionKind.COURSE_LESSON, lesson.estimatedMinutes).baseXp,
+                rawXp = rewardSpec.baseXp,
+                rawCoins = rewardSpec.baseCoins,
+                eventNodeId = lesson.id,
+                idempotencyKey = clientSubmissionId.trim().takeIf { it.isNotBlank() } ?: "pd_lesson_${lesson.id}",
                 todayStr = safeToday,
                 nowMs = nowMs
             )
             nextState = reward.nextState
-            xpDelta = reward.xpDelta
-            coinsDelta = reward.coinsDelta
+            xpDelta = reward.xpAwarded
+            coinsDelta = reward.coinsAwarded
         }
 
         val toast = if (alreadyCompleted) {
@@ -1176,7 +1181,7 @@ object PersonalDevelopmentEcosystemEngine {
         val effectiveCap = if (lowEnergy) 0 else eco.dailyReviewCap
         val cappedDue = dueReviews.take(effectiveCap)
         val weakComps = allComps.filter { it.isWeakArea }
-        val journalSuggestions = deriveJournalBridgeSuggestions(state.journal, eco, safeToday)
+        val journalSuggestions = deriveJournalBridgeSuggestions(state.jr, eco, safeToday)
 
         val candidates = mutableListOf<LearningRecommendation>()
 

@@ -18,6 +18,7 @@ import com.selfcarehero.nativeapp.domain.MoneyLead
 import com.selfcarehero.nativeapp.domain.MoneyLeadStage
 import com.selfcarehero.nativeapp.domain.MoneyMilestone
 import com.selfcarehero.nativeapp.domain.MoneyOffer
+import com.selfcarehero.nativeapp.domain.MoneyOpportunityEvidence
 import com.selfcarehero.nativeapp.domain.MoneyOpportunityScorecard
 import com.selfcarehero.nativeapp.domain.MoneyPillarCurriculumCatalog
 import com.selfcarehero.nativeapp.domain.MoneyPillarEngine

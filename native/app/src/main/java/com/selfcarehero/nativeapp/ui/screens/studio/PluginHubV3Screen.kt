@@ -251,7 +251,7 @@ fun PluginHubV3Screen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(plugin.name, style = MaterialTheme.typography.titleSmall, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(
-                                                "v${plugin.version} · ${plugin.grantedCapabilities.size} perm · ${plugin.placements.size} placement(s)",
+                                                "v${plugin.version} · ${plugin.grantedCapabilities.size} perm · ${plugin.activePlacements.size} placement(s)",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = style.text3
                                             )

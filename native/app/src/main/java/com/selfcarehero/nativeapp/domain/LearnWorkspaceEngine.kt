@@ -650,7 +650,7 @@ object LearnWorkspaceEngine {
         val clxLib = state.clxLibrary
         clxLib?.packages?.values.orEmpty().forEach { pkg ->
             val units = ClxLearningEngine.listUnits(pkg)
-            val doneCount = clxLib.progressByPackage[pkg.manifest.packageId]?.completedUnitIds?.size ?: 0
+            val doneCount = clxLib?.progressByPackage?.get(pkg.manifest.packageId)?.completedUnitIds?.size ?: 0
             val comp = when {
                 units.isNotEmpty() && doneCount >= units.size -> LearnCompletionFilter.COMPLETED
                 doneCount > 0 -> LearnCompletionFilter.IN_PROGRESS

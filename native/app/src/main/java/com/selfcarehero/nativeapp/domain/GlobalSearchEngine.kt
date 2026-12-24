@@ -353,7 +353,7 @@ object GlobalSearchEngine {
                 subtitle = sub,
                 badge = "Routine",
                 categoryKey = "systems",
-                keywords = "${routine.name} ${routine.steps.joinToString(" ") { it.title }}",
+                keywords = "${routine.name} ${routine.steps.joinToString(" ") { it.name }}",
                 activeTieBreak = 170,
                 actionKind = GlobalSearchActionKind.OPEN_PLAN_TASKS,
                 targetId = routine.id

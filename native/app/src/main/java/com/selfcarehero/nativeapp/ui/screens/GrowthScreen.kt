@@ -93,6 +93,9 @@ import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.ResearchQuestion
 import com.selfcarehero.nativeapp.domain.SavedResource
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
+import com.selfcarehero.nativeapp.domain.TransformationCycle
+import com.selfcarehero.nativeapp.domain.TransformationDomain
+import com.selfcarehero.nativeapp.domain.VideoResourceItem
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.*
