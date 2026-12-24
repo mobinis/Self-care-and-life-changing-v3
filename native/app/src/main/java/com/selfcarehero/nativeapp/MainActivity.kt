@@ -707,7 +707,11 @@ internal fun SanctuaryAppRoot(
                     !englishStudioOpen &&
                     !learningEcosystemOpen &&
                     !moneyPillarOpen &&
-                    currentRoute !in setOf(SanctuaryRoute.PLUGIN_EDITOR, SanctuaryRoute.PLUGIN_DETAIL)
+                    currentRoute !in setOf(
+                        SanctuaryRoute.TIME_BLOCK,
+                        SanctuaryRoute.PLUGIN_EDITOR,
+                        SanctuaryRoute.PLUGIN_DETAIL
+                    )
                 if (showFloatingQuickAdd) {
                     SanctuaryQuickAddFab(
                         onClick = { viewModel.setActionSheetOpen(true) }

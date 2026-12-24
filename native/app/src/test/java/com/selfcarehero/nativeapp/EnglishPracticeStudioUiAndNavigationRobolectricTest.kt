@@ -160,21 +160,21 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
             .assertIsDisplayed()
 
         // Switch to Speaking Practice tab and confirm honest manifest-gated notice & countdown
-        clickStudioTab("Speak")
+        clickStudioTab(vm, label = "Speak", expectedMode = "speaking")
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithText("Speaking Practice Studio", substring = true)
             .onFirst()
             .assertIsDisplayed()
 
         // Switch to Dialogues tab and verify multi-turn scenario works
-        clickStudioTab("Dialogues")
+        clickStudioTab(vm, label = "Dialogues", expectedMode = "scenarios")
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithText("Choose how you respond:", substring = true)
             .onFirst()
             .assertIsDisplayed()
 
         // Switch to Review tab and verify all 16 Playbook scripts & Evidence sections appear
-        clickStudioTab("Review", substring = true)
+        clickStudioTab(vm, label = "Review", expectedMode = "review", substring = true)
         composeTestRule.waitForIdle()
         scrollToText("Real-Life Playbook Scripts (16)")
         composeTestRule.onAllNodesWithText("Real-Life Playbook Scripts (16)", substring = true)
@@ -210,7 +210,12 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
             .assertIsDisplayed()
     }
 
-    private fun clickStudioTab(label: String, substring: Boolean = false) {
+    private fun clickStudioTab(
+        vm: SanctuaryViewModel,
+        label: String,
+        expectedMode: String,
+        substring: Boolean = false
+    ) {
         val tabMatcher = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and
             hasText(label, substring = substring)
         val hNodes = composeTestRule.onAllNodes(horizontalLazyScrollable())
@@ -225,5 +230,9 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
         runCatching { tabNode.performScrollTo() }
         composeTestRule.waitForIdle()
         tabNode.performClick()
+        AsyncTestAwait.awaitCondition(description = "English studio mode becomes '$expectedMode'") {
+            vm.appState.value.englishStudio?.activeStudioMode == expectedMode
+        }
+        composeTestRule.waitForIdle()
     }
 }

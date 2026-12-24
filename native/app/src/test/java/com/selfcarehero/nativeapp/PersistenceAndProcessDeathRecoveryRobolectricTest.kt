@@ -269,6 +269,18 @@ class PersistenceAndProcessDeathRecoveryRobolectricTest {
             jobs.awaitAll()
         }
 
+        val immediateDbState = runBlocking { vm.repository.getCurrentAppStateSync() }
+        assertEquals(baseCoins + mutationCount, immediateDbState.coins)
+        val immediateTagIds = immediateDbState.sharedTags.map { it.id }.toSet()
+        (1..mutationCount).forEach { idx ->
+            assertTrue("Missing Room-persisted concurrent tag #$idx", "conc_tag_$idx" in immediateTagIds)
+        }
+
+        AsyncTestAwait.awaitCondition(description = "vm.appState emits final concurrent commit") {
+            val state = vm.appState.value
+            state.coins == baseCoins + mutationCount &&
+                (1..mutationCount).all { idx -> state.sharedTags.any { it.id == "conc_tag_$idx" } }
+        }
         assertEquals(baseCoins + mutationCount, vm.appState.value.coins)
         val actualTagIds = vm.appState.value.sharedTags.map { it.id }.toSet()
         (1..mutationCount).forEach { idx ->

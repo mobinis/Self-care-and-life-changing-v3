@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
@@ -122,10 +123,24 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.TIME_BLOCK.route)
         ).use { scenario ->
             CairnUiTestDriver.waitForHomeChrome(composeRule)
-            listOf("Today", "Week", "Month", "Review").forEach { tabLabel ->
-                CairnUiTestDriver.requireClickTab(composeRule, tabLabel)
+            val almanacTabExpectations = listOf(
+                Triple("Today", false, "24h Grid"),
+                Triple("Week", false, "Week schedule"),
+                Triple("Month", false, "Month grid"),
+                Triple("Review", false, "Day Summary"),
+                Triple("Inbox", true, "Task capture")
+            )
+            almanacTabExpectations.forEach { (tabLabel, isSubstring, expectedHeading) ->
+                CairnUiTestDriver.requireClickTab(composeRule, tabLabel, substring = isSubstring)
+                CairnUiTestDriver.requireTextVisible(composeRule, expectedHeading, timeoutMs = 6_000L)
+                if (tabLabel != "Today") {
+                    composeRule.waitUntil(timeoutMillis = 5_000L) {
+                        composeRule.onAllNodes(
+                            CairnUiTestDriver.tabMatcher(tabLabel, substring = isSubstring) and isSelected()
+                        ).fetchSemanticsNodes().isNotEmpty()
+                    }
+                }
             }
-            CairnUiTestDriver.requireClickTab(composeRule, "Inbox", substring = true)
 
             // Toggle Month grid / Year heatmap inside Month tab
             CairnUiTestDriver.requireClickTab(composeRule, "Month")
@@ -134,6 +149,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
 
             // Return to Today & exercise date navigation forward/back
             CairnUiTestDriver.requireClickTab(composeRule, "Today")
+            CairnUiTestDriver.requireTextVisible(composeRule, "24h Grid", timeoutMs = 6_000L)
             repeat(2) { CairnUiTestDriver.requireClickContentDesc(composeRule, "Next date") }
             repeat(2) { CairnUiTestDriver.requireClickContentDesc(composeRule, "Previous date") }
 
@@ -755,8 +771,13 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 CairnUiTestDriver.requireClickTab(composeRule, pane)
             }
             CairnUiTestDriver.requireClickText(composeRule, "Templates")
+            composeRule.waitUntilAtLeastOneExists(hasText("Offline Workspace Templates"), timeoutMillis = 5_000L)
             CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodes(hasText("Offline Workspace Templates")).fetchSemanticsNodes().isEmpty()
+            }
             CairnUiTestDriver.requireClickText(composeRule, "Plugins Hub")
+            CairnUiTestDriver.requireTextVisible(composeRule, "Plugins & Builder", timeoutMs = 8_000L)
         }
     }
 }

@@ -802,7 +802,24 @@ fun StudioCanvasV3Screen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Offline Workspace Templates", style = MaterialTheme.typography.titleMedium, color = style.text)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Offline Workspace Templates",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = style.text,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CairnSecondaryButton(
+                            onClick = { showTemplatesDialog = false },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Close")
+                        }
+                    }
                     offlineTemplates.forEach { tpl ->
                         CairnSunkenBox(
                             modifier = Modifier

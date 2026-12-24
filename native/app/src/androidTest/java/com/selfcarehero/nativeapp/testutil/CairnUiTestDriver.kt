@@ -42,6 +42,9 @@ import org.junit.Assert.assertTrue
 @OptIn(ExperimentalTestApi::class)
 object CairnUiTestDriver {
 
+    @Volatile
+    private var lastClickFailureDetail: String? = null
+
     fun routeIntent(context: Context, route: String, hub: String? = null): Intent {
         return Intent(context, MainActivity::class.java).apply {
             putExtra(MainActivity.EXTRA_OPEN_ROUTE, route)
@@ -73,13 +76,18 @@ object CairnUiTestDriver {
      * so missing/unclickable control failures fail loudly with actionable evidence.
      */
     fun semanticsSnapshot(rule: ComposeTestRule, maxNodes: Int = 25): String {
-        val nodes = runCatching {
+        val dialogNodes = runCatching {
+            rule.onAllNodes(hasAnyAncestor(isDialog()), useUnmergedTree = false)
+                .fetchSemanticsNodes()
+        }.getOrElse { emptyList() }
+        val allNodes = runCatching {
             rule.onAllNodes(SemanticsMatcher("all nodes") { true }, useUnmergedTree = false)
                 .fetchSemanticsNodes()
         }.getOrElse { err ->
             return "snapshot_error=${err::class.simpleName}:${err.message}"
         }
-        val items = nodes.mapNotNull { node ->
+        val orderedNodes = if (dialogNodes.isNotEmpty()) dialogNodes + allNodes else allNodes
+        val items = orderedNodes.mapNotNull { node ->
             val desc = node.config.getOrNull(SemanticsProperties.ContentDescription)
                 ?.joinToString(",").orEmpty()
             val text = node.config.getOrNull(SemanticsProperties.Text)
@@ -95,7 +103,7 @@ object CairnUiTestDriver {
                 "$roleTag desc=[$desc] text=[$safeText]$flags"
             }
         }.distinct().take(maxNodes)
-        return "nodes=${nodes.size}: ${items.joinToString(" | ")}"
+        return "nodes=${allNodes.size} dialogNodes=${dialogNodes.size}: ${items.joinToString(" | ")}"
     }
 
     fun diagnoseMatcherFailure(
@@ -103,16 +111,22 @@ object CairnUiTestDriver {
         matcher: SemanticsMatcher,
         label: String
     ): String {
+        val dialogOpen = hasActiveDialog(rule)
+        val scopedNodes = runCatching {
+            rule.onAllNodes(scopeToActiveWindow(matcher, dialogOpen)).fetchSemanticsNodes()
+        }.getOrElse { emptyList() }
         val matchedNodes = runCatching {
             rule.onAllNodes(matcher).fetchSemanticsNodes()
         }.getOrElse { emptyList() }
         val reason = when {
+            dialogOpen && scopedNodes.isEmpty() && matchedNodes.isNotEmpty() -> "COVERED_BY_ACTIVE_DIALOG"
             matchedNodes.isEmpty() -> "NOT_FOUND"
             matchedNodes.all { it.config.getOrNull(SemanticsProperties.Disabled) != null } -> "FOUND_BUT_DISABLED"
             matchedNodes.none { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null } -> "FOUND_BUT_NOT_CLICKABLE"
             else -> "CLICK_FAILED_OR_COVERED"
         }
-        return "target='$label' reason=$reason matched=${matchedNodes.size} ui=[${semanticsSnapshot(rule)}]"
+        val errSuffix = lastClickFailureDetail?.let { " clickErr=[$it]" }.orEmpty()
+        return "target='$label' reason=$reason activeDialog=$dialogOpen scoped=${scopedNodes.size} matched=${matchedNodes.size}$errSuffix ui=[${semanticsSnapshot(rule)}]"
     }
 
     /**
@@ -301,7 +315,7 @@ object CairnUiTestDriver {
             rule.onAllNodes(verticalScrollable).fetchSemanticsNodes().size
         }.getOrDefault(0)
         if (initialVerticalCount > 0) {
-            repeat(3) {
+            repeat(6) {
                 val vNodes = rule.onAllNodes(verticalScrollable)
                 val vCount = runCatching { vNodes.fetchSemanticsNodes().size }.getOrDefault(0)
                 if (vCount == 0) return@repeat
@@ -381,9 +395,11 @@ object CairnUiTestDriver {
             }
             if (!dismissedAny) {
                 val templatesDialogOpen = runCatching {
-                    rule.onAllNodes(hasText("Studio V3 Templates")).fetchSemanticsNodes().isNotEmpty()
+                    rule.onAllNodes(
+                        hasText("Offline Workspace Templates") or hasText("Studio V3 Templates")
+                    ).fetchSemanticsNodes().isNotEmpty()
                 }.getOrDefault(false)
-                if (templatesDialogOpen) {
+                if (templatesDialogOpen || hasActiveDialog(rule)) {
                     runCatching {
                         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                     }
@@ -399,6 +415,7 @@ object CairnUiTestDriver {
         matcher: SemanticsMatcher,
         maxScrollAttempts: Int = 5
     ): Boolean {
+        lastClickFailureDetail = null
         val dialogOpen = hasActiveDialog(rule)
         val scopedMatcher = scopeToActiveWindow(matcher, dialogOpen)
         if (tryClickNow(rule, scopedMatcher)) return true
@@ -529,11 +546,15 @@ object CairnUiTestDriver {
         val count = runCatching { nodes.fetchSemanticsNodes().size }.getOrDefault(0)
         if (count == 0) return false
         val node = nodes.onFirst()
-        runCatching { node.performScrollTo() }
+        runCatching { node.performScrollTo() }.onFailure { err ->
+            lastClickFailureDetail = "scroll:${err::class.simpleName}:${err.message?.take(120)}"
+        }
         rule.waitForIdle()
         val clicked = runCatching {
             node.performClick()
             true
+        }.onFailure { err ->
+            lastClickFailureDetail = "click:${err::class.simpleName}:${err.message?.take(120)}"
         }.getOrDefault(false)
         if (clicked) rule.waitForIdle()
         return clicked

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
@@ -128,13 +130,19 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
         // More Options -> Insights & Analytics must route to INSIGHTS under YOU, distinct from REFLECT
         composeTestRule.onNodeWithContentDescription("More Options").performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 5_000L)
-        composeTestRule.mainClock.advanceTimeBy(300L)
+        composeTestRule.mainClock.advanceTimeBy(1_000L)
         composeTestRule.waitForIdle()
         val sheetInsightsRow = hasText("Insights & Analytics") and hasText("Trends, consistency", substring = true)
         composeTestRule.waitUntilAtLeastOneExists(sheetInsightsRow, timeoutMillis = 5_000L)
         composeTestRule.onNode(sheetInsightsRow).performScrollTo()
         composeTestRule.waitForIdle()
         composeTestRule.onNode(sheetInsightsRow).performClick()
+        composeTestRule.waitForIdle()
+        if (composeTestRule.onAllNodesWithText("Tools & Settings").fetchSemanticsNodes().isNotEmpty()) {
+            composeTestRule.onNode(sheetInsightsRow).performSemanticsAction(SemanticsActions.OnClick)
+            composeTestRule.waitForIdle()
+        }
+        composeTestRule.waitUntilDoesNotExist(hasText("Tools & Settings"), timeoutMillis = 3_000L)
         composeTestRule.waitUntilAtLeastOneExists(hasText("Insights"), timeoutMillis = 5_000L)
         composeTestRule.onNodeWithContentDescription("You").assertIsSelected()
 

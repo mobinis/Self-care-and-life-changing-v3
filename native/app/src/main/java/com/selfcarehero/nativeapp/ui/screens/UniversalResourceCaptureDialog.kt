@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -109,6 +111,8 @@ fun UniversalResourceCaptureDialog(
     onCommitDoneNavigateToResources: (() -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val appState by viewModel.appState.collectAsState()
     val stagedPreview by viewModel.stagedResourcePreview.collectAsState()
     val lookupBusy by viewModel.resourceLookupBusy.collectAsState()
@@ -267,6 +271,8 @@ fun UniversalResourceCaptureDialog(
                                     ) {
                                         CairnPrimaryButton(
                                             onClick = {
+                                                focusManager.clearFocus(force = true)
+                                                keyboardController?.hide()
                                                 viewModel.stageResourceUrl(
                                                     rawUrl = urlInput,
                                                     customTitle = urlTitleInput,
@@ -280,6 +286,8 @@ fun UniversalResourceCaptureDialog(
                                         }
                                         CairnSecondaryButton(
                                             onClick = {
+                                                focusManager.clearFocus(force = true)
+                                                keyboardController?.hide()
                                                 viewModel.stageResourceUrl(
                                                     rawUrl = urlInput,
                                                     customTitle = urlTitleInput,
@@ -651,6 +659,36 @@ fun UniversalResourceCaptureDialog(
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
+                                    item.duplicateMatch?.let { dup ->
+                                        CairnSunkenBox {
+                                            Text(
+                                                text = "Possible duplicate matched by ${dup.reason} (${dup.confidence})",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = style.warn
+                                            )
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                listOf(
+                                                    DuplicateResolutionActions.SKIP_DUPLICATE to "Skip duplicate",
+                                                    DuplicateResolutionActions.MERGE_INTO_EXISTING to "Merge existing",
+                                                    DuplicateResolutionActions.ADD_NEW to "Add anyway"
+                                                ).forEach { (actionId, actionLabel) ->
+                                                    CairnSelectChip(
+                                                        label = actionLabel,
+                                                        selected = item.duplicateAction == actionId,
+                                                        onClick = {
+                                                            viewModel.updateStagedResourceItem(item.tempId) {
+                                                                it.copy(duplicateAction = actionId)
+                                                            }
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                     FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -692,36 +730,6 @@ fun UniversalResourceCaptureDialog(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = style.text3
                                         )
-                                    }
-                                    item.duplicateMatch?.let { dup ->
-                                        CairnSunkenBox {
-                                            Text(
-                                                text = "Possible duplicate matched by ${dup.reason} (${dup.confidence})",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = style.warn
-                                            )
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                listOf(
-                                                    DuplicateResolutionActions.SKIP_DUPLICATE to "Skip duplicate",
-                                                    DuplicateResolutionActions.MERGE_INTO_EXISTING to "Merge existing",
-                                                    DuplicateResolutionActions.ADD_NEW to "Add anyway"
-                                                ).forEach { (actionId, actionLabel) ->
-                                                    CairnSelectChip(
-                                                        label = actionLabel,
-                                                        selected = item.duplicateAction == actionId,
-                                                        onClick = {
-                                                            viewModel.updateStagedResourceItem(item.tempId) {
-                                                                it.copy(duplicateAction = actionId)
-                                                            }
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
                                     }
                                 }
                             }
@@ -803,6 +811,8 @@ fun UniversalResourceCaptureDialog(
                             item(key = "staging_commit_action") {
                                 CairnPrimaryButton(
                                     onClick = {
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
                                         viewModel.commitStagedResourceImport(
                                             CommitImportOptions(
                                                 targetPackMode = targetPackMode,

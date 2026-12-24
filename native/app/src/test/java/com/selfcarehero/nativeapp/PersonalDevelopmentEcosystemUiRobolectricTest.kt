@@ -92,7 +92,19 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         }
     }
 
-    private fun clickEcosystemTab(label: String, substring: Boolean = true) {
+    private fun awaitEcosystemMode(vm: SanctuaryViewModel, expectedMode: String) {
+        AsyncTestAwait.awaitCondition(description = "Personal Dev ecosystem mode becomes '$expectedMode'") {
+            vm.appState.value.learningEcosystem?.activeStudioMode == expectedMode
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun clickEcosystemTab(
+        vm: SanctuaryViewModel,
+        label: String,
+        expectedMode: String,
+        substring: Boolean = true
+    ) {
         val tabMatcher = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and
             hasText(label, substring = substring)
         val hNodes = composeTestRule.onAllNodes(horizontalLazyScrollable())
@@ -107,7 +119,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         runCatching { tabNode.performScrollTo() }
         composeTestRule.waitForIdle()
         tabNode.performClick()
-        composeTestRule.waitForIdle()
+        awaitEcosystemMode(vm, expectedMode)
     }
 
     @Test
@@ -136,6 +148,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle))
         awaitLoaded(vm)
         vm.openLearningEcosystem(mode = "domains")
+        awaitEcosystemMode(vm, "domains")
 
         composeTestRule.setContent {
             SelfCareHeroNativeTheme(isDarkMode = false) {
@@ -153,7 +166,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
             .assertIsDisplayed()
 
         // Switch to Review tab and verify calm capped queue + honest evidence matrix
-        clickEcosystemTab("Review")
+        clickEcosystemTab(vm, label = "Review", expectedMode = "review")
         composeTestRule.onAllNodesWithText("Calm Recall Queue", substring = true)
             .onFirst()
             .assertIsDisplayed()
@@ -166,6 +179,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle))
         awaitLoaded(vm)
         vm.openLearningEcosystem(mode = "lesson", lessonId = "pd_psych_1")
+        awaitEcosystemMode(vm, "lesson")
 
         composeTestRule.setContent {
             SelfCareHeroNativeTheme(isDarkMode = false) {
@@ -187,7 +201,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
 
         // Open Domain B defensive scenario and test valid alternative move
         vm.openLearningEcosystem(mode = "scenarios", scenarioId = "pds_social_pressure_defense")
-        composeTestRule.waitForIdle()
+        awaitEcosystemMode(vm, "scenarios")
         scrollToText("State a clear firm no immediately")
         composeTestRule.onAllNodesWithText("State a clear firm no immediately", substring = true)
             .onFirst()
@@ -206,6 +220,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
         val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle))
         awaitLoaded(vm)
         vm.openLearningEcosystem(mode = "domains")
+        awaitEcosystemMode(vm, "domains")
 
         composeTestRule.setContent {
             SelfCareHeroNativeTheme(isDarkMode = false) {
@@ -221,7 +236,7 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
             .assertIsDisplayed()
 
         // Path tab distinguishes Core vs Optional lessons
-        clickEcosystemTab("Path", substring = false)
+        clickEcosystemTab(vm, label = "Path", expectedMode = "path", substring = false)
         scrollToText("Optional")
         composeTestRule.onAllNodesWithText("Optional", substring = true)
             .onFirst()
@@ -229,14 +244,14 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
 
         // Scenarios tab displays structured Objective context
         vm.openLearningEcosystem(mode = "scenarios", scenarioId = "pds_psych_label_check")
-        composeTestRule.waitForIdle()
+        awaitEcosystemMode(vm, "scenarios")
         scrollToText("Objective:")
         composeTestRule.onAllNodesWithText("Objective:", substring = true)
             .onFirst()
             .assertIsDisplayed()
 
         // Review tab displays non-empty Evidence pill label and honest uncertainty note
-        clickEcosystemTab("Review")
+        clickEcosystemTab(vm, label = "Review", expectedMode = "review")
         scrollToText("Evidence")
         composeTestRule.onAllNodesWithText("Evidence", substring = true)
             .onFirst()

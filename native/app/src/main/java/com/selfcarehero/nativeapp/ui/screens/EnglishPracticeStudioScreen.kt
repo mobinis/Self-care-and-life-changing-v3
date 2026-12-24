@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -33,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -245,7 +247,12 @@ fun EnglishPracticeStudioWorkspaceOverlay(
         }
 
         // Scrollable Workspace Body
+        val workspaceListState = rememberLazyListState()
+        LaunchedEffect(studio.activeStudioMode) {
+            workspaceListState.scrollToItem(0)
+        }
         LazyColumn(
+            state = workspaceListState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
