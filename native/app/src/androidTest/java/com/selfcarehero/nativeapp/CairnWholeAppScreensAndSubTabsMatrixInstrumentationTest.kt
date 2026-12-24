@@ -176,13 +176,16 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.GROWTH.route)
         ).use {
             CairnUiTestDriver.waitForHomeChrome(composeRule)
-            val pillars = listOf("Atlas & Systems", "Goals & Studio", "Learn & Library", "Body & Care")
-            pillars.forEach { pillar ->
-                CairnUiTestDriver.requireClickTab(composeRule, pillar)
+            CairnUiTestDriver.requireClickText(composeRule, "All 14 areas")
+            listOf("Owned by Plan", "Owned by Learn", "Owned by You").forEach { ownerHeading ->
+                CairnUiTestDriver.requireTextVisible(composeRule, ownerHeading, timeoutMs = 6_000L)
             }
-            CairnUiTestDriver.requireClickTab(composeRule, "Atlas & Systems")
             listOf("Life Atlas", "Life Systems", "Domains", "Mind Map", "Compounding").forEach { hubLabel ->
-                CairnUiTestDriver.requireClickTab(composeRule, hubLabel, substring = true)
+                CairnUiTestDriver.requireClickText(composeRule, hubLabel, substring = false)
+                composeRule.waitForIdle()
+                if (hubLabel != "Compounding") {
+                    CairnUiTestDriver.requireClickText(composeRule, "All 14 areas")
+                }
             }
         }
     }
@@ -358,7 +361,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 } else {
                     CairnUiTestDriver.requireClickText(composeRule, target)
                     val destinationMatcher = when (target) {
-                        "Breath Pacer" -> hasText("Box Breathing", substring = true)
+                        "Breath Pacer" -> hasText("Box (4-4-4-4)", substring = true)
                         "Pocket Wins" -> hasContentDescription("Close Pocket Wins Jar")
                         "Thought Reframe" -> hasContentDescription("Close Thought Reframe")
                         "Life Toolkit" -> hasContentDescription("Close Life Toolkit")
@@ -644,14 +647,16 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.LEARN.route)
         ).use {
-            composeRule.waitUntilAtLeastOneExists(hasText("Fieldbook"), timeoutMillis = 12_000L)
+            CairnUiTestDriver.waitForHomeChrome(composeRule)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Fieldbook", timeoutMs = 12_000L)
             CairnUiTestDriver.requireTextVisible(composeRule, "Things I Learned", timeoutMs = 8_000L)
             CairnUiTestDriver.requireTextVisible(composeRule, "Mind Map", timeoutMs = 8_000L)
         }
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.YOU.route)
         ).use {
-            composeRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 12_000L)
+            CairnUiTestDriver.waitForHomeChrome(composeRule)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Reflect & Journal", timeoutMs = 12_000L)
             CairnUiTestDriver.requireTextVisible(composeRule, "Life Atlas", timeoutMs = 8_000L)
             CairnUiTestDriver.requireTextVisible(composeRule, "Plugins & Builder", timeoutMs = 8_000L)
         }

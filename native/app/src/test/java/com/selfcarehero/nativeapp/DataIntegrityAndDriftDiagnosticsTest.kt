@@ -199,7 +199,14 @@ class DataIntegrityAndDriftDiagnosticsTest {
             )
         )
         val firstNode = db.sanctuaryDao().getSkillNodesSync().first()
-        db.sanctuaryDao().insertNodes(listOf(firstNode.copy(name = "DRIFTED_NODE_NAME")))
+        val driftedPayload = SanctuaryJson.encodeToString(
+            com.selfcarehero.nativeapp.domain.NodeItem.serializer(),
+            SanctuaryJson.decodeFromString(com.selfcarehero.nativeapp.domain.NodeItem.serializer(), firstNode.jsonPayload)
+                .copy(n = "DRIFTED_NODE_NAME")
+        )
+        db.sanctuaryDao().insertNodes(
+            listOf(firstNode.copy(name = "DRIFTED_NODE_NAME", jsonPayload = driftedPayload))
+        )
 
         val report = repo.inspectVaultDriftReadOnly()
         assertEquals(VaultDriftStatus.DRIFT_DETECTED, report.status)

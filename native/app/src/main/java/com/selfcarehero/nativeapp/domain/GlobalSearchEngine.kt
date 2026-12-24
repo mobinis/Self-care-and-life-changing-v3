@@ -92,7 +92,22 @@ data class GlobalSearchResponse(
     val journalAccessNote: String?,
     val isMoneyMasked: Boolean,
     val emptyQuerySuggestions: List<GlobalSearchSuggestion>
-)
+) {
+    override fun toString(): String {
+        return "GlobalSearchResponse(" +
+            "query=<redacted len=${query.length}>, " +
+            "selectedFilter=$selectedFilter, " +
+            "results=$results, " +
+            "totalMatchCount=$totalMatchCount, " +
+            "countsByCategory=$countsByCategory, " +
+            "journalLocked=$journalLocked, " +
+            "reviewsLocked=$reviewsLocked, " +
+            "journalAccessNote=$journalAccessNote, " +
+            "isMoneyMasked=$isMoneyMasked, " +
+            "emptyQuerySuggestions=$emptyQuerySuggestions" +
+            ")"
+    }
+}
 
 object GlobalSearchEngine {
 

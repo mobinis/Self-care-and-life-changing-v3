@@ -206,6 +206,7 @@ object EnglishPracticeStudioEngine {
             placementBaselineLevelId = validBaselineLevel,
             weeklyTargetMinutes = base.weeklyTargetMinutes.coerceIn(10, 600),
             dailyGoalMinutes = base.dailyGoalMinutes.coerceIn(2, 120),
+            lastPracticedDate = base.lastPracticedDate?.takeIf { isValidIsoDate(it) } ?: "",
             streakDays = base.streakDays.coerceAtLeast(0),
             preferredSpeechRate = if (base.preferredSpeechRate.isFinite()) {
                 base.preferredSpeechRate.coerceIn(0.75f, 1.25f)

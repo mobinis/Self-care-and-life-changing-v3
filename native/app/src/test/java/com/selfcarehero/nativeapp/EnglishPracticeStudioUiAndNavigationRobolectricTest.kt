@@ -1,8 +1,11 @@
 package com.selfcarehero.nativeapp
 
 import android.app.Application
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -63,6 +66,18 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
         }
     }
 
+    private fun verticalLazyScrollable(): SemanticsMatcher {
+        return hasScrollToIndexAction() and SemanticsMatcher("Vertical scroll axis") { node ->
+            node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
+        }
+    }
+
+    private fun scrollToText(text: String) {
+        composeTestRule.onNode(verticalLazyScrollable())
+            .performScrollToNode(hasText(text, substring = true))
+        composeTestRule.waitForIdle()
+    }
+
     @Test
     fun growthLibrarySurfacesFlagshipEnglishStudioWithoutChangingFourteenHubs() {
         assertEquals(14, GrowthHub.entries.size)
@@ -80,8 +95,7 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNode(hasScrollToNodeAction())
-            .performScrollToNode(hasText("Everyday English Speaking Studio", substring = true))
+        scrollToText("Everyday English Speaking Studio")
         composeTestRule.onAllNodesWithText("Everyday English Speaking Studio", substring = true)
             .onFirst()
             .assertIsDisplayed()
@@ -112,8 +126,7 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
             .assertIsDisplayed()
 
         // Navigate through Lesson exercises -> feedback is revealed only after submitting choice
-        composeTestRule.onNode(hasScrollToNodeAction())
-            .performScrollToNode(hasText("Guided Practice Exercises", substring = true))
+        scrollToText("Guided Practice Exercises")
         composeTestRule.onAllNodesWithText("Hey, I'm Sara", substring = true)
             .onFirst()
             .performClick()
@@ -143,8 +156,7 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
         // Switch to Review tab and verify all 16 Playbook scripts & Evidence sections appear
         composeTestRule.onNodeWithText("Review", substring = true).performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNode(hasScrollToNodeAction())
-            .performScrollToNode(hasText("Real-Life Playbook Scripts (16)", substring = true))
+        scrollToText("Real-Life Playbook Scripts (16)")
         composeTestRule.onAllNodesWithText("Real-Life Playbook Scripts (16)", substring = true)
             .onFirst()
             .assertIsDisplayed()
@@ -172,8 +184,7 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
         composeTestRule.onAllNodesWithText("Set Starting Comfort Level", substring = true)
             .onFirst()
             .assertIsDisplayed()
-        composeTestRule.onNode(hasScrollToNodeAction())
-            .performScrollToNode(hasText("6-Level Learning Path", substring = true))
+        scrollToText("6-Level Learning Path")
         composeTestRule.onAllNodesWithText("6-Level Learning Path", substring = true)
             .onFirst()
             .assertIsDisplayed()

@@ -250,25 +250,28 @@ class CairnPersistenceMigrationAndRecoveryInstrumentationTest {
                     AppDatabase.MIGRATION_4_5
                 )
                 .build()
-            val firstRepo = SanctuaryRepository(context, atRestCipher = cipher, customDb = initialDb)
-            runBlocking {
-                val base = firstRepo.ensureInitialized()
-                val mutated = base.copy(
-                    coins = base.coins + 45,
-                    isDarkMode = true,
-                    sharedTags = base.sharedTags + com.selfcarehero.nativeapp.domain.SharedTag(
-                        id = "instr_persisted_tag",
-                        name = "ReopenVerified",
-                        color = "#5F8D4E",
-                        scope = "universal",
-                        createdAt = 1_797_600_000_000L
+            try {
+                val firstRepo = SanctuaryRepository(context, atRestCipher = cipher, customDb = initialDb)
+                runBlocking {
+                    val base = firstRepo.ensureInitialized()
+                    val mutated = base.copy(
+                        coins = base.coins + 45,
+                        isDarkMode = true,
+                        sharedTags = base.sharedTags + com.selfcarehero.nativeapp.domain.SharedTag(
+                            id = "instr_persisted_tag",
+                            name = "ReopenVerified",
+                            color = "#5F8D4E",
+                            scope = "universal",
+                            createdAt = 1_797_600_000_000L
+                        )
                     )
-                )
-                firstRepo.withStateLock {
-                    firstRepo.persistFullState(mutated, nowMs = 1_797_600_000_000L)
+                    firstRepo.withStateLock {
+                        firstRepo.persistFullState(mutated, nowMs = 1_797_600_000_000L)
+                    }
                 }
+            } finally {
+                initialDb.close()
             }
-            initialDb.close()
 
             val reopenedDb = androidx.room.Room.databaseBuilder(context, AppDatabase::class.java, dbName)
                 .addMigrations(

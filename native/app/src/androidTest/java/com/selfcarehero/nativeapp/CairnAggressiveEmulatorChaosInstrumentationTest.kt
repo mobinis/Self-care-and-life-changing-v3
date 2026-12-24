@@ -180,7 +180,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
             composeRule.onNodeWithContentDescription("Plan").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 8_000L)
             composeRule.onNodeWithContentDescription("You").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 8_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Reflect & Journal", timeoutMs = 8_000L)
             composeRule.onNodeWithContentDescription("Today").performClick()
             composeRule.waitForIdle()
         }

@@ -4,10 +4,14 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -18,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
@@ -68,6 +73,22 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
         CairnTestFixtures.resetRobolectricAppStorage(app)
     }
 
+    private fun scrollVerticalLazyToText(text: String) {
+        val matcher = hasText(text, substring = true)
+        if (composeTestRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()) return
+        val verticalLazy = hasScrollToIndexAction() and SemanticsMatcher("Vertical scroll axis") { node ->
+            node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
+        }
+        val containers = composeTestRule.onAllNodes(verticalLazy)
+        val count = containers.fetchSemanticsNodes().size
+        for (idx in 0 until count) {
+            if (runCatching { containers[idx].performScrollToNode(matcher) }.isSuccess) {
+                composeTestRule.waitForIdle()
+                return
+            }
+        }
+    }
+
     private fun createLoadedViewModel(handle: SavedStateHandle = SavedStateHandle()): SanctuaryViewModel {
         val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle))
         AsyncTestAwait.awaitCondition(description = "ViewModel ready for Compose navigation test") {
@@ -93,6 +114,8 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
         composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
 
         composeTestRule.onNodeWithContentDescription("Learn").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Continue Learning"), timeoutMillis = 5_000L)
+        scrollVerticalLazyToText("Personal Development & Psychology")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Personal Development & Psychology"), timeoutMillis = 5_000L)
         composeTestRule.onNodeWithContentDescription("Learn").assertIsSelected()
 
@@ -135,6 +158,8 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
         composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
 
         composeTestRule.onNodeWithContentDescription("Learn").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Continue Learning"), timeoutMillis = 5_000L)
+        scrollVerticalLazyToText("Personal Development & Psychology")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Personal Development & Psychology"), timeoutMillis = 5_000L)
         composeTestRule.onNodeWithContentDescription("Back to Plan").assertIsDisplayed()
 

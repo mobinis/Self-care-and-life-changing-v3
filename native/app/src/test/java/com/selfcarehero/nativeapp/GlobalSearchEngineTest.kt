@@ -345,10 +345,10 @@ class GlobalSearchEngineTest {
     @Test
     fun globalSearchShellContract_isAccessibleFromAllFiveDestinationsAndSecured() {
         val root = File(".").canonicalFile
-        val appDir = if (File(root, "app/src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").exists()) {
-            File(root, "app")
-        } else {
-            File(root, "native/app")
+        val appDir = when {
+            File(root, "src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").exists() -> root
+            File(root, "app/src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").exists() -> File(root, "app")
+            else -> File(root, "native/app")
         }
         val chromeSrc = File(appDir, "src/main/java/com/selfcarehero/nativeapp/ui/components/AppShellChrome.kt").readText()
         val overlaySrc = File(appDir, "src/main/java/com/selfcarehero/nativeapp/ui/screens/GlobalSearchOverlay.kt").readText()

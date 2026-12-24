@@ -114,6 +114,7 @@ class CairnDesignSystemContractTest {
     @Test
     fun designKitEnforces48dpTargetsAndZeroRawColors() {
         val kitFile = listOf(
+            File("src/main/java/com/selfcarehero/nativeapp/ui/components/CairnDesignKit.kt"),
             File("app/src/main/java/com/selfcarehero/nativeapp/ui/components/CairnDesignKit.kt"),
             File("native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/CairnDesignKit.kt")
         ).firstOrNull { it.exists() }

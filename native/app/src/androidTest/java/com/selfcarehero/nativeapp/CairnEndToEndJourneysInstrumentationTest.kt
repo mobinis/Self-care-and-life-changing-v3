@@ -15,6 +15,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.selfcarehero.nativeapp.data.SettingsDataStore
+import com.selfcarehero.nativeapp.testutil.CairnUiTestDriver
 import com.selfcarehero.nativeapp.testutil.SyntheticQaHarness
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -50,11 +51,11 @@ class CairnEndToEndJourneysInstrumentationTest {
             composeRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 8_000L)
 
             composeRule.onNodeWithContentDescription("Learn").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Personal Development & Psychology"), timeoutMillis = 8_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Personal Development & Psychology", timeoutMs = 8_000L)
 
             composeRule.onNodeWithContentDescription("You").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Money & Venture Pillar"), timeoutMillis = 8_000L)
-            composeRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 8_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Money & Venture Pillar", timeoutMs = 8_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Reflect & Journal", timeoutMs = 8_000L)
 
             composeRule.onNodeWithContentDescription("Today").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 8_000L)

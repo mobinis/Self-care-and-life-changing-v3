@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.selfcarehero.nativeapp.data.AndroidKeystoreJournalCipher
 import com.selfcarehero.nativeapp.data.AppDatabase
 import com.selfcarehero.nativeapp.domain.QaExplorationInvariants
 import com.selfcarehero.nativeapp.testutil.CairnUiTestDriver
@@ -95,7 +96,9 @@ class CairnStateAwareExplorationAndA11yInstrumentationTest {
                 AppDatabase.getInstance(context).sanctuaryDao().getPrimaryVaultSync()
             }
             if (rawVault != null) {
-                val decoded = json.decodeFromString(AppState.serializer(), rawVault.fullStateJson)
+                val cipher = AndroidKeystoreJournalCipher.default()
+                val plaintext = cipher.decrypt(rawVault.fullStateJson)
+                val decoded = json.decodeFromString(AppState.serializer(), plaintext)
                 val violations = QaExplorationInvariants.checkAppStateInvariants(decoded)
                 assertTrue(
                     "State invariants failed after exploration: ${violations.joinToString { "${it.code}:${it.entityKind}:${it.entityId}" }}\n${CairnUiTestDriver.semanticsSnapshot(composeRule)}",
