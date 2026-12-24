@@ -18,6 +18,7 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.LockSupport
 
 @Serializable
 data class AgentConversationTurn(
@@ -617,8 +618,8 @@ object DirectAiTransportClient {
                 while (!cancelFlag.get()) {
                     val remainingNs = sleepEndNs - System.nanoTime()
                     if (remainingNs <= 0L) break
-                    val remainingMs = TimeUnit.NANOSECONDS.toMillis(remainingNs).coerceAtLeast(1L)
-                    Thread.sleep(minOf(100L, remainingMs))
+                    val stepNs = minOf(TimeUnit.MILLISECONDS.toNanos(100L), remainingNs)
+                    LockSupport.parkNanos(stepNs)
                 }
                 continue
             }

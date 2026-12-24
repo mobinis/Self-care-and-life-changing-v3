@@ -171,7 +171,7 @@ object QaContractRegistry {
                 QaControlSpec("Plan", "Tab", "Bottom nav destination"),
                 QaControlSpec("Now", "Tab", "Today sub-tab")
             ),
-            expectedNavDestinations = listOf("plan", "learn", "vault", "you", "timeblocking", "ai_hub", "settings"),
+            expectedNavDestinations = listOf("plan", "learn", "you", "timeblocking", "settings"),
             stateAndPersistenceExpectations = "Displays live daily habits/priorities/energy mode and persists toggles across recreate() and cold relaunch.",
             edgeStateBehavior = "Empty day shows gentle prompt; locked app shows PIN gate with no Home chrome leaked; low-energy mode reduces load safely.",
             privacyAndDestructiveGuards = "Zero personal journal text leaked in diagnostics; delete/archive actions require explicit confirmation.",
@@ -220,47 +220,31 @@ object QaContractRegistry {
             id = "learn",
             kind = QaContractKind.ROUTE,
             titleAnchor = "Learn",
-            subtitleAnchor = "Personal development, languages & study",
+            subtitleAnchor = "Domains, library, notes & mind map",
             requiredControls = listOf(
                 QaControlSpec("Learn", "Tab", "Primary bottom nav"),
                 QaControlSpec("More Options", "Button", "ContentDescription")
             ),
-            expectedNavDestinations = listOf("growth", "vault", "today"),
-            stateAndPersistenceExpectations = "Learning progress, study logs, research packs, and language sessions persist across cold relaunch.",
+            expectedNavDestinations = listOf("growth", "today"),
+            stateAndPersistenceExpectations = "Learning progress, study logs, research packs, fieldbook, mind map, and language sessions persist across cold relaunch.",
             edgeStateBehavior = "Offline/no-provider states keep local curated curriculum usable without blocking errors.",
             privacyAndDestructiveGuards = "External URLs validated strictly before opening; zero silent network calls.",
             owningLayers = listOf(QaVerificationLayer.ANDROID_INSTRUMENTATION, QaVerificationLayer.MODEL_EXPLORATION, QaVerificationLayer.COMPOSE_ROBOLECTRIC),
             owningTestSuite = "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest"
         ),
         QaScreenContract(
-            id = "vault",
-            kind = QaContractKind.ROUTE,
-            titleAnchor = "Vault",
-            subtitleAnchor = "Journal, knowledge & saved resources",
-            requiredControls = listOf(
-                QaControlSpec("Vault", "Tab", "Primary bottom nav"),
-                QaControlSpec("More Options", "Button", "ContentDescription")
-            ),
-            expectedNavDestinations = listOf("reflect", "growth", "today"),
-            stateAndPersistenceExpectations = "Journal entries, saved resources, and notes persist encrypted at rest via Room + Keystore cipher.",
-            edgeStateBehavior = "Locked/corrupt Keystore state fails closed with recovery guidance rather than overwriting stored entries.",
-            privacyAndDestructiveGuards = "Encrypted at rest; zero raw journal text exported in self-test diagnostics.",
-            owningLayers = listOf(QaVerificationLayer.ANDROID_INSTRUMENTATION, QaVerificationLayer.MODEL_EXPLORATION, QaVerificationLayer.UNIT_DOMAIN),
-            owningTestSuite = "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest"
-        ),
-        QaScreenContract(
             id = "you",
             kind = QaContractKind.ROUTE,
             titleAnchor = "You",
-            subtitleAnchor = "Profile, insights, body & settings",
+            subtitleAnchor = "Profile, journal, domains, money & settings",
             requiredControls = listOf(
                 QaControlSpec("You", "Tab", "Primary bottom nav"),
                 QaControlSpec("More Options", "Button", "ContentDescription")
             ),
-            expectedNavDestinations = listOf("insights", "settings", "reminders", "ai_hub", "plugins"),
-            stateAndPersistenceExpectations = "Profile metrics, money pillar, body records, and settings links reflect live persisted AppState.",
-            edgeStateBehavior = "Empty logs display baseline prompts with no NaN or divide-by-zero metrics.",
-            privacyAndDestructiveGuards = "No sensitive financial or health text emitted in logs or QA exports.",
+            expectedNavDestinations = listOf("insights", "settings", "reminders", "reflect", "plugins"),
+            stateAndPersistenceExpectations = "Profile metrics, privacy-redacted journal status, money pillar, body records, and settings links reflect live persisted AppState.",
+            edgeStateBehavior = "Empty logs display baseline prompts with no NaN or divide-by-zero metrics; locked journal hides prose and counts.",
+            privacyAndDestructiveGuards = "No sensitive financial, journal, or health text emitted in logs or QA exports.",
             owningLayers = listOf(QaVerificationLayer.ANDROID_INSTRUMENTATION, QaVerificationLayer.MODEL_EXPLORATION, QaVerificationLayer.VISUAL_VERIFICATION),
             owningTestSuite = "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest"
         ),
@@ -276,7 +260,7 @@ object QaContractRegistry {
                 QaControlSpec("Body & Care", "Tab", "Growth pillar"),
                 QaControlSpec("Back to ", "Button", "ContentDescription prefix")
             ),
-            expectedNavDestinations = listOf("plan", "learn", "vault", "you"),
+            expectedNavDestinations = listOf("plan", "learn", "you"),
             stateAndPersistenceExpectations = "All 14 GrowthHubs preserve active hub selection across recreate() and save edits to Room.",
             edgeStateBehavior = "Unknown extra_open_hub falls back cleanly to Domains without crash.",
             privacyAndDestructiveGuards = "Offline-first curated packs never overwrite user-created records.",
@@ -313,7 +297,7 @@ object QaContractRegistry {
                 QaControlSpec("Recall Deck", "Tab", "Reflect domain tab"),
                 QaControlSpec("Kindness", "Tab", "Reflect domain tab")
             ),
-            expectedNavDestinations = listOf("vault", "today"),
+            expectedNavDestinations = listOf("you", "today"),
             stateAndPersistenceExpectations = "Journal entries and reviews persist encrypted at rest across cold relaunch.",
             edgeStateBehavior = "Empty journal shows guided prompt; locked app blocks all entry previews.",
             privacyAndDestructiveGuards = "Zero raw reflection text in logs, analytics, or clipboard reports.",
@@ -377,36 +361,17 @@ object QaContractRegistry {
             owningTestSuite = "CairnPinAlarmsAndWorkersInstrumentationTest"
         ),
         QaScreenContract(
-            id = "ai_hub",
-            kind = QaContractKind.ROUTE,
-            titleAnchor = "AI Co-Pilot",
-            subtitleAnchor = "BYOK agent harness & local tools",
-            requiredControls = listOf(
-                QaControlSpec("Agent", "Tab", "AI Hub tab"),
-                QaControlSpec("Squads", "Tab", "AI Hub tab"),
-                QaControlSpec("Connect", "Tab", "AI Hub tab"),
-                QaControlSpec("MCP Tools", "Tab", "AI Hub tab"),
-                QaControlSpec("Queue", "Tab", "AI Hub tab")
-            ),
-            expectedNavDestinations = listOf("you", "plugins", "today"),
-            stateAndPersistenceExpectations = "Provider selection and autonomy mode persist securely; provider model lists never leak across providers.",
-            edgeStateBehavior = "Offline/no-API-key mode remains usable with clear setup notice and zero crashes.",
-            privacyAndDestructiveGuards = "API keys stored in encrypted vault only; never printed in UI logs or QA reports.",
-            owningLayers = listOf(QaVerificationLayer.ANDROID_INSTRUMENTATION, QaVerificationLayer.UNIT_DOMAIN, QaVerificationLayer.MODEL_EXPLORATION),
-            owningTestSuite = "CairnAggressiveEmulatorChaosInstrumentationTest"
-        ),
-        QaScreenContract(
             id = "plugins",
             kind = QaContractKind.ROUTE,
-            titleAnchor = "Plugins & Add-ons",
-            subtitleAnchor = "Offline declarative bundles",
+            titleAnchor = "Plugins & Builder",
+            subtitleAnchor = "Offline bundles & visual studio",
             requiredControls = listOf(
                 QaControlSpec("Installed", "Tab", "Plugins tab"),
-                QaControlSpec("Discover", "Tab", "Plugins tab"),
-                QaControlSpec("Permissions", "Tab", "Plugins tab"),
-                QaControlSpec("MCP Bridges", "Tab", "Plugins tab")
+                QaControlSpec("Templates", "Tab", "Plugins tab"),
+                QaControlSpec("Triggers", "Tab", "Plugins tab"),
+                QaControlSpec("Permissions", "Tab", "Plugins tab")
             ),
-            expectedNavDestinations = listOf("plugin_editor", "plugin_detail", "ai_hub", "you"),
+            expectedNavDestinations = listOf("plugin_editor", "plugin_detail", "you"),
             stateAndPersistenceExpectations = "Installed declarative plugin state persists across cold relaunch.",
             edgeStateBehavior = "Malformed bundle imports rejected safely with bounded ZIP/JSON validation.",
             privacyAndDestructiveGuards = "Plugins run isolated offline without arbitrary script execution.",
@@ -416,7 +381,7 @@ object QaContractRegistry {
         QaScreenContract(
             id = "plugin_editor",
             kind = QaContractKind.ROUTE,
-            titleAnchor = "Visual Plugin Builder",
+            titleAnchor = "Visual Builder",
             subtitleAnchor = "Drag-and-drop declarative studio",
             requiredControls = listOf(
                 QaControlSpec("Canvas", "Tab", "Studio pane"),
@@ -481,7 +446,7 @@ object QaContractRegistry {
             QaControlSpec("Back to ", "Button", "ContentDescription prefix"),
             QaControlSpec(pillarTab, "Tab", "Parent Growth pillar tab")
         ),
-        expectedNavDestinations = listOf("growth", "plan", "learn", "vault", "you"),
+        expectedNavDestinations = listOf("growth", "plan", "learn", "you"),
         stateAndPersistenceExpectations = "Hub edits commit to Room vault and restore active hub '$id' across recreate().",
         edgeStateBehavior = "Empty hub items display guided starter prompt with zero layout collapse or NaN values.",
         privacyAndDestructiveGuards = "No destructive wipe without confirmation; offline-first curated items preserved.",

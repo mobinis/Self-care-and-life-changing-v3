@@ -10,7 +10,6 @@ enum class BottomNavGroupId(val id: String) {
     TODAY("today"),
     PLAN("plan"),
     LEARN("learn"),
-    VAULT("vault"),
     YOU("you")
 }
 
@@ -102,9 +101,9 @@ object TodayNavigationEngine {
 
     private const val MAX_NAV_HISTORY = 16
     private val supportedRouteIds = setOf(
-        "today", "plan", "timeblocking", "learn", "vault", "you",
+        "today", "plan", "timeblocking", "learn", "you",
         "growth", "insights", "reflect", "urge",
-        "settings", "reminders", "ai_hub", "plugins", "plugin_editor", "plugin_detail"
+        "settings", "reminders", "plugins", "plugin_editor", "plugin_detail"
     )
     private val supportedGrowthHubIds = setOf(
         "domains", "systems", "things_learned", "roadmap", "mindmap", "body",
@@ -116,6 +115,7 @@ object TodayNavigationEngine {
         val canonicalRoute = when (requestedRoute) {
             "timeblock", "time_block" -> "timeblocking"
             "home" -> "today"
+            "vault" -> "learn"
             else -> requestedRoute
         }
         val cleanRoute = canonicalRoute.takeIf { it in supportedRouteIds } ?: "today"
@@ -149,19 +149,13 @@ object TodayNavigationEngine {
             )
             "learn" -> RouteScreenMeta(
                 title = "Learn",
-                subtitle = "Personal development, languages & study",
+                subtitle = "Domains, library, notes & mind map",
                 navGroup = BottomNavGroupId.LEARN,
-                fallbackBack = NavDestinationRecord("today")
-            )
-            "vault" -> RouteScreenMeta(
-                title = "Vault",
-                subtitle = "Journal, notes, mind map & records",
-                navGroup = BottomNavGroupId.VAULT,
                 fallbackBack = NavDestinationRecord("today")
             )
             "you" -> RouteScreenMeta(
                 title = "You",
-                subtitle = "Profile, domains, money & settings",
+                subtitle = "Profile, journal, domains, money & settings",
                 navGroup = BottomNavGroupId.YOU,
                 fallbackBack = NavDestinationRecord("today")
             )
@@ -175,8 +169,8 @@ object TodayNavigationEngine {
             "reflect" -> RouteScreenMeta(
                 title = "Reflect & Journal",
                 subtitle = "Daily notes, reviews & mood",
-                navGroup = BottomNavGroupId.VAULT,
-                fallbackBack = NavDestinationRecord("vault")
+                navGroup = BottomNavGroupId.YOU,
+                fallbackBack = NavDestinationRecord("you")
             )
             "urge" -> RouteScreenMeta(
                 title = "Urge Surfing",
@@ -197,13 +191,13 @@ object TodayNavigationEngine {
                 fallbackBack = NavDestinationRecord("you")
             )
             "plugins" -> RouteScreenMeta(
-                title = "Plugins & Add-ons",
-                subtitle = "Offline declarative bundles",
+                title = "Plugins & Builder",
+                subtitle = "Offline bundles & visual studio",
                 navGroup = BottomNavGroupId.YOU,
                 fallbackBack = NavDestinationRecord("you")
             )
             "plugin_editor" -> RouteScreenMeta(
-                title = "Visual Plugin Builder",
+                title = "Visual Builder",
                 subtitle = "Drag-and-drop declarative studio",
                 navGroup = BottomNavGroupId.YOU,
                 fallbackBack = NavDestinationRecord("plugins")
@@ -213,12 +207,6 @@ object TodayNavigationEngine {
                 subtitle = "Isolated offline execution",
                 navGroup = BottomNavGroupId.YOU,
                 fallbackBack = NavDestinationRecord("plugins")
-            )
-            "ai_hub" -> RouteScreenMeta(
-                title = "AI Co-Pilot",
-                subtitle = "Freefall · OpenSky · Spacedive",
-                navGroup = BottomNavGroupId.YOU,
-                fallbackBack = NavDestinationRecord("you")
             )
             else -> RouteScreenMeta(
                 title = "Cairn",
@@ -246,8 +234,8 @@ object TodayNavigationEngine {
             "things_learned" -> HubMetaSpec(
                 "Things I Learned",
                 "Wisdom archive & saved fieldbook notes",
-                NavDestinationRecord("vault"),
-                BottomNavGroupId.VAULT
+                NavDestinationRecord("learn"),
+                BottomNavGroupId.LEARN
             )
             "roadmap" -> HubMetaSpec(
                 "Roadmap",
@@ -258,8 +246,8 @@ object TodayNavigationEngine {
             "mindmap" -> HubMetaSpec(
                 "Mind Map",
                 "Pillars, skills & knowledge structure",
-                NavDestinationRecord("vault"),
-                BottomNavGroupId.VAULT
+                NavDestinationRecord("learn"),
+                BottomNavGroupId.LEARN
             )
             "body" -> HubMetaSpec(
                 "Calisthenics & Body",
@@ -312,8 +300,8 @@ object TodayNavigationEngine {
             "life_atlas" -> HubMetaSpec(
                 "Life Atlas",
                 "IRL essentials, metrics, skills & records in one hub",
-                NavDestinationRecord("vault"),
-                BottomNavGroupId.VAULT
+                NavDestinationRecord("you"),
+                BottomNavGroupId.YOU
             )
             else -> HubMetaSpec(
                 "Learn",
@@ -348,7 +336,6 @@ object TodayNavigationEngine {
     private val growthHubOwnerOrder = listOf(
         BottomNavGroupId.PLAN,
         BottomNavGroupId.LEARN,
-        BottomNavGroupId.VAULT,
         BottomNavGroupId.YOU
     )
 
@@ -366,18 +353,6 @@ object TodayNavigationEngine {
                     else -> "Planning workspace"
                 }
             )
-            BottomNavGroupId.VAULT -> GrowthHubOwnerAction(
-                navGroup = BottomNavGroupId.VAULT,
-                routeId = "vault",
-                ownerLabel = "Vault",
-                actionLabel = "Open in Vault",
-                sectionHint = when (growthHubId) {
-                    "things_learned" -> "Knowledge archive"
-                    "mindmap" -> "Knowledge structure"
-                    "life_atlas" -> "Personal records"
-                    else -> "Personal archive"
-                }
-            )
             BottomNavGroupId.YOU -> GrowthHubOwnerAction(
                 navGroup = BottomNavGroupId.YOU,
                 routeId = "you",
@@ -390,6 +365,7 @@ object TodayNavigationEngine {
                     "studio" -> "Transformation cycles"
                     "lab" -> "Targets & progression"
                     "compounding" -> "Cumulative progress curves"
+                    "life_atlas" -> "Personal records & atlas"
                     else -> "Personal profile & direction"
                 }
             )
@@ -402,6 +378,8 @@ object TodayNavigationEngine {
                     "recall" -> "Practice & active recall"
                     "library" -> "Books, courses & .clx packs"
                     "exploration" -> "Open questions & micro-pilots"
+                    "things_learned" -> "Wisdom & notes archive"
+                    "mindmap" -> "Knowledge structure"
                     else -> "Learning workspace"
                 }
             )
@@ -419,12 +397,12 @@ object TodayNavigationEngine {
     }
 
     /**
-     * Settings, Reminders, AI Hub, and Plugins sit outside the 5 primary bottom-nav groups
+     * Settings, Reminders, and Plugins sit outside the 4 primary bottom-nav groups
      * so no primary tab falsely stays highlighted while browsing utility screens.
      */
     fun resolveBottomNavGroup(routeId: String): BottomNavGroupId? {
         val canonicalRoute = normalizeDestination(routeId).routeId
-        if (canonicalRoute in setOf("settings", "reminders", "ai_hub", "plugins", "plugin_editor", "plugin_detail")) {
+        if (canonicalRoute in setOf("settings", "reminders", "plugins", "plugin_editor", "plugin_detail")) {
             return null
         }
         return resolveRouteMeta(canonicalRoute, null).navGroup
@@ -432,11 +410,11 @@ object TodayNavigationEngine {
 
     /**
      * Hub-aware overload so legacy GrowthHub destinations highlight their canonical primary
-     * owner tab (Plan, Learn, Vault, or You) in the bottom navigation bar.
+     * owner tab (Plan, Learn, or You) in the bottom navigation bar.
      */
     fun resolveBottomNavGroup(routeId: String, growthHubId: String?): BottomNavGroupId? {
         val canonicalRoute = normalizeDestination(routeId).routeId
-        if (canonicalRoute in setOf("settings", "reminders", "ai_hub", "plugins", "plugin_editor", "plugin_detail")) {
+        if (canonicalRoute in setOf("settings", "reminders", "plugins", "plugin_editor", "plugin_detail")) {
             return null
         }
         if (canonicalRoute == "growth" && !growthHubId.isNullOrBlank()) {
@@ -515,7 +493,7 @@ object TodayNavigationEngine {
                 val hub = if (separator < 0) null else line.substring(separator + 1).trim().ifBlank { null }
                 val normalized = normalizeDestination(route, hub)
                 val requestedRoute = route.lowercase(Locale.ROOT)
-                val isKnownRoute = requestedRoute in supportedRouteIds || requestedRoute in setOf("timeblock", "time_block", "home")
+                val isKnownRoute = requestedRoute in supportedRouteIds || requestedRoute in setOf("timeblock", "time_block", "home", "vault")
                 if (!isKnownRoute || normalized.routeId == "today" && requestedRoute !in setOf("today", "home")) {
                     null
                 } else {

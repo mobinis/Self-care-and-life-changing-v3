@@ -454,7 +454,7 @@ fun WholeLifeDomainsSection(
                                 "personal_dev" -> viewModel.openLearningEcosystem()
                                 "toolkit" -> viewModel.openLifeToolkit(ToolkitTab.DUMP)
                                 "urge" -> onNavigate(SanctuaryRoute.URGE)
-                                "ai_hub" -> onNavigate(SanctuaryRoute.AI_HUB)
+                                "settings" -> onNavigate(SanctuaryRoute.SETTINGS)
                             }
                         },
                         modifier = Modifier.heightIn(min = 48.dp),

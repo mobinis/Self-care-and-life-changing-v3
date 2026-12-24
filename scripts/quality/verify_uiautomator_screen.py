@@ -6,7 +6,7 @@ verification against Android `uiautomator dump` XML output:
 - Rejects missing/malformed XML, empty hierarchies, and blank application screens.
 - Distinguishes Cairn crashes/ANRs from Pixel/Nexus Launcher ANRs, Android system ANRs,
   ambiguous system dialogs, permission dialogs, and wrong foreground apps.
-- Verifies expected destination text/content-desc tokens across all 16 routes & 14 GrowthHubs.
+- Verifies expected destination text/content-desc tokens across all 14 active routes & 14 GrowthHubs.
 - Emits structured JSON diagnostics + button tap coordinates for controlled recovery.
 """
 
@@ -90,7 +90,6 @@ ROUTE_EXPECTED_TOKENS: dict[str, tuple[str, ...]] = {
     "plan": ("Plan", "Goals, tasks, routines & reviews"),
     "timeblocking": ("Time Blocking", "Planned vs actual timeline"),
     "learn": ("Learn", "Personal development, languages & study"),
-    "vault": ("Vault", "Journal, knowledge & saved resources"),
     "you": ("You", "Profile, insights, body & settings"),
     "growth": ("Growth", "Domains & Skills", "Life Systems"),
     "insights": ("Insights", "Progression, balance & adherence"),
@@ -98,9 +97,8 @@ ROUTE_EXPECTED_TOKENS: dict[str, tuple[str, ...]] = {
     "urge": ("Urge Surfing", "Wave timer & calm recovery"),
     "settings": ("Settings", "Themes, security & backups"),
     "reminders": ("Alarms & Reminders", "Schedules & alarm reliability"),
-    "ai_hub": ("AI Co-Pilot", "Freefall"),
-    "plugins": ("Plugins & Add-ons", "Offline declarative bundles"),
-    "plugin_editor": ("Visual Plugin Builder", "Drag-and-drop declarative studio"),
+    "plugins": ("Plugins & Builder", "Plugins & Add-ons"),
+    "plugin_editor": ("Visual Builder", "Drag-and-drop"),
     "plugin_detail": ("Plugin Runner", "Isolated offline execution"),
 }
 
@@ -600,9 +598,9 @@ def _run_self_test() -> int:
         assert res["ok"] is False and res["status"] == "MALFORMED_XML" and res["classification"] == "MALFORMED_XML", res
 
         assert set(ROUTE_EXPECTED_TOKENS.keys()) == {
-            "today", "plan", "timeblocking", "learn", "vault", "you",
+            "today", "plan", "timeblocking", "learn", "you",
             "growth", "insights", "reflect", "urge", "settings", "reminders",
-            "ai_hub", "plugins", "plugin_editor", "plugin_detail",
+            "plugins", "plugin_editor", "plugin_detail",
         }
         assert len(GROWTH_HUB_EXPECTED_TOKENS) == 14
 

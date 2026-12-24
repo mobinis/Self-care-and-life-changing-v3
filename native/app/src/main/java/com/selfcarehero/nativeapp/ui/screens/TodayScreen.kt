@@ -354,27 +354,7 @@ fun TodayScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val aiPal = style.categoryPalette("learning")
                         val focusPal = style.categoryPalette("deep-work")
-                        Surface(
-                            color = aiPal.soft,
-                            border = BorderStroke(1.dp, aiPal.border),
-                            shape = RoundedCornerShape(style.controlCorner),
-                            modifier = Modifier
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .clip(RoundedCornerShape(style.controlCorner))
-                                .clickable(role = Role.Button) { onNavigate(SanctuaryRoute.AI_HUB) }
-                                .semantics { contentDescription = "Open AI Hub & Harness" }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = CairnIcons.Bot,
-                                    contentDescription = null,
-                                    tint = aiPal.main,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
                         Surface(
                             color = focusPal.soft,
                             border = BorderStroke(1.dp, focusPal.border),

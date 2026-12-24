@@ -70,7 +70,7 @@ FAIL_SHOT_COUNT=0
 MAX_FAIL_SHOTS=40
 LAST_LOGCAT_LINES=0
 APK_INSTALLED=0
-EXPECTED_ROUTES_COUNT=16
+EXPECTED_ROUTES_COUNT=14
 EXPECTED_HUBS_COUNT=14
 ROUTES_VISITED=0
 ROUTES_PASSED=0
@@ -596,12 +596,17 @@ fi
 verify_screen_state "cold_launch" "$T0" "today" "" "1" "adb shell am start -W -n $ACTIVITY"
 check_logcat_delta "cold_launch"
 
-# 2. All 16 SanctuaryRoutes — real UI destination assertion + screenshot for EVERY route
-echo "--- Verifying all 16 SanctuaryRoutes via uiautomator dump + screenshots ---" | tee -a "$SUMMARY_FILE"
-for ROUTE in \
-  "today" "plan" "timeblocking" "learn" "vault" "you" \
-  "growth" "insights" "reflect" "urge" "settings" "reminders" \
-  "ai_hub" "plugins" "plugin_editor" "plugin_detail"; do
+# 2. All 14 SanctuaryRoutes — real UI destination assertion + screenshot for EVERY route
+echo "--- Verifying all 14 SanctuaryRoutes via uiautomator dump + screenshots (shuffle=${SHUFFLE_ORDER:-0}, seed=${MONKEY_SEED}) ---" | tee -a "$SUMMARY_FILE"
+ROUTE_LIST=(
+  "today" "plan" "timeblocking" "learn" "you"
+  "growth" "insights" "reflect" "urge" "settings" "reminders"
+  "plugins" "plugin_editor" "plugin_detail"
+)
+if [ "${SHUFFLE_ORDER:-0}" = "1" ]; then
+  mapfile -t ROUTE_LIST < <(python3 -c 'import random,sys; r=sys.argv[2:]; random.Random(int(sys.argv[1])).shuffle(r); print("\n".join(r))' "$MONKEY_SEED" "${ROUTE_LIST[@]}")
+fi
+for ROUTE in "${ROUTE_LIST[@]}"; do
   [ "$INFRA_ABORTED" -ne 0 ] && break
   T0="$(now_ms)"
   REPRO="adb shell am start -W -n $ACTIVITY --es extra_open_route $ROUTE"
@@ -617,9 +622,14 @@ check_logcat_delta "routes"
 
 # 3. All 14 GrowthHub deep links — real hub title assertion via uiautomator dump
 echo "--- Verifying all 14 GrowthHubs via uiautomator dump ---" | tee -a "$SUMMARY_FILE"
-for HUB in \
-  "domains" "systems" "things_learned" "roadmap" "mindmap" "body" "studio" \
-  "lab" "recall" "library" "exploration" "compounding" "virtues" "life_atlas"; do
+HUB_LIST=(
+  "domains" "systems" "things_learned" "roadmap" "mindmap" "body" "studio"
+  "lab" "recall" "library" "exploration" "compounding" "virtues" "life_atlas"
+)
+if [ "${SHUFFLE_ORDER:-0}" = "1" ]; then
+  mapfile -t HUB_LIST < <(python3 -c 'import random,sys; h=sys.argv[2:]; random.Random(int(sys.argv[1]) + 17).shuffle(h); print("\n".join(h))' "$MONKEY_SEED" "${HUB_LIST[@]}")
+fi
+for HUB in "${HUB_LIST[@]}"; do
   [ "$INFRA_ABORTED" -ne 0 ] && break
   T0="$(now_ms)"
   REPRO="adb shell am start -W -n $ACTIVITY --es extra_open_route growth --es extra_open_hub $HUB"
@@ -637,15 +647,15 @@ for HUB in \
 done
 check_logcat_delta "growth_hubs"
 
-# 4. Adversarial deep-link payloads — reset cleanly to cold Home before each so we verify safe fallback!
-echo "--- Verifying 8 adversarial deep-link payloads fall back safely to Home ---" | tee -a "$SUMMARY_FILE"
+# 4. Adversarial & retired deep-link payloads — reset cleanly to cold Home before each so we verify safe fallback!
+echo "--- Verifying adversarial & retired deep-link payloads fall back safely ---" | tee -a "$SUMMARY_FILE"
 shell_quote() {
   local escaped="${1//\'/\'\\\'\'}"
   printf "'%s'" "$escaped"
 }
 
 for PAYLOAD in \
-  "" "nonexistent_route_xyz" "../../etc/passwd" "javascript:alert(1)" "<script>" \
+  "" "ai_hub" "nonexistent_route_xyz" "../../etc/passwd" "javascript:alert(1)" "<script>" \
   "plugin://nonexistent" "plugin://nonexistent/screen" "plugin://"; do
   [ "$INFRA_ABORTED" -ne 0 ] && break
   LABEL="adversarial:${PAYLOAD:-empty}"
@@ -799,9 +809,9 @@ if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$LAYOUT_ANALYZER" ]; then
 
   # Analyze captured route dumps against default pixel_6 profile
   for R_NAME in \
-    "today" "plan" "timeblocking" "learn" "vault" "you" \
+    "today" "plan" "timeblocking" "learn" "you" \
     "growth" "insights" "reflect" "urge" "settings" "reminders" \
-    "ai_hub" "plugins" "plugin_editor" "plugin_detail"; do
+    "plugins" "plugin_editor" "plugin_detail"; do
     R_DUMP="$DUMP_DIR/route_${R_NAME}.xml"
     if [ -f "$R_DUMP" ]; then
       python3 "$LAYOUT_ANALYZER" \

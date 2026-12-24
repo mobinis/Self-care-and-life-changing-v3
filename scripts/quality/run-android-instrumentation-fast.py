@@ -15,6 +15,7 @@ import dataclasses
 import datetime as dt
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -103,6 +104,97 @@ def build_instrument_command(
             cmd += ["-e", str(key), str(value)]
     cmd.append(runner)
     return cmd
+
+
+def shuffle_test_classes(classes: list[str], seed: int) -> list[str]:
+    ordered = list(dict.fromkeys(c.strip() for c in classes if c.strip()))
+    rng = random.Random(seed)
+    rng.shuffle(ordered)
+    return ordered
+
+
+def chunk_test_classes(classes: list[str], chunk_size: int = 12) -> list[list[str]]:
+    if chunk_size < 1:
+        raise ValueError("chunk_size must be >= 1")
+    return [classes[i : i + chunk_size] for i in range(0, len(classes), chunk_size)]
+
+
+def merge_run_summaries(summaries: list[RunSummary]) -> RunSummary:
+    if not summaries:
+        return RunSummary(results=[])
+    merged_results: list[TestResult] = []
+    seen_idx: dict[tuple[str, str], int] = {}
+    runner_errors: list[str] = []
+    raw_lines: list[str] = []
+    timed_out = False
+    total_duration_ms = 0.0
+    last_code: int | None = None
+    last_short = ""
+    last_long = ""
+    for summary in summaries:
+        total_duration_ms += summary.total_duration_ms
+        timed_out = timed_out or summary.timed_out
+        if summary.runner_error:
+            runner_errors.append(summary.runner_error)
+        if summary.instrumentation_code is not None:
+            last_code = summary.instrumentation_code
+        if summary.instrumentation_short_msg:
+            last_short = summary.instrumentation_short_msg
+        if summary.instrumentation_long_msg:
+            last_long = summary.instrumentation_long_msg
+        raw_lines.extend(summary.raw_lines)
+        for res in summary.results:
+            key = (res.classname, res.name)
+            if key in seen_idx:
+                merged_results[seen_idx[key]] = res
+            else:
+                seen_idx[key] = len(merged_results)
+                merged_results.append(res)
+    return RunSummary(
+        results=merged_results,
+        runner_error=" | ".join(dict.fromkeys(runner_errors)) if runner_errors else None,
+        timed_out=timed_out,
+        instrumentation_code=last_code,
+        instrumentation_short_msg=last_short,
+        instrumentation_long_msg=last_long,
+        total_duration_ms=total_duration_ms,
+        raw_lines=raw_lines,
+    )
+
+
+def discover_test_classes(
+    runner: str,
+    *,
+    serial: str | None = None,
+    class_filter: str | None = None,
+    timeout_seconds: int = 60,
+) -> list[str]:
+    extra = {"log": "true"}
+    cmd = build_instrument_command(
+        runner,
+        serial=serial,
+        class_filter=class_filter,
+        extra_args=extra,
+    )
+    print(f"[fast-adb] Discovering test classes for shuffle: {' '.join(cmd)}", flush=True)
+    proc = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        timeout=timeout_seconds,
+        check=False,
+        errors="replace",
+    )
+    classes: list[str] = []
+    seen: set[str] = set()
+    for line in ((proc.stdout or "") + "\n" + (proc.stderr or "")).splitlines():
+        line = line.strip()
+        if line.startswith("INSTRUMENTATION_STATUS: class="):
+            cls = line.split("=", 1)[1].strip()
+            if cls and cls not in seen:
+                seen.add(cls)
+                classes.append(cls)
+    return classes
 
 
 class InstrumentationStreamParser:
@@ -729,7 +821,29 @@ def _run_self_test() -> int:
         md = (rep_dir / "test-timings.md").read_text(encoding="utf-8")
         assert "failsAssertion" in md and "(slow)" in md
 
-    print("[self-test] PASS: run-android-instrumentation-fast.py (5/5 checks passed)")
+    # 6. Seeded shuffle, chunking & summary merging
+    classes = [
+        "com.selfcarehero.nativeapp.ATest",
+        "com.selfcarehero.nativeapp.BTest",
+        "com.selfcarehero.nativeapp.CTest",
+        "com.selfcarehero.nativeapp.DTest",
+    ]
+    shuffled_a = shuffle_test_classes(classes, 20261434)
+    shuffled_b = shuffle_test_classes(classes, 20261434)
+    shuffled_c = shuffle_test_classes(classes, 20269999)
+    assert shuffled_a == shuffled_b and set(shuffled_a) == set(classes), shuffled_a
+    assert shuffled_a != classes or shuffled_c != classes
+    chunks = chunk_test_classes(shuffled_a, chunk_size=2)
+    assert len(chunks) == 2 and [c for ch in chunks for c in ch] == shuffled_a
+    merged = merge_run_summaries(
+        [
+            RunSummary(results=[TestResult("ATest", "t1", "passed", 10.0)], total_duration_ms=15.0),
+            RunSummary(results=[TestResult("BTest", "t2", "passed", 20.0)], total_duration_ms=25.0),
+        ]
+    )
+    assert len(merged.results) == 2 and merged.total_duration_ms == 40.0
+
+    print("[self-test] PASS: run-android-instrumentation-fast.py (6/6 checks passed)")
     return 0
 
 
@@ -744,6 +858,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--num-shards", type=int, default=None)
     ap.add_argument("--shard-index", type=int, default=None)
     ap.add_argument("--class-filter", default=None)
+    ap.add_argument("--shuffle-seed", type=int, default=None, help="Deterministically shuffle discovered test class execution order.")
+    ap.add_argument("--shuffle-chunk-size", type=int, default=12)
     ap.add_argument("--timeout-seconds", type=int, default=900)
     ap.add_argument("--slow-threshold-ms", type=float, default=3000.0)
     ap.add_argument("--skip-install", action="store_true")
@@ -784,14 +900,47 @@ def main(argv: list[str]) -> int:
                 write_reports(summary, args.xml_out_dir, args.report_dir, args.slow_threshold_ms)
                 return 1
 
-    cmd = build_instrument_command(
-        args.runner,
-        serial=args.serial,
-        num_shards=args.num_shards,
-        shard_index=args.shard_index,
-        class_filter=args.class_filter,
-    )
-    summary = run_instrumentation(cmd, timeout_seconds=args.timeout_seconds)
+    if args.shuffle_seed is not None and args.num_shards is None:
+        discovered = discover_test_classes(
+            args.runner,
+            serial=args.serial,
+            class_filter=args.class_filter,
+        )
+        if discovered:
+            shuffled = shuffle_test_classes(discovered, args.shuffle_seed)
+            chunks = chunk_test_classes(shuffled, chunk_size=args.shuffle_chunk_size)
+            print(
+                f"[fast-adb] Running {len(shuffled)} classes in {len(chunks)} shuffled batches (seed={args.shuffle_seed})",
+                flush=True,
+            )
+            batch_summaries: list[RunSummary] = []
+            for idx, batch in enumerate(chunks, start=1):
+                print(f"[fast-adb] Shuffled batch {idx}/{len(chunks)} ({len(batch)} classes)", flush=True)
+                cmd = build_instrument_command(
+                    args.runner,
+                    serial=args.serial,
+                    class_filter=",".join(batch),
+                )
+                batch_summaries.append(run_instrumentation(cmd, timeout_seconds=args.timeout_seconds))
+            summary = merge_run_summaries(batch_summaries)
+        else:
+            cmd = build_instrument_command(
+                args.runner,
+                serial=args.serial,
+                num_shards=args.num_shards,
+                shard_index=args.shard_index,
+                class_filter=args.class_filter,
+            )
+            summary = run_instrumentation(cmd, timeout_seconds=args.timeout_seconds)
+    else:
+        cmd = build_instrument_command(
+            args.runner,
+            serial=args.serial,
+            num_shards=args.num_shards,
+            shard_index=args.shard_index,
+            class_filter=args.class_filter,
+        )
+        summary = run_instrumentation(cmd, timeout_seconds=args.timeout_seconds)
     timing = write_reports(summary, args.xml_out_dir, args.report_dir, args.slow_threshold_ms)
     counts = timing["counts"]
     print(

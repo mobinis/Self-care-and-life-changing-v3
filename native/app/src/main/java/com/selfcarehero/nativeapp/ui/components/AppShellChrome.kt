@@ -88,7 +88,6 @@ fun SanctuaryHeaderBar(
     onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBreathPacer: () -> Unit,
-    onOpenCopilot: () -> Unit,
     onOpenBackupHub: () -> Unit,
     onLockApp: () -> Unit,
     onOpenLifeToolkit: () -> Unit = {},
@@ -97,7 +96,6 @@ fun SanctuaryHeaderBar(
     onOpenThoughtReframe: () -> Unit = {},
     onOpenEveningShutdown: () -> Unit = {},
     onOpenInsights: () -> Unit = {},
-    onOpenQuickAdd: () -> Unit = {},
     onOpenGlobalSearch: () -> Unit = {},
     onOpenReportProblem: () -> Unit = {}
 ) {
@@ -160,7 +158,6 @@ fun SanctuaryHeaderBar(
                             SanctuaryRoute.PLAN -> "systems"
                             SanctuaryRoute.TIME_BLOCK -> "deep-work"
                             SanctuaryRoute.LEARN -> "learning"
-                            SanctuaryRoute.VAULT -> "rest"
                             SanctuaryRoute.YOU -> "systems"
                             SanctuaryRoute.GROWTH -> when (selectedGrowthHub) {
                                 GrowthHub.BODY -> "health"
@@ -174,7 +171,6 @@ fun SanctuaryHeaderBar(
                             SanctuaryRoute.INSIGHTS -> "learning"
                             SanctuaryRoute.REMINDERS -> "joy"
                             SanctuaryRoute.URGE -> "health"
-                            SanctuaryRoute.AI_HUB -> "learning"
                             SanctuaryRoute.SETTINGS, SanctuaryRoute.PLUGINS, SanctuaryRoute.PLUGIN_DETAIL, SanctuaryRoute.PLUGIN_EDITOR -> "systems"
                             SanctuaryRoute.TODAY -> "systems"
                         }
@@ -217,22 +213,11 @@ fun SanctuaryHeaderBar(
                     }
                 }
 
-                // HeaderBar utility cluster: Quick Add (+) | Shield (MVD) | Bell (Badge) | Sun/Moon | MoreHorizontal
+                // HeaderBar utility cluster: Shield (MVD) | Bell (Badge) | Sun/Moon | MoreHorizontal
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    HeaderSquareButton(
-                        icon = CairnIcons.Plus,
-                        contentDescription = "Quick Add",
-                        isActiveEmber = false,
-                        tint = style.ember,
-                        onClick = {
-                            haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
-                            onOpenQuickAdd()
-                        }
-                    )
-
                     if (!isCompactHeader) {
                         HeaderSquareButton(
                             icon = CairnIcons.Shield,
@@ -309,7 +294,6 @@ fun SanctuaryHeaderBar(
             SanctuaryRoute.TODAY,
             SanctuaryRoute.PLAN,
             SanctuaryRoute.LEARN,
-            SanctuaryRoute.VAULT,
             SanctuaryRoute.YOU
         )
         if (isPrimaryShellDestination) {
@@ -351,7 +335,7 @@ fun SanctuaryHeaderBar(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "Search tasks, goals, lessons, Vault…",
+                            text = "Search tasks, goals, lessons, notes…",
                             style = MaterialTheme.typography.bodySmall,
                             color = style.text2,
                             maxLines = 1,
@@ -407,10 +391,6 @@ fun SanctuaryHeaderBar(
                 moreExpanded = false
                 onOpenInsights()
             },
-            onOpenCopilot = {
-                moreExpanded = false
-                onOpenCopilot()
-            },
             onOpenSettings = {
                 moreExpanded = false
                 onOpenSettings()
@@ -451,7 +431,6 @@ private fun SanctuaryMoreMenuSheet(
     onOpenEveningShutdown: () -> Unit,
     onOpenLifeConstellation: () -> Unit,
     onOpenInsights: () -> Unit,
-    onOpenCopilot: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenReminders: () -> Unit,
     activeReminderCount: Int,
@@ -508,7 +487,7 @@ private fun SanctuaryMoreMenuSheet(
                         color = style.text
                     )
                     Text(
-                        text = "Quick resets, reflection, AI & app controls",
+                        text = "Quick resets, reflection & app controls",
                         style = MaterialTheme.typography.bodySmall,
                         color = style.text2
                     )
@@ -664,8 +643,8 @@ private fun SanctuaryMoreMenuSheet(
                 )
             }
 
-            // Section 3: AI & Workspace
-            MoreMenuGroupCard(title = "AI & workspace") {
+            // Section 3: Search & Navigation
+            MoreMenuGroupCard(title = "Search & workspace") {
                 MoreMenuRowItem(
                     title = "Global Search",
                     subtitle = "Find tasks, goals, lessons, notes & resources",
@@ -676,19 +655,6 @@ private fun SanctuaryMoreMenuSheet(
                     onClick = {
                         haptic.performIfEnabled(style.hapticsEnabled)
                         onOpenGlobalSearch()
-                    }
-                )
-                HorizontalDivider(color = style.line, modifier = Modifier.padding(start = 60.dp))
-                MoreMenuRowItem(
-                    title = "AI Hub & Agents",
-                    subtitle = "Assistant, squads, MCP tools & connected accounts",
-                    icon = CairnIcons.Bot,
-                    iconBg = style.emberSoft,
-                    iconBorder = style.ember.copy(alpha = 0.45f),
-                    iconTint = style.emberText,
-                    onClick = {
-                        haptic.performIfEnabled(style.hapticsEnabled)
-                        onOpenCopilot()
                     }
                 )
             }
@@ -1044,17 +1010,6 @@ fun SanctuaryBottomBar(
                         modifier = Modifier.weight(1f)
                     )
                     BottomNavTabItem(
-                        label = "Vault",
-                        icon = CairnIcons.Archive,
-                        categoryKey = "rest",
-                        selected = activeNavGroup == BottomNavGroupId.VAULT,
-                        onClick = {
-                            haptic.performIfEnabled(style.hapticsEnabled)
-                            onSelectRoute(SanctuaryRoute.VAULT)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    BottomNavTabItem(
                         label = "You",
                         icon = CairnIcons.User,
                         categoryKey = "health",
@@ -1068,6 +1023,40 @@ fun SanctuaryBottomBar(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun SanctuaryQuickAddFab(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val style = LocalSanctuaryStyle.current
+    val haptic = LocalHapticFeedback.current
+    FloatingActionButton(
+        onClick = {
+            haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
+            onClick()
+        },
+        containerColor = style.ember,
+        contentColor = style.onEmber,
+        shape = RoundedCornerShape(16.dp),
+        elevation = FloatingActionButtonDefaults.elevation(
+            defaultElevation = 4.dp,
+            pressedElevation = 6.dp
+        ),
+        modifier = modifier
+            .sizeIn(minWidth = 56.dp, minHeight = 56.dp)
+            .semantics {
+                role = Role.Button
+                contentDescription = "Quick Add"
+            }
+    ) {
+        Icon(
+            imageVector = CairnIcons.Plus,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp)
+        )
     }
 }
 

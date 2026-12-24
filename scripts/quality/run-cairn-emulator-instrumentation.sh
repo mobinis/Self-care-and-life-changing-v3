@@ -5,13 +5,15 @@ set -uo pipefail
 # Runs outside reactivecircus/android-emulator-runner's line-by-line sh -c splitter
 # so shell variables, exit codes, and diagnostics stay intact.
 #
-# Usage: bash scripts/quality/run-cairn-emulator-instrumentation.sh <diag_dir> <xml_dir> <app_apk_dir> <test_apk_dir> [timeout_seconds]
+# Usage: bash scripts/quality/run-cairn-emulator-instrumentation.sh <diag_dir> <xml_dir> <app_apk_dir> <test_apk_dir> [timeout_seconds] [shuffle_seed] [font_scale]
 
 DIAG_DIR="${1:-native/app/build/reports/cairn-emulator}"
 XML_DIR="${2:-native/app/build/outputs/androidTest-results/connected}"
 APP_APK_DIR="${3:-prebuilt-apks/app}"
 TEST_APK_DIR="${4:-prebuilt-apks/test}"
 TIMEOUT_SECONDS="${5:-900}"
+SHUFFLE_SEED="${6:-${CAIRN_SHUFFLE_SEED:-}}"
+FONT_SCALE="${7:-${CAIRN_FONT_SCALE:-1.0}}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 mkdir -p "$DIAG_DIR" "$XML_DIR"
@@ -66,16 +68,32 @@ if ! bash "$SCRIPT_DIR/wait-for-android-emulator.sh" 180; then
   exit 1
 fi
 
+cleanup_font_scale() {
+  adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
+}
+trap cleanup_font_scale EXIT
+
+if [ "$FONT_SCALE" != "1.0" ]; then
+  echo "Applying Android 14 test variation font_scale=$FONT_SCALE"
+  adb shell settings put system font_scale "$FONT_SCALE" >/dev/null 2>&1 || echo "WARN: failed to set font_scale=$FONT_SCALE"
+fi
+
 adb shell input keyevent 82 >/dev/null 2>&1 || echo "WARN: wake keyevent failed"
 adb shell svc power stayon true >/dev/null 2>&1 || echo "WARN: stayon failed"
 adb logcat -c >/dev/null 2>&1 || echo "WARN: logcat clear failed"
 
-python3 "$SCRIPT_DIR/run-android-instrumentation-fast.py" \
-  --app-apk "$APP_APK" \
-  --test-apk "$TEST_APK" \
-  --xml-out-dir "$XML_DIR" \
-  --report-dir "$DIAG_DIR" \
+RUNNER_ARGS=(
+  --app-apk "$APP_APK"
+  --test-apk "$TEST_APK"
+  --xml-out-dir "$XML_DIR"
+  --report-dir "$DIAG_DIR"
   --timeout-seconds "$TIMEOUT_SECONDS"
+)
+if [ -n "$SHUFFLE_SEED" ]; then
+  RUNNER_ARGS+=(--shuffle-seed "$SHUFFLE_SEED")
+fi
+
+python3 "$SCRIPT_DIR/run-android-instrumentation-fast.py" "${RUNNER_ARGS[@]}"
 INSTR_RC=$?
 echo "$INSTR_RC" > "$DIAG_DIR/instrumentation.rc"
 

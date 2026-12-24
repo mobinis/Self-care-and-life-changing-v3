@@ -407,13 +407,14 @@ fun UniversalResourceCaptureDialog(
                             )
                         }
                     }
-                    if (!lookupStatus.isNullOrBlank()) {
+                    val currentLookupStatus = lookupStatus
+                    if (!currentLookupStatus.isNullOrBlank()) {
                         item(key = "lookup_status_banner") {
-                            val isSuccess = lookupStatus!!.contains("succeeded", ignoreCase = true)
+                            val isSuccess = currentLookupStatus.contains("succeeded", ignoreCase = true)
                             val borderColor = if (isSuccess) style.ok else style.warn
                             CairnCard(borderColor = borderColor) {
                                 Text(
-                                    text = lookupStatus.orEmpty(),
+                                    text = currentLookupStatus,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = style.text
                                 )

@@ -3,6 +3,9 @@ package com.selfcarehero.nativeapp.plugins
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.serialization.Serializable
@@ -217,6 +220,10 @@ object PluginAppearanceAndMediaEngine {
 
     private val activePreviewTrack = AtomicReference<AudioTrack?>(null)
     private val previewGeneration = AtomicLong(0L)
+    private val previewReleaseExecutor: ScheduledExecutorService =
+        Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread(runnable, "CairnAudioPreviewRelease").apply { isDaemon = true }
+        }
 
     fun stopAudioPreviewSafe() {
         previewGeneration.incrementAndGet()
@@ -692,18 +699,18 @@ object PluginAppearanceAndMediaEngine {
             activePreviewTrack.set(track)
             track.write(pcm, 0, pcm.size)
             track.play()
-            Thread {
-                runCatching {
-                    Thread.sleep(totalMs.coerceIn(50, 15_000).toLong() + 120L)
-                    if (previewGeneration.get() == generation && activePreviewTrack.compareAndSet(track, null)) {
-                        runCatching { track.stop() }
-                        runCatching { track.release() }
+            previewReleaseExecutor.schedule(
+                {
+                    runCatching {
+                        if (previewGeneration.get() == generation && activePreviewTrack.compareAndSet(track, null)) {
+                            runCatching { track.stop() }
+                            runCatching { track.release() }
+                        }
                     }
-                }
-            }.apply {
-                isDaemon = true
-                start()
-            }
+                },
+                totalMs.coerceIn(50, 15_000).toLong() + 120L,
+                TimeUnit.MILLISECONDS
+            )
             true
         }.getOrDefault(false)
     }

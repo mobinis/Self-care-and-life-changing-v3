@@ -174,6 +174,12 @@ def scan_kotlin_tree(native_dir: Path) -> tuple[list[str], dict[str, int]]:
                 f"{path}:{ln}: empty catch block in main source (log sanitized class name or record diagnostic event)"
             )
 
+        for match in THREAD_SLEEP_RE.finditer(code):
+            ln = code[: match.start()].count("\n") + 1
+            errors.append(
+                f"{path}:{ln}: raw Thread.sleep in main source (use ScheduledExecutorService/suspend delay/LockSupport)"
+            )
+
         if "/ui/" in norm and "/ui/theme/" not in norm:
             for match in RAW_COLOR_RE.finditer(code):
                 ln = code[: match.start()].count("\n") + 1

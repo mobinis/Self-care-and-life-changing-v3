@@ -62,15 +62,12 @@ import androidx.navigation.compose.rememberNavController
 import com.selfcarehero.nativeapp.data.ShareIntentResourceExtractor
 import com.selfcarehero.nativeapp.data.VaultLoadState
 import com.selfcarehero.nativeapp.domain.AgentHostEffect
-import com.selfcarehero.nativeapp.domain.CopilotBriefingTarget
-import com.selfcarehero.nativeapp.domain.CopilotRoutingEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.GlobalSearchActionKind
 import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.domain.ToolkitTab
-import com.selfcarehero.nativeapp.domain.harness.OpenRouterOAuthHelper
 import com.selfcarehero.nativeapp.plugins.PluginPlacementOption
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.BreathPacerModal
@@ -83,7 +80,6 @@ import com.selfcarehero.nativeapp.ui.components.FocusSessionModal
 import com.selfcarehero.nativeapp.ui.components.EveningShutdownDialog
 import com.selfcarehero.nativeapp.ui.components.LifeToolkitModal
 import com.selfcarehero.nativeapp.ui.components.LivingConstellationDialog
-import com.selfcarehero.nativeapp.ui.components.OfflineCopilotDialog
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
 import com.selfcarehero.nativeapp.ui.components.PocketWinsDialog
 import com.selfcarehero.nativeapp.ui.components.QuickActionSpeedDialSheet
@@ -91,10 +87,10 @@ import com.selfcarehero.nativeapp.ui.components.RecentsPrivacyEffect
 import com.selfcarehero.nativeapp.ui.components.RewardStoreModal
 import com.selfcarehero.nativeapp.ui.components.SanctuaryBottomBar
 import com.selfcarehero.nativeapp.ui.components.SanctuaryHeaderBar
+import com.selfcarehero.nativeapp.ui.components.SanctuaryQuickAddFab
 import com.selfcarehero.nativeapp.ui.components.ThoughtReframeDialog
 import com.selfcarehero.nativeapp.ui.components.UniversalQuickAddDialog
 import com.selfcarehero.nativeapp.ui.components.WarmConnectionSheetDialog
-import com.selfcarehero.nativeapp.ui.screens.AiCommandCenterScreen
 import com.selfcarehero.nativeapp.ui.screens.EnglishPracticeStudioWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.FieldbookWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GlobalSearchOverlay
@@ -104,7 +100,6 @@ import com.selfcarehero.nativeapp.ui.screens.PersonalDevelopmentEcosystemWorkspa
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
 import com.selfcarehero.nativeapp.ui.screens.LearnHubScreen
 import com.selfcarehero.nativeapp.ui.screens.PlanHubScreen
-import com.selfcarehero.nativeapp.ui.screens.VaultHubScreen
 import com.selfcarehero.nativeapp.ui.screens.YouHubScreen
 import com.selfcarehero.nativeapp.ui.screens.InsightsScreen
 import com.selfcarehero.nativeapp.ui.screens.PluginDetailScreen
@@ -166,7 +161,6 @@ internal object CairnDeepLinkSanitizer {
 class MainActivity : FragmentActivity() {
     private val pendingOpenRoute = mutableStateOf<String?>(null)
     private val pendingOpenHub = mutableStateOf<String?>(null)
-    private val pendingOAuthCode = mutableStateOf<String?>(null)
     private val pendingShareIntent = mutableStateOf<Intent?>(null)
     private val pendingShareNonce = mutableStateOf(0)
 
@@ -179,10 +173,6 @@ class MainActivity : FragmentActivity() {
         }
         pendingOpenRoute.value = sanitizeNavExtra(intent?.getStringExtra(EXTRA_OPEN_ROUTE))
         pendingOpenHub.value = sanitizeNavExtra(intent?.getStringExtra(EXTRA_OPEN_HUB))
-        pendingOAuthCode.value = OpenRouterOAuthHelper.parseCallbackCode(intent?.dataString)
-        if (pendingOAuthCode.value != null && pendingOpenRoute.value == null) {
-            pendingOpenRoute.value = "ai_hub"
-        }
         if (ShareIntentResourceExtractor.isShareIntent(intent)) {
             pendingShareIntent.value = Intent(intent)
             pendingShareNonce.value = pendingShareNonce.value + 1
@@ -192,16 +182,8 @@ class MainActivity : FragmentActivity() {
             val viewModel: SanctuaryViewModel = viewModel()
             val pendingRoute by pendingOpenRoute
             val pendingHub by pendingOpenHub
-            val oauthCode by pendingOAuthCode
             val shareIntent by pendingShareIntent
             val shareNonce by pendingShareNonce
-            LaunchedEffect(oauthCode) {
-                val code = oauthCode
-                if (!code.isNullOrBlank()) {
-                    pendingOAuthCode.value = null
-                    viewModel.handleOpenRouterOAuthCallback(code)
-                }
-            }
             SanctuaryAppRoot(
                 viewModel = viewModel,
                 pendingRoute = pendingRoute,
@@ -222,10 +204,6 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        OpenRouterOAuthHelper.parseCallbackCode(intent.dataString)?.let { code ->
-            pendingOAuthCode.value = code
-            pendingOpenRoute.value = "ai_hub"
-        }
         sanitizeNavExtra(intent.getStringExtra(EXTRA_OPEN_ROUTE))?.let { route ->
             pendingOpenRoute.value = route
             pendingOpenHub.value = sanitizeNavExtra(intent.getStringExtra(EXTRA_OPEN_HUB))
@@ -271,7 +249,6 @@ internal fun SanctuaryAppRoot(
     val showBreathPacer by viewModel.showBreathPacer.collectAsState()
     val showFocusSession by viewModel.showFocusSession.collectAsState()
     val focusLinkedBlockId by viewModel.focusLinkedBlockId.collectAsState()
-    val showCopilot by viewModel.showCopilot.collectAsState()
     val showBackupHub by viewModel.showBackupHub.collectAsState()
     val showRewardStore by viewModel.showRewardStore.collectAsState()
     val showResourceCapture by viewModel.showResourceCapture.collectAsState()
@@ -300,7 +277,6 @@ internal fun SanctuaryAppRoot(
     val pluginV2Registry by viewModel.pluginV2Registry.collectAsState()
     val vaultLoadState by viewModel.vaultLoadState.collectAsState()
     val isStateLoading by viewModel.isStateLoading.collectAsState()
-    val manualAiPendingPluginHandoff by viewModel.manualAiPendingPluginHandoff.collectAsState()
     val tier4ReducedMotion = resolvedMotionRuntime.effectiveDurationMs == 0
 
     val systemDark = isSystemInDarkTheme()
@@ -422,14 +398,6 @@ internal fun SanctuaryAppRoot(
         val isNavGraphReady = backStackEntry != null
         val currentRouteStr = backStackEntry?.destination?.route ?: SanctuaryRoute.TODAY.route
         val currentRoute = SanctuaryRoute.entries.firstOrNull { it.route == currentRouteStr } ?: SanctuaryRoute.TODAY
-        var lastWorkspaceRouteId by rememberSaveable { mutableStateOf(SanctuaryRoute.TODAY.route) }
-        var lastWorkspaceGrowthHubId by rememberSaveable { mutableStateOf<String?>(null) }
-        LaunchedEffect(isNavGraphReady, currentRoute, selectedGrowthHub) {
-            if (isNavGraphReady && currentRoute != SanctuaryRoute.AI_HUB) {
-                lastWorkspaceRouteId = currentRoute.route
-                lastWorkspaceGrowthHubId = if (currentRoute == SanctuaryRoute.GROWTH) selectedGrowthHub.id else null
-            }
-        }
 
         var navHistoryRaw by rememberSaveable { mutableStateOf("") }
         val navHistory = TodayNavigationEngine.deserializeNavHistory(navHistoryRaw)
@@ -569,27 +537,20 @@ internal fun SanctuaryAppRoot(
                     onConsumePendingRoute()
                     return@LaunchedEffect
                 }
-                val targetRoute = SanctuaryRoute.entries.firstOrNull { it.route == pendingRoute }
+                val normalized = TodayNavigationEngine.normalizeDestination(pendingRoute, pendingHub)
+                val targetRoute = SanctuaryRoute.entries.firstOrNull { it.route == normalized.routeId }
                 if (targetRoute != null) {
                     if (targetRoute == SanctuaryRoute.REMINDERS) {
                         val sub = if (pendingHub == "health" || !alarmHealth.allCriticalReady) "health" else "multiday"
                         viewModel.selectRemindersSubTab(sub)
                     }
-                    val targetHub = pendingHub?.let { hubId ->
+                    val targetHub = normalized.growthHubId?.let { hubId ->
                         GrowthHub.entries.firstOrNull { it.id == hubId }
                     }
                     withFrameNanos { }
                     if (!navigateTo(targetRoute, targetHub)) return@LaunchedEffect
                 }
                 onConsumePendingRoute()
-            }
-        }
-
-        LaunchedEffect(manualAiPendingPluginHandoff, isNavGraphReady) {
-            if (manualAiPendingPluginHandoff != null && isNavGraphReady) {
-                viewModel.setCopilotOpen(false)
-                viewModel.consumeManualAiPluginHandoff()
-                navigateTo(SanctuaryRoute.PLUGIN_EDITOR)
             }
         }
 
@@ -641,7 +602,6 @@ internal fun SanctuaryAppRoot(
                     onToggleTheme = { viewModel.toggleDarkMode() },
                     onOpenSettings = { navigateTo(SanctuaryRoute.SETTINGS) },
                     onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
-                    onOpenCopilot = { navigateTo(SanctuaryRoute.AI_HUB) },
                     onOpenBackupHub = { viewModel.setBackupHubOpen(true) },
                     onLockApp = { viewModel.lockSession() },
                     onOpenLifeToolkit = { viewModel.openLifeToolkit(ToolkitTab.DUMP) },
@@ -650,7 +610,6 @@ internal fun SanctuaryAppRoot(
                     onOpenThoughtReframe = { viewModel.openThoughtReframe() },
                     onOpenEveningShutdown = { viewModel.openEveningShutdown() },
                     onOpenInsights = { navigateTo(SanctuaryRoute.INSIGHTS) },
-                    onOpenQuickAdd = { viewModel.setActionSheetOpen(true) },
                     onOpenGlobalSearch = { viewModel.openGlobalSearch() },
                     onOpenReportProblem = { showReportProblem = true }
                 )
@@ -662,6 +621,18 @@ internal fun SanctuaryAppRoot(
                     onSelectRoute = { route -> navigateTo(route) },
                     onOpenSpeedDial = { viewModel.setActionSheetOpen(true) }
                 )
+            },
+            floatingActionButton = {
+                val showFloatingQuickAdd = !fieldbookOpen &&
+                    !englishStudioOpen &&
+                    !learningEcosystemOpen &&
+                    !moneyPillarOpen &&
+                    currentRoute !in setOf(SanctuaryRoute.PLUGIN_EDITOR, SanctuaryRoute.PLUGIN_DETAIL)
+                if (showFloatingQuickAdd) {
+                    SanctuaryQuickAddFab(
+                        onClick = { viewModel.setActionSheetOpen(true) }
+                    )
+                }
             }
         ) { innerPadding ->
             Box(
@@ -728,24 +699,6 @@ internal fun SanctuaryAppRoot(
                             tier4ReducedMotion = tier4ReducedMotion
                         ) {
                             LearnHubScreen(
-                                viewModel = viewModel,
-                                onNavigate = { route -> navigateTo(route) },
-                                onNavigateGrowth = { hub -> navigateTo(SanctuaryRoute.GROWTH, hub) }
-                            )
-                        }
-                    }
-                    composable(SanctuaryRoute.VAULT.route) {
-                        ResolveScreenSanctuaryStyle(
-                            screenKey = "reflect",
-                            themeSettings = appState.themePersonalization,
-                            presetOverride = prefs.stylePreset,
-                            isDarkMode = isDarkMode,
-                            tier4ThemePack = activeThemePack,
-                            tier4FontPack = activeFontPack,
-                            tier4FontScale = resolvedFontScale.toFloat(),
-                            tier4ReducedMotion = tier4ReducedMotion
-                        ) {
-                            VaultHubScreen(
                                 viewModel = viewModel,
                                 onNavigate = { route -> navigateTo(route) },
                                 onNavigateGrowth = { hub -> navigateTo(SanctuaryRoute.GROWTH, hub) }
@@ -893,25 +846,6 @@ internal fun SanctuaryAppRoot(
                             )
                         }
                     }
-                    composable(SanctuaryRoute.AI_HUB.route) {
-                        ResolveScreenSanctuaryStyle(
-                            screenKey = "ai_hub",
-                            themeSettings = appState.themePersonalization,
-                            presetOverride = prefs.stylePreset,
-                            isDarkMode = isDarkMode,
-                            tier4ThemePack = activeThemePack,
-                            tier4FontPack = activeFontPack,
-                            tier4FontScale = resolvedFontScale.toFloat(),
-                            tier4ReducedMotion = tier4ReducedMotion
-                        ) {
-                            AiCommandCenterScreen(
-                                viewModel = viewModel,
-                                originRouteId = lastWorkspaceRouteId,
-                                originGrowthHubId = lastWorkspaceGrowthHubId,
-                                onOpenStudio = { navigateTo(SanctuaryRoute.PLUGIN_EDITOR) }
-                            )
-                        }
-                    }
                     composable(SanctuaryRoute.PLUGINS.route) {
                         PluginsManagerScreen(
                             viewModel = viewModel,
@@ -932,8 +866,7 @@ internal fun SanctuaryAppRoot(
                     composable(SanctuaryRoute.PLUGIN_EDITOR.route) {
                         PluginVisualEditorScreen(
                             viewModel = viewModel,
-                            onOpenManager = { navigateTo(SanctuaryRoute.PLUGINS) },
-                            onOpenAiHub = { navigateTo(SanctuaryRoute.AI_HUB) }
+                            onOpenManager = { navigateTo(SanctuaryRoute.PLUGINS) }
                         )
                     }
                 }
@@ -1128,7 +1061,7 @@ internal fun SanctuaryAppRoot(
                             GlobalSearchActionKind.OPEN_REFLECT -> navigateTo(SanctuaryRoute.REFLECT)
                             GlobalSearchActionKind.QUICK_ADD_TASK -> viewModel.setQuickAddOpen(true)
                             GlobalSearchActionKind.OPEN_RESOURCE_CAPTURE -> viewModel.openResourceCapture()
-                            GlobalSearchActionKind.OPEN_VAULT_RESOURCES -> navigateTo(SanctuaryRoute.VAULT)
+                            GlobalSearchActionKind.OPEN_VAULT_RESOURCES -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.LIBRARY)
                         }
                     }
                 )
@@ -1149,7 +1082,6 @@ internal fun SanctuaryAppRoot(
                 },
                 onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
                 onOpenFocusTimer = { viewModel.openFocusSession(null) },
-                onOpenCopilot = { navigateTo(SanctuaryRoute.AI_HUB) },
                 onOpenBackupHub = { viewModel.setBackupHubOpen(true) },
                 onOpenRewardStore = { viewModel.setRewardStoreOpen(true) },
                 onOpenFieldbook = { viewModel.openFieldbook() },
@@ -1177,7 +1109,7 @@ internal fun SanctuaryAppRoot(
                 UniversalResourceCaptureDialog(
                     viewModel = viewModel,
                     onDismiss = { viewModel.dismissResourceCapture() },
-                    onCommitDoneNavigateToResources = { navigateTo(SanctuaryRoute.VAULT) }
+                    onCommitDoneNavigateToResources = { navigateTo(SanctuaryRoute.GROWTH, GrowthHub.LIBRARY) }
                 )
             }
         }
@@ -1389,76 +1321,6 @@ internal fun SanctuaryAppRoot(
                         viewModel.startFieldbookStepMode(linkedBlock.linkedEntityId, linkedBlock.id)
                     }
                 } else null
-            )
-        }
-
-        if (showCopilot) {
-            val briefing = viewModel.formatCopilotBriefing()
-            val cloudSession by viewModel.cloudAiSession.collectAsState()
-            val cloudCatalog by viewModel.cloudCatalog.collectAsState()
-            val cloudLoading by viewModel.cloudCatalogLoading.collectAsState()
-            val manualSession by viewModel.manualAiSession.collectAsState()
-            val manualParseErrors by viewModel.manualAiLastParseErrors.collectAsState()
-            val manualRepairPrompt by viewModel.manualAiRepairPrompt.collectAsState()
-            val preparedBrief = viewModel.buildCurrentManualAiBrief()
-            OfflineCopilotDialog(
-                appState = appState,
-                briefing = briefing,
-                cloudSession = cloudSession,
-                cloudCatalog = cloudCatalog,
-                cloudLoadingCatalog = cloudLoading,
-                onSetCloudGatewayUrl = viewModel::setCloudGatewayUrl,
-                onRefreshCloudProviders = viewModel::refreshCloudProviders,
-                onSwitchCloudTarget = viewModel::switchCloudTarget,
-                onUpdateCloudContextPolicy = viewModel::updateCloudContextPolicy,
-                onToggleCloudSectionExclusion = viewModel::toggleCloudSectionExclusion,
-                onAddCloudRedaction = viewModel::addCloudCustomRedaction,
-                onRemoveCloudRedaction = viewModel::removeCloudCustomRedaction,
-                onUpdateCloudDraftPrompt = viewModel::updateCloudDraftPrompt,
-                onSendCloudPrompt = viewModel::sendCloudPrompt,
-                onCancelCloudRequest = viewModel::cancelInFlightCloudRequest,
-                onApproveCloudProposal = viewModel::approveCloudToolProposal,
-                onRejectCloudProposal = viewModel::rejectCloudToolProposal,
-                onUndoLastCloudGoalChange = viewModel::undoLastCloudGoalChange,
-                onResetCloudThread = viewModel::resetCloudChatThread,
-                onAddCustomPlatform = viewModel::addCustomCloudPlatform,
-                onRemoveCustomPlatform = viewModel::removeCustomCloudPlatform,
-                onAddCustomModel = viewModel::addCustomCloudModel,
-                onRemoveCustomModel = viewModel::removeCustomCloudModel,
-                manualAiSession = manualSession,
-                preparedManualBrief = preparedBrief,
-                manualAiParseErrors = manualParseErrors,
-                manualAiRepairPrompt = manualRepairPrompt,
-                onSelectManualAiIntent = viewModel::setManualAiIntent,
-                onUpdateManualAiGoalDraft = viewModel::updateManualAiGoalDraft,
-                onUpdateManualAiContextSelection = viewModel::updateManualAiContextSelection,
-                onToggleManualAiJournalEntry = viewModel::toggleManualAiJournalEntrySelection,
-                onAddManualAiRedaction = viewModel::addManualAiRedactionTerm,
-                onRemoveManualAiRedaction = viewModel::removeManualAiRedactionTerm,
-                onAddManualAiShortcut = viewModel::addManualAiShortcut,
-                onRecordManualAiHandoff = viewModel::recordManualAiBriefHandoff,
-                onUpdateManualAiRawReply = viewModel::updateManualAiRawReply,
-                onValidateManualAiReply = viewModel::validateAndStageManualAiReply,
-                onApproveManualAiProposal = viewModel::approveManualAiProposal,
-                onRejectManualAiProposal = viewModel::rejectManualAiProposal,
-                onToggleManualAiLowRiskPreApproval = viewModel::toggleManualAiLowRiskPreApproval,
-                onUndoManualAiHistoryEntry = viewModel::undoManualAiHistoryEntry,
-                onShowManualAiToast = viewModel::showToast,
-                onOpenFullAiHub = {
-                    viewModel.setCopilotOpen(false)
-                    navigateTo(SanctuaryRoute.AI_HUB)
-                },
-                onDismiss = { viewModel.setCopilotOpen(false) },
-                onSendPrompt = { prompt -> viewModel.appendCopilotChat(prompt) },
-                onTriggerBriefingAction = { rec ->
-                    when (CopilotRoutingEngine.resolveBriefingDestination(rec).target) {
-                        CopilotBriefingTarget.BREATH_PACER -> viewModel.setBreathPacerOpen(true)
-                        CopilotBriefingTarget.TODAY -> navigateTo(SanctuaryRoute.TODAY)
-                        CopilotBriefingTarget.GROWTH_RECALL -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.RECALL)
-                        CopilotBriefingTarget.TIME_BLOCK -> navigateTo(SanctuaryRoute.TIME_BLOCK)
-                        CopilotBriefingTarget.REFLECT -> navigateTo(SanctuaryRoute.REFLECT)
-                    }
-                }
             )
         }
 

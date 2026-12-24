@@ -78,7 +78,6 @@ import com.selfcarehero.nativeapp.domain.MindMapEngine
 import com.selfcarehero.nativeapp.domain.MindMapUndoSnapshot
 import com.selfcarehero.nativeapp.domain.MultiDayAlarm
 import com.selfcarehero.nativeapp.domain.NodeItem
-import com.selfcarehero.nativeapp.domain.OfflineCopilotEngine
 import com.selfcarehero.nativeapp.domain.QuickAddGoalParams
 import com.selfcarehero.nativeapp.domain.QuickAddTaskParams
 import com.selfcarehero.nativeapp.domain.QuickPlacement
@@ -197,7 +196,6 @@ enum class SanctuaryRoute(val route: String, val label: String) {
     PLAN("plan", "Plan"),
     TIME_BLOCK("timeblocking", "Time Blocking"),
     LEARN("learn", "Learn"),
-    VAULT("vault", "Vault"),
     YOU("you", "You"),
     GROWTH("growth", "Growth"),
     INSIGHTS("insights", "Insights"),
@@ -205,9 +203,8 @@ enum class SanctuaryRoute(val route: String, val label: String) {
     URGE("urge", "Urge Surfing"),
     SETTINGS("settings", "Settings"),
     REMINDERS("reminders", "Alarms & Reminders"),
-    AI_HUB("ai_hub", "AI Co-Pilot"),
     PLUGINS("plugins", "Plugins"),
-    PLUGIN_EDITOR("plugin_editor", "Visual Plugin Builder"),
+    PLUGIN_EDITOR("plugin_editor", "Visual Builder"),
     PLUGIN_DETAIL("plugin_detail", "Plugin Runner")
 }
 
@@ -419,9 +416,6 @@ class SanctuaryViewModel(
 
     internal val _focusLinkedBlockId = MutableStateFlow<String?>(null)
     val focusLinkedBlockId: StateFlow<String?> = _focusLinkedBlockId.asStateFlow()
-
-    private val _showCopilot = MutableStateFlow(false)
-    val showCopilot: StateFlow<Boolean> = _showCopilot.asStateFlow()
 
     private val _showBackupHub = MutableStateFlow(false)
     val showBackupHub: StateFlow<Boolean> = _showBackupHub.asStateFlow()
@@ -1050,7 +1044,6 @@ class SanctuaryViewModel(
         savedStateHandle["showGlobalSearch"] = false
     }
     fun setBreathPacerOpen(open: Boolean) { _showBreathPacer.value = open }
-    fun setCopilotOpen(open: Boolean) { _showCopilot.value = open }
     fun setBackupHubOpen(open: Boolean) { _showBackupHub.value = open }
     fun setRewardStoreOpen(open: Boolean) { _showRewardStore.value = open }
 
@@ -4259,20 +4252,6 @@ class SanctuaryViewModel(
     }
 
     fun isMediaReadable(path: String?): Boolean = BackupSafManager.isMediaFileReadable(path)
-
-    fun appendCopilotChat(prompt: String) {
-        val trimmed = prompt.trim()
-        if (trimmed.isBlank()) return
-        val now = System.currentTimeMillis()
-        updateState { s ->
-            val reply = OfflineCopilotEngine.answerOfflinePrompt(trimmed, s)
-            val userMsg = AiChatMessage(id = DateTimeUtils.nextUniqueId("msg_u", now), isUser = true, text = trimmed, timestamp = now)
-            val botMsg = AiChatMessage(id = DateTimeUtils.nextUniqueId("msg_a", now + 1), isUser = false, text = reply, timestamp = now + 1)
-            s.copy(aiChatHistory = (s.aiChatHistory + userMsg + botMsg).takeLast(30))
-        }
-    }
-
-    fun formatCopilotBriefing() = OfflineCopilotEngine.analyzeStateForBriefing(appState.value)
 
     // === DEVICE SELF-TEST & INTERACTIVE CHECKLIST ===
     private suspend fun loadSelfTestStateAndRefreshRebootLog() {

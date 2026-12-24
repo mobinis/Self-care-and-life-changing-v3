@@ -107,7 +107,6 @@ fun QuickActionSpeedDialSheet(
     onOpenAlarmHealth: () -> Unit = { onNavigate(SanctuaryRoute.REMINDERS, null) },
     onOpenBreathPacer: () -> Unit,
     onOpenFocusTimer: () -> Unit,
-    onOpenCopilot: () -> Unit,
     onOpenBackupHub: () -> Unit,
     onOpenRewardStore: () -> Unit = {},
     onOpenFieldbook: () -> Unit = {},
@@ -200,7 +199,6 @@ fun QuickActionSpeedDialSheet(
                 QuickActionTile("Reflect & Journal", "Mood & day review", CairnIcons.BookOpen, "rest") { onNavigate(SanctuaryRoute.REFLECT, null) },
                 QuickActionTile("Breath Pacer", "Cyclic sigh, coherence & box", CairnIcons.Wind, "health") { onOpenBreathPacer() },
                 QuickActionTile("Urge Surfing", "Pause & ride out urges", CairnIcons.Waves, "relationships") { onNavigate(SanctuaryRoute.URGE, null) },
-                QuickActionTile("AI Co-Pilot", "Gemini, Freefall & Spacedive", CairnIcons.Bot, "learning", isEmber = true) { onOpenCopilot() },
                 QuickActionTile("Reminders & Cues", "Alarms & adaptive cues", CairnIcons.Bell, "rest") { onOpenAlarmHealth() },
                 QuickActionTile("Reward Store", "Redeem coins & daily pace", CairnIcons.Coins, "joy", isEmber = true) { onOpenRewardStore() }
             )

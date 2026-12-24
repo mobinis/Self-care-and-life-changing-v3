@@ -1125,7 +1125,8 @@ object PersonalDevelopmentEcosystemEngine {
 
         val allComps = computeCompetencySnapshots(eco)
         val domainSnapshots = PersonalDevelopmentCurriculumCatalog.DOMAINS.map { domain ->
-            val pathway = PersonalDevelopmentCurriculumCatalog.pathwayForDomain(domain.id)!!
+            val pathway = PersonalDevelopmentCurriculumCatalog.pathwayForDomain(domain.id)
+                ?: error("Missing curriculum pathway for domain ${domain.id}")
             val dLessons = PersonalDevelopmentCurriculumCatalog.lessonsForDomain(domain.id)
             val dMandatory = dLessons.filter { !it.isOptional }
             val dOptional = dLessons.filter { it.isOptional }
@@ -1373,9 +1374,10 @@ object PersonalDevelopmentEcosystemEngine {
 
     private fun updateStreakDates(eco: LearningEcosystemState, todayStr: String): LearningEcosystemState {
         val safeToday = todayStr.takeIf { isValidIsoDate(it) } ?: DateTimeUtils.todayStr()
+        val prevDate = eco.lastPracticedDate
         val nextStreak = when {
-            eco.lastPracticedDate == safeToday -> max(1, eco.streakDays)
-            isValidIsoDate(eco.lastPracticedDate) && DateTimeUtils.daysBetween(eco.lastPracticedDate!!, safeToday) in 0..1 ->
+            prevDate == safeToday -> max(1, eco.streakDays)
+            prevDate != null && isValidIsoDate(prevDate) && DateTimeUtils.daysBetween(prevDate, safeToday) in 0..1 ->
                 eco.streakDays + 1
             else -> 1
         }

@@ -57,8 +57,6 @@ import com.selfcarehero.nativeapp.domain.EnglishPracticeStudioState
 import com.selfcarehero.nativeapp.domain.EnglishStudioSummarySnapshot
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.TtsPlaybackAvailability
-import com.selfcarehero.nativeapp.ui.VoiceCaptureAvailability
-import com.selfcarehero.nativeapp.ui.VoiceCaptureCapabilityInspector
 import com.selfcarehero.nativeapp.ui.advanceEnglishScenarioTurn
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -95,9 +93,7 @@ internal fun EnglishSpeakingStudioContent(
     viewModel: SanctuaryViewModel
 ) {
     val style = LocalSanctuaryStyle.current
-    val context = LocalContext.current
     val lowEnergy = appState.lowEnergyMode || appState.mvdModeEnabled == true
-    val voiceStatus = remember(context) { VoiceCaptureCapabilityInspector.inspect(context) }
 
     val defaultSeconds = if (lowEnergy) activeLesson.speakingCue.lowEnergySeconds else activeLesson.speakingCue.targetSeconds
     var targetDurationSeconds by rememberSaveable(activeLesson.id, lowEnergy) {
@@ -341,35 +337,6 @@ internal fun EnglishSpeakingStudioContent(
             )
             Text(
                 text = "Rhythm tip: ${activeLesson.speakingCue.rhythmTip}",
-                style = MaterialTheme.typography.bodySmall,
-                color = style.text2
-            )
-        }
-
-        // Honest Voice / Microphone Capability Status Banner
-        CairnCard(
-            color = if (voiceStatus.availability == VoiceCaptureAvailability.READY) style.okSoft else style.surface,
-            borderColor = style.lineStrong
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = CairnIcons.ShieldCheck,
-                    contentDescription = null,
-                    tint = if (voiceStatus.availability == VoiceCaptureAvailability.READY) style.ok else style.emberText,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = voiceStatus.headline,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text
-                )
-            }
-            Text(
-                text = voiceStatus.detail,
                 style = MaterialTheme.typography.bodySmall,
                 color = style.text2
             )

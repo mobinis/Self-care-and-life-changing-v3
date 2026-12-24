@@ -1602,10 +1602,12 @@ object EnglishPracticeStudioEngine {
         todayStr: String
     ): EnglishPracticeStudioState {
         val safeToday = todayStr.takeIf { isValidIsoDate(it) } ?: DateTimeUtils.todayStr()
+        val prevDate = studio.lastPracticedDate
         val nextStreak = when {
-            studio.lastPracticedDate == safeToday -> max(1, studio.streakDays)
-            isValidIsoDate(studio.lastPracticedDate) &&
-                DateTimeUtils.daysBetween(studio.lastPracticedDate!!, safeToday) in 0..1 ->
+            prevDate == safeToday -> max(1, studio.streakDays)
+            prevDate != null &&
+                isValidIsoDate(prevDate) &&
+                DateTimeUtils.daysBetween(prevDate, safeToday) in 0..1 ->
                 studio.streakDays + 1
             else -> 1
         }

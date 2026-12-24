@@ -1471,21 +1471,19 @@ fun SanctuaryViewModel.prepareExportContextPreview(
                         SanctuaryRoute.TODAY -> "Daily Focus Stone, immediate context, recall due & next cue, quick-add links."
                         SanctuaryRoute.PLAN -> "Plan: Overview priorities, goals & projects/roadmaps, tasks & routines, calendar snapshot, and reviews."
                         SanctuaryRoute.TIME_BLOCK -> "Time Blocking: Now / Plan / Review modes, timeline scheduling, duration presets, focus timer."
-                        SanctuaryRoute.LEARN -> "Learn: Personal development (6 domains), English Studio, financial literacy, library/.clx packs, recall."
-                        SanctuaryRoute.VAULT -> "Vault: Journal & reflections (privacy-aware), Things I Learned/Fieldbook, Mind Map, Life Atlas records."
-                        SanctuaryRoute.YOU -> "You: Profile & evidence breakdown, Money & Venture Pillar, 16 Whole-Life Domains, Insights, Settings & optional templates."
+                        SanctuaryRoute.LEARN -> "Learn: Personal development (6 domains), English Studio, financial literacy, library/.clx packs, Fieldbook, Things I Learned & Mind Map."
+                        SanctuaryRoute.YOU -> "You: Profile & privacy-redacted Journal summary, Money & Venture Pillar, 16 Whole-Life Domains, Life Atlas, Insights, Settings & Plugins."
                         SanctuaryRoute.GROWTH -> "${GrowthHub.entries.size} native Growth Hubs (${GrowthHub.entries.joinToString { it.label }})."
                         SanctuaryRoute.INSIGHTS -> "Daily/weekly review scores, analytics charts, adherence metrics, Radar Balance."
                         SanctuaryRoute.REFLECT -> "End-of-day structured reflection, gratitude, and private encrypted journal entries."
                         SanctuaryRoute.URGE -> "90-second breathing & urge-interruption timer with reflection save."
                         SanctuaryRoute.SETTINGS -> "PIN security lock, theme preferences, encrypted JSON vault backup/import, offline APK export."
                         SanctuaryRoute.REMINDERS -> "Protected exact AlarmManager + Direct Boot alarm scheduler and diagnostics self-test."
-                        SanctuaryRoute.PLUGINS -> "Offline plugin studio hub: Import ZIP/folder, sample installer, orphaned data recovery, permissions, enable/disable, rollback, uninstall, Export Context."
-                        SanctuaryRoute.PLUGIN_EDITOR -> "Interactive drag-and-drop & accessible outline builder, deterministic simulator, .bloomplugin exporter, Export Context."
+                        SanctuaryRoute.PLUGINS -> "Unified offline plugin hub: Installed, Templates, Triggers (.cxext), Permissions & Visual Builder."
+                        SanctuaryRoute.PLUGIN_EDITOR -> "Interactive drag-and-drop & accessible outline builder, deterministic simulator, .bloomplugin exporter."
                         SanctuaryRoute.PLUGIN_DETAIL -> "Host-owned UI container hosting slot approved.plugin.detail."
-                        SanctuaryRoute.AI_HUB -> "AI Co-Pilot with offline harness & cloud model gateway."
                     },
-                    backBehavior = if (r in setOf(SanctuaryRoute.TODAY, SanctuaryRoute.PLAN, SanctuaryRoute.LEARN, SanctuaryRoute.VAULT, SanctuaryRoute.YOU)) {
+                    backBehavior = if (r in setOf(SanctuaryRoute.TODAY, SanctuaryRoute.PLAN, SanctuaryRoute.LEARN, SanctuaryRoute.YOU)) {
                         "Root bottom-tab destination."
                     } else {
                         "Pops back to owning hub or Today."

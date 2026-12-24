@@ -697,54 +697,8 @@ fun SettingsScreen(
                 }
             }
 
-            // SUB-TAB 5: DATA & PRIVACY (PIN + Backups + AI Vault + Plugins + Rewards + Reset)
+            // SUB-TAB 5: DATA & PRIVACY (PIN + Backups + Plugins + Rewards + Reset)
             "data" -> {
-                item(key = "settings_ai_copilot_vault_card") {
-                    val activeProvider = agentVault.activeProviderKind
-                    val hasStoredKey = !activeProvider.requiresApiKey ||
-                        !agentVault.apiKeysByProvider[activeProvider.id].isNullOrBlank()
-                    SanctuarySectionCard(
-                        title = "In-App AI & Agent Vault",
-                        subtitle = "Context-aware co-pilot & encrypted device keystore",
-                        categoryKey = "learning",
-                        icon = CairnIcons.Bot,
-                        actionLabel = "Open AI Co-Pilot",
-                        onAction = { onNavigate(SanctuaryRoute.AI_HUB) }
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "${activeProvider.label} · ${agentVault.selectedModelId.ifBlank { activeProvider.defaultModelId }}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.text
-                                )
-                                Text(
-                                    text = "Mode: ${agentVault.flightMode.label} · Hard wake & medicine alarms locked",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontFamily = CairnMonoFamily,
-                                    color = style.text2
-                                )
-                            }
-                            CairnTagBadge(
-                                text = if (hasStoredKey) "Keystore Ready" else "Needs Key",
-                                isEmber = !hasStoredKey
-                            )
-                        }
-                        CairnPrimaryButton(
-                            onClick = { onNavigate(SanctuaryRoute.AI_HUB) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(CairnIcons.Bot, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Open AI Command Center (Freefall · OpenSky · Spacedive)")
-                        }
-                    }
-                }
                 item(key = "settings_data_safeguards") {
                     DataSafeguardsPanel(
                         viewModel = viewModel,
