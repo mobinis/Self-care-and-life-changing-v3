@@ -42,6 +42,10 @@ from typing import Any
 DEFAULT_CONFIG = Path(__file__).resolve().parent / "qa_lab_config.json"
 BOUNDS_RE = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
 CAIRN_PKG = "io.github.mobinis.cairn"
+# Transient Material Snackbar action label; a Snackbar intentionally overlays
+# content while visible and takes taps, so overlap with controls underneath it
+# is not a layout collision.
+TRANSIENT_OVERLAY_LABELS = {"dismiss notification"}
 
 
 @dataclass
@@ -254,9 +258,12 @@ def analyze_pixels(
     variance = sum((l - mean_lum) ** 2 for l in lums) / max(1, len(lums))
     std_lum = math.sqrt(variance)
     sorted_lums = sorted(lums)
-    p05 = sorted_lums[int(0.05 * (len(sorted_lums) - 1))]
-    p95 = sorted_lums[int(0.95 * (len(sorted_lums) - 1))]
-    contrast_spread = p95 - p05
+    # Use near-extremes (p1/p99) rather than p5/p95 so sparse-but-legible text on a
+    # calm card screen is not misread as a washed-out screen, while genuinely
+    # low-contrast screens (background and foreground within <18 luminance) still fail.
+    p01 = sorted_lums[int(0.01 * (len(sorted_lums) - 1))]
+    p99 = sorted_lums[int(0.99 * (len(sorted_lums) - 1))]
+    contrast_spread = p99 - p01
 
     solid_thresh = float(thresholds.get("solid_screen_dominant_ratio", 0.94))
     blank_std = float(thresholds.get("blank_variance_threshold", 4.0))
@@ -287,7 +294,7 @@ def analyze_pixels(
                 device_profile=device_profile,
                 bounds=[0, int(orig_h * status_ignore), orig_w, int(orig_h * (1.0 - nav_ignore))],
                 user_impact="Screen appears washed out or nearly unreadable (extremely low contrast).",
-                detail=f"luminance p95-p05 spread={contrast_spread:.1f} (< {low_contrast:.1f})",
+                detail=f"luminance p99-p01 spread={contrast_spread:.1f} (< {low_contrast:.1f})",
                 replay_command=replay_command,
             )
         )
@@ -302,7 +309,7 @@ def analyze_pixels(
         "dominant_color_ratio": round(dominant_ratio, 4),
         "mean_luminance": round(mean_lum, 2),
         "luminance_std": round(std_lum, 2),
-        "contrast_spread_p95_p05": round(contrast_spread, 2),
+        "contrast_spread_p99_p01": round(contrast_spread, 2),
         "sha256": hashlib.sha256(png_path.read_bytes()).hexdigest(),
     }
     return metrics, findings
@@ -482,14 +489,94 @@ def analyze_xml_layout(
 
     scale = density_dpi / 160.0 if density_dpi > 0 else 2.625
     min_target_px = float(thresholds.get("min_touch_target_dp", 48.0)) * scale
-    status_bar_px = int(screen_height * float(thresholds.get("status_bar_ignore_ratio", 0.045)))
-    nav_bar_px = int(screen_height * float(thresholds.get("nav_bar_ignore_ratio", 0.055)))
+    # System bar insets are density-independent: Pixel 6 status bar is ~24dp and
+    # gesture/3-button navigation band is ~48dp, not a fixed percentage of the
+    # screenshot height (4.5% of 2400px wrongly treated y=79 header buttons as
+    # clipped because the real status bar ends at y=63px).
+    status_bar_px = int(round(float(thresholds.get("status_bar_height_dp", 24.0)) * scale))
+    nav_bar_px = int(round(float(thresholds.get("nav_bar_height_dp", 48.0)) * scale))
     short_ellipsis_len = int(thresholds.get("max_short_label_ellipsis_len", 26))
+    landscape = screen_width > screen_height
 
+    parent_map = {child: parent for parent in root.iter("node") for child in parent}
+    window_bounds = None
+    top_nodes = root.findall("node")
+    if len(top_nodes) == 1:
+        wb = _parse_bounds(top_nodes[0].attrib.get("bounds"))
+        if wb and wb[2] > wb[0] and wb[3] > wb[1]:
+            window_bounds = wb
     clickable_nodes: list[dict[str, Any]] = []
-    label_counts: dict[str, list[tuple[int, int, int, int]]] = {}
+    label_counts: dict[str, list[tuple[tuple[int, int, int, int], ET.Element]]] = {}
 
+    def _descendant_label(node: ET.Element) -> str:
+        for child in node.iter("node"):
+            if child is node:
+                continue
+            ca = child.attrib
+            cpkg = (ca.get("package") or "").strip()
+            if cpkg and cpkg != CAIRN_PKG:
+                continue
+            d = (ca.get("content-desc") or "").strip()
+            t = (ca.get("text") or "").strip()
+            if d or t:
+                return d or t
+        return ""
+
+    def _semantics_bounds_anomaly(node: ET.Element, bounds: tuple[int, int, int, int]) -> bool:
+        # Transitional Compose nodes (e.g. animating snackbars) briefly report
+        # zero/out-of-node child bounds in UIAutomator dumps; skip geometry checks
+        # on such transient frames instead of reporting phantom tiny/unlabeled nodes.
+        nx1, ny1, nx2, ny2 = bounds
+        for child in node.iter("node"):
+            if child is node:
+                continue
+            ca = child.attrib
+            if not ((ca.get("content-desc") or "").strip() or (ca.get("text") or "").strip()):
+                continue
+            cb = _parse_bounds(ca.get("bounds"))
+            if not cb:
+                continue
+            cx1, cy1, cx2, cy2 = cb
+            if cx2 - cx1 <= 0 or cy2 - cy1 <= 0:
+                return True
+            if cx1 < nx1 - 2 or cy1 < ny1 - 2 or cx2 > nx2 + 2 or cy2 > ny2 + 2:
+                return True
+        # Compose transitional/ghost wrappers can also carry a zero-sized
+        # clickable child (e.g. Button [0,0][0,0] with no text) mid-animation.
+        for child in node.iter("node"):
+            if child is node:
+                continue
+            cb = _parse_bounds(child.attrib.get("bounds"))
+            if cb and (cb[2] - cb[0] <= 0 or cb[3] - cb[1] <= 0):
+                return True
+        return False
+
+    def _scrollable_ancestors(node: ET.Element) -> list[tuple[int, int, int, int]]:
+        result: list[tuple[int, int, int, int]] = []
+        cur = parent_map.get(node)
+        while cur is not None:
+            if cur.attrib.get("scrollable") == "true":
+                ab = _parse_bounds(cur.attrib.get("bounds"))
+                if ab:
+                    result.append(ab)
+            cur = parent_map.get(cur)
+        return result
+
+    def _is_ancestor(ancestor: ET.Element, node: ET.Element) -> bool:
+        cur = parent_map.get(node)
+        while cur is not None:
+            if cur is ancestor:
+                return True
+            cur = parent_map.get(cur)
+        return False
+
+    parent_of: dict[int, ET.Element | None] = {}
+    ordered_elems: list[ET.Element] = []
     for elem in root.iter("node"):
+        parent_of[id(elem)] = parent_map.get(elem)
+        ordered_elems.append(elem)
+
+    for elem in ordered_elems:
         a = elem.attrib
         pkg = (a.get("package") or "").strip()
         if pkg and pkg != CAIRN_PKG:
@@ -507,6 +594,11 @@ def analyze_xml_layout(
         if w <= 0 or h <= 0:
             continue
         label = desc or text
+        # Compose + Material Surface exposes the clickable node and a merged
+        # descendant semantics node separately in UIAutomator dumps. Count the
+        # visible descendant label so genuinely labeled controls are not reported
+        # as TalkBack-invisible, while truly unlabeled nodes still fail below.
+        effective_label = label or (_descendant_label(elem) if clickable else "")
 
         if screen_width > 0 and (x2 > screen_width + 2 or x1 < -2):
             findings.append(
@@ -539,7 +631,8 @@ def analyze_xml_layout(
             )
 
         if clickable and enabled:
-            clickable_nodes.append({"bounds": bounds, "label": label, "class": cls})
+            clickable_nodes.append({"bounds": bounds, "label": effective_label, "class": cls, "elem": elem})
+            shown_label = effective_label[:32] or "unlabeled"
             # Check clipping under status/nav bars for small interactive items
             if h < screen_height * 0.2 and (y1 < status_bar_px - 6 and y2 > status_bar_px):
                 findings.append(
@@ -550,12 +643,28 @@ def analyze_xml_layout(
                         route=route,
                         device_profile=device_profile,
                         bounds=[x1, y1, x2, y2],
-                        user_impact=f"Button '{label[:32] or 'unlabeled'}' sits partly behind the top status bar.",
+                        user_impact=f"Button '{shown_label}' sits partly behind the top status bar.",
                         detail=f"y1={y1} < status_bar={status_bar_px}px",
                         replay_command=replay_command,
                     )
                 )
-            if h < screen_height * 0.2 and (y2 > screen_height - nav_bar_px + 6 and y1 < screen_height - nav_bar_px):
+            if landscape:
+                safe_right = screen_width - nav_bar_px
+                if h < screen_height * 0.2 and x2 > safe_right + 6:
+                    findings.append(
+                        VisualFinding(
+                            kind="nav_bar_clipping",
+                            severity="HIGH",
+                            category="layout",
+                            route=route,
+                            device_profile=device_profile,
+                            bounds=[x1, y1, x2, y2],
+                            user_impact=f"Button '{shown_label}' sits partly behind the system navigation bar.",
+                            detail=f"x2={x2} > safe_right={safe_right}px",
+                            replay_command=replay_command,
+                        )
+                    )
+            elif not landscape and h < screen_height * 0.2 and y2 > screen_height - nav_bar_px + 6:
                 findings.append(
                     VisualFinding(
                         kind="nav_bar_clipping",
@@ -564,14 +673,64 @@ def analyze_xml_layout(
                         route=route,
                         device_profile=device_profile,
                         bounds=[x1, y1, x2, y2],
-                        user_impact=f"Button '{label[:32] or 'unlabeled'}' sits partly behind the system navigation bar.",
+                        user_impact=f"Button '{shown_label}' sits partly behind the system navigation bar.",
                         detail=f"y2={y2} > safe_bottom={screen_height - nav_bar_px}px",
                         replay_command=replay_command,
                     )
                 )
 
+            scroll_ancestors = _scrollable_ancestors(elem)
+            clipped_by_scroll = any(
+                x1 < ax1 - 2 or x2 > ax2 + 2 or y1 < ay1 - 2 or y2 > ay2 + 2
+                for ax1, ay1, ax2, ay2 in scroll_ancestors
+            ) or any(
+                x2 >= ax2 - 1 or y2 >= ay2 - 1
+                for ax1, ay1, ax2, ay2 in scroll_ancestors
+                if (x2 - x1) < min_target_px or (y2 - y1) < min_target_px
+            )
+            clipped_by_window = window_bounds is not None and (
+                x1 <= window_bounds[0] + 1
+                or y1 <= window_bounds[1] + 1
+                or x2 >= window_bounds[2] - 1
+                or y2 >= window_bounds[3] - 1
+            ) and (w < min_target_px - 2 or h < min_target_px - 2)
+            bounds_anomaly = _semantics_bounds_anomaly(elem, bounds)
+            if clickable_nodes:
+                clickable_nodes[-1]["bounds_anomaly"] = bounds_anomaly
+                clickable_nodes[-1]["clipped_by_scroll"] = clipped_by_scroll
+            # In landscape the system navigation bar occupies the right edge and
+            # UIAutomator clips bounds to the safe window. A control cut off at
+            # that boundary (narrower than 48dp) is drawn underneath the nav bar;
+            # flag it instead of silently skipping it as a clipped tiny target.
+            if (
+                landscape
+                and window_bounds is not None
+                and not clipped_by_scroll
+                and not bounds_anomaly
+                and x2 >= window_bounds[2] - 1
+                and x1 < window_bounds[2] - 1
+                and w < min_target_px - 2
+                and w > 4
+                and h > 4
+            ):
+                findings.append(
+                    VisualFinding(
+                        kind="nav_bar_clipping",
+                        severity="HIGH",
+                        category="layout",
+                        route=route,
+                        device_profile=device_profile,
+                        bounds=[x1, y1, x2, y2],
+                        user_impact=f"Button '{shown_label}' is clipped under the right-hand system navigation bar.",
+                        detail=(
+                            f"visible_width={w}px ({w / scale:.1f}dp) clipped at window edge "
+                            f"x2={window_bounds[2]}px (needs {min_target_px}px / 48dp)"
+                        ),
+                        replay_command=replay_command,
+                    )
+                )
             w_dp, h_dp = w / scale, h / scale
-            if (w < min_target_px - 2 or h < min_target_px - 2) and (w > 4 and h > 4):
+            if not clipped_by_scroll and not clipped_by_window and not bounds_anomaly and (w < min_target_px - 2 or h < min_target_px - 2) and (w > 4 and h > 4):
                 findings.append(
                     VisualFinding(
                         kind="tiny_touch_target",
@@ -580,13 +739,13 @@ def analyze_xml_layout(
                         route=route,
                         device_profile=device_profile,
                         bounds=[x1, y1, x2, y2],
-                        user_impact=f"Tap target '{label[:28] or cls.rsplit('.', 1)[-1]}' is too small ({w_dp:.0f}×{h_dp:.0f}dp; min 48dp).",
+                        user_impact=f"Tap target '{effective_label[:28] or cls.rsplit('.', 1)[-1]}' is too small ({w_dp:.0f}×{h_dp:.0f}dp; min 48dp).",
                         detail=f"{w}x{h}px ({w_dp:.1f}x{h_dp:.1f}dp) < 48dp",
                         replay_command=replay_command,
                     )
                 )
 
-            if not label:
+            if not effective_label and not clipped_by_scroll and not bounds_anomaly:
                 findings.append(
                     VisualFinding(
                         kind="unlabeled_clickable",
@@ -601,14 +760,22 @@ def analyze_xml_layout(
                     )
                 )
             else:
-                label_counts.setdefault(label.lower(), []).append(bounds)
+                label_counts.setdefault(effective_label.lower(), []).append((bounds, elem))
 
-    # Check overlapping clickable siblings (excluding container-child nesting)
+    # Check overlapping clickable siblings (excluding ancestor-descendant nesting
+    # from the real XML hierarchy, not just geometric containment: Compose often
+    # has a 1px inset between a row's clickable bounds and its child checkbox).
     for i in range(len(clickable_nodes)):
         b1 = clickable_nodes[i]["bounds"]
+        e1 = clickable_nodes[i]["elem"]
+        if clickable_nodes[i].get("bounds_anomaly"):
+            continue
         for j in range(i + 1, len(clickable_nodes)):
             b2 = clickable_nodes[j]["bounds"]
-            if _contains(b1, b2) or _contains(b2, b1):
+            e2 = clickable_nodes[j]["elem"]
+            if clickable_nodes[j].get("bounds_anomaly"):
+                continue
+            if _is_ancestor(e1, e2) or _is_ancestor(e2, e1) or _contains(b1, b2) or _contains(b2, b1):
                 continue
             ov = _overlap_area(b1, b2)
             if ov <= 0:
@@ -619,6 +786,8 @@ def analyze_xml_layout(
                 ix2, iy2 = min(b1[2], b2[2]), min(b1[3], b2[3])
                 l1 = clickable_nodes[i]["label"] or "control"
                 l2 = clickable_nodes[j]["label"] or "control"
+                if l1.lower() in TRANSIENT_OVERLAY_LABELS or l2.lower() in TRANSIENT_OVERLAY_LABELS:
+                    continue
                 findings.append(
                     VisualFinding(
                         kind="overlapping_controls",
@@ -633,9 +802,18 @@ def analyze_xml_layout(
                     )
                 )
 
-    # Flag duplicate simultaneous clickable labels (like duplicate 'Today' tabs)
-    for low_lbl, boxes in label_counts.items():
-        if len(boxes) >= 2 and low_lbl not in ("+", "-", "x", "ok", "save", "done", "edit"):
+    # Flag duplicate simultaneous clickable labels only when they are actual
+    # siblings (e.g. duplicate 'Today' tabs). Repeated row actions such as
+    # 'Move up' / 'Delete' inside separate list items are expected and row-scoped.
+    for low_lbl, occurrences in label_counts.items():
+        if low_lbl in ("+", "-", "x", "ok", "save", "done", "edit"):
+            continue
+        by_parent: dict[int, list[tuple[int, int, int, int]]] = {}
+        for bounds, elem in occurrences:
+            parent = parent_map.get(elem)
+            by_parent.setdefault(id(parent) if parent is not None else -1, []).append(bounds)
+        duplicate_boxes = next((boxes for boxes in by_parent.values() if len(boxes) >= 2), None)
+        if duplicate_boxes:
             findings.append(
                 VisualFinding(
                     kind="duplicate_sibling_label",
@@ -643,13 +821,38 @@ def analyze_xml_layout(
                     category="accessibility",
                     route=route,
                     device_profile=device_profile,
-                    bounds=list(boxes[0]),
-                    user_impact=f"{len(boxes)} simultaneous buttons share the label '{low_lbl}', confusing users and automated tests.",
-                    detail=f"count={len(boxes)} label='{low_lbl}'",
+                    bounds=list(duplicate_boxes[0]),
+                    user_impact=f"{len(duplicate_boxes)} sibling buttons share the label '{low_lbl}', confusing users and automated tests.",
+                    detail=f"count={len(duplicate_boxes)} label='{low_lbl}'",
                     replay_command=replay_command,
                 )
             )
     return findings
+
+
+def _xml_root_size(xml_path: Path) -> tuple[int, int] | None:
+    """Returns the top window bounds from a UIAutomator dump (excludes system bars)."""
+    if not xml_path.is_file():
+        return None
+    text_raw = xml_path.read_text(encoding="utf-8", errors="replace").strip()
+    if not text_raw:
+        return None
+    try:
+        root = ET.fromstring(text_raw)
+    except ET.ParseError:
+        s_idx, e_idx = text_raw.find("<hierarchy"), text_raw.rfind("</hierarchy>")
+        if s_idx == -1 or e_idx <= s_idx:
+            return None
+        try:
+            root = ET.fromstring(text_raw[s_idx : e_idx + len("</hierarchy>")])
+        except ET.ParseError:
+            return None
+    top_nodes = root.findall("node")
+    if len(top_nodes) == 1:
+        b = _parse_bounds(top_nodes[0].attrib.get("bounds"))
+        if b and b[2] > 0 and b[3] > 0:
+            return b[2] - b[0], b[3] - b[1]
+    return None
 
 
 def analyze_capture_dir(
@@ -704,6 +907,15 @@ def analyze_capture_dir(
         )
         screen_w = int(pixel_metrics.get("width") or vp["width"])
         screen_h = int(pixel_metrics.get("height") or vp["height"])
+        if not pixel_metrics.get("width"):
+            # Landscape captures can lack a paired PNG (e.g. rotation_3). Use the
+            # XML window orientation instead of assuming the portrait viewport,
+            # which otherwise flags every right-edge node as horizontal overflow.
+            xml_size = _xml_root_size(xml_path)
+            if xml_size:
+                xml_w, xml_h = xml_size
+                if (xml_w > xml_h) != (screen_w > screen_h):
+                    screen_w, screen_h = screen_h, screen_w
         xml_findings = analyze_xml_layout(
             xml_path,
             route=route,
@@ -851,6 +1063,30 @@ def _run_self_test() -> int:
                 wash.extend((v, v, v))
         encode_png_rgb(shots / "route_washed.png", w, h, bytes(wash))
 
+        # 3b. Legitimate light screen with sparse dark text + header band (must NOT be low contrast/blank)
+        sparse = bytearray()
+        for y in range(h):
+            for x in range(w):
+                if 15 <= y < 45:
+                    sparse.extend((46, 125, 180))  # colored header (~12% of content area)
+                elif y in (80, 81, 120, 121) and x % 4 == 0:
+                    sparse.extend((48, 48, 48))  # sparse dark text (~1% of content)
+                else:
+                    sparse.extend((246, 246, 246))
+        encode_png_rgb(shots / "route_sparse_ok.png", w, h, bytes(sparse))
+
+        # 3c. Landscape XML-only capture: right-edge bounds inside the window are not horizontal overflow,
+        # top buttons use real 24dp status bar, and controls clipped at the right safe edge / nav band are detected.
+        (dumps / "route_landscape_ok.xml").write_text(
+            '<hierarchy rotation="1">'
+            '<node package="io.github.mobinis.cairn" class="android.widget.FrameLayout" text="" content-desc="" clickable="false" enabled="true" bounds="[0,0][2274,1080]">'
+            '<node package="io.github.mobinis.cairn" class="android.widget.Button" text="More" clickable="true" enabled="true" bounds="[2243,79][2274,205]" />'
+            '<node package="io.github.mobinis.cairn" class="android.widget.Button" text="Clipped" clickable="true" enabled="true" bounds="[2320,700][2390,820]" />'
+            '</node>'
+            '</hierarchy>',
+            encoding="utf-8",
+        )
+
         # 4. XML with overlap, overflow, truncation, tiny target, status-bar clipping, unlabeled button, duplicate label
         (dumps / "route_today.xml").write_text(
             '<hierarchy>'
@@ -862,6 +1098,35 @@ def _run_self_test() -> int:
             '<node package="io.github.mobinis.cairn" class="android.widget.Button" text="Open" clickable="true" enabled="true" bounds="[20,5][90,25]" />'
             '<node package="io.github.mobinis.cairn" class="android.widget.Button" text="Today" clickable="true" enabled="true" bounds="[10,150][50,175]" />'
             '<node package="io.github.mobinis.cairn" class="android.widget.Button" text="Today" clickable="true" enabled="true" bounds="[60,150][100,175]" />'
+            '<node package="io.github.mobinis.cairn" class="android.view.View" text="" content-desc="" clickable="true" enabled="true" bounds="[55,55][115,68]">'
+            '<node package="io.github.mobinis.cairn" class="android.view.View" text="" content-desc="Nested label" clickable="false" enabled="true" bounds="[55,55][115,68]" />'
+            '<node package="io.github.mobinis.cairn" class="android.widget.TextView" text="Visible" clickable="false" enabled="true" bounds="[55,55][115,68]" />'
+            '</node>'
+            '<node package="io.github.mobinis.cairn" class="android.widget.HorizontalScrollView" scrollable="true" clickable="false" bounds="[0,200][120,230]">'
+            '<node package="io.github.mobinis.cairn" class="android.view.View" text="Partially offscreen chip" content-desc="Partially offscreen chip" clickable="true" enabled="true" bounds="[100,200][130,230]" />'
+            '</node>'
+            '</hierarchy>',
+            encoding="utf-8",
+        )
+
+        # 5. Transient Compose ghost with zero-size child + Snackbar dismiss overlay
+        # + repeated row-scoped labels must not raise false overlap/duplicate/unlabeled defects.
+        (dumps / "route_transient.xml").write_text(
+            '<hierarchy>'
+            '<node package="io.github.mobinis.cairn" class="android.widget.FrameLayout" text="" content-desc="" clickable="false" enabled="true" bounds="[0,0][1080,2400]">'
+            '<node package="io.github.mobinis.cairn" class="android.widget.Button" text="Real" clickable="true" enabled="true" bounds="[100,300][300,450]" />'
+            '<node package="io.github.mobinis.cairn" class="android.view.View" text="" content-desc="" clickable="true" enabled="true" bounds="[140,320][280,400]">'
+            '<node package="io.github.mobinis.cairn" class="android.widget.Button" text="" content-desc="" clickable="false" enabled="true" bounds="[0,0][0,0]" />'
+            '</node>'
+            '<node package="io.github.mobinis.cairn" class="android.widget.Button" text="" content-desc="Dismiss notification" clickable="true" enabled="true" bounds="[600,600][726,726]" />'
+            '<node package="io.github.mobinis.cairn" class="android.widget.Button" text="Under" clickable="true" enabled="true" bounds="[620,620][746,780]" />'
+            '<node package="io.github.mobinis.cairn" class="android.view.View" text="" content-desc="" clickable="false" enabled="true" bounds="[0,900][1080,1040]">'
+            '<node package="io.github.mobinis.cairn" class="android.widget.Button" text="" content-desc="Move up" clickable="true" enabled="true" bounds="[20,910][146,1040]" />'
+            '</node>'
+            '<node package="io.github.mobinis.cairn" class="android.view.View" text="" content-desc="" clickable="false" enabled="true" bounds="[0,1100][1080,1240]">'
+            '<node package="io.github.mobinis.cairn" class="android.widget.Button" text="" content-desc="Move up" clickable="true" enabled="true" bounds="[20,1110][146,1240]" />'
+            '</node>'
+            '</node>'
             '</hierarchy>',
             encoding="utf-8",
         )
@@ -883,6 +1148,35 @@ def _run_self_test() -> int:
         assert today_scr["diff"]["compared"] is False
         assert today_scr["diff"]["disabled_by_policy"] is True
         assert today_scr["thumbnail_data_uri"].startswith("data:image/png;base64,")
+
+        # Sparse-text light screen must pass (no false low_contrast/blank)
+        sparse_scr = next(s for s in report["screens"] if s["id"] == "route_sparse_ok")
+        sparse_kinds = {f["kind"] for f in sparse_scr["findings"]}
+        assert "low_contrast_screen" not in sparse_kinds, sparse_kinds
+        assert "blank_or_solid_screen" not in sparse_kinds, sparse_kinds
+
+        # Landscape XML-only capture uses 2400x1080 geometry and dp-based system bars
+        land_scr = next(s for s in report["screens"] if s["id"] == "route_landscape_ok")
+        assert (land_scr["width"], land_scr["height"]) == (2400, 1080), (land_scr["width"], land_scr["height"])
+        land_kinds = [(f["kind"], f["bounds"]) for f in land_scr["findings"]]
+        assert not any(k == "horizontal_overflow" for k, _ in land_kinds), land_kinds
+        assert not any(k == "status_bar_clipping" for k, _ in land_kinds), land_kinds
+        assert any(k == "nav_bar_clipping" and b == [2320, 700, 2390, 820] for k, b in land_kinds), land_kinds
+        # Also detect a control clipped at the safe right edge (e.g. header/FAB under right-hand nav bar)
+        assert any(k == "nav_bar_clipping" and b == [2243, 79, 2274, 205] for k, b in land_kinds), land_kinds
+
+        transient_scr = next(s for s in report["screens"] if s["id"] == "route_transient")
+        transient_kinds = {f["kind"] for f in transient_scr["findings"]}
+        assert "overlapping_controls" not in transient_kinds, transient_kinds
+        assert "duplicate_sibling_label" not in transient_kinds, transient_kinds
+        assert "unlabeled_clickable" not in transient_kinds, transient_kinds
+        assert "tiny_touch_target" not in transient_kinds, transient_kinds
+
+        # Nested Compose semantics label counts as labeled; scroll-clipped chip is not a tiny target
+        today_bounds = {tuple(f["bounds"]) for f in today_scr["findings"] if f["kind"] == "unlabeled_clickable"}
+        assert (55, 55, 115, 68) not in today_bounds, today_bounds
+        today_tiny = {tuple(f["bounds"]) for f in today_scr["findings"] if f["kind"] == "tiny_touch_target"}
+        assert (100, 200, 130, 230) not in today_tiny, today_tiny
 
         # Direct region-diff engine still works if ever re-enabled
         diff_res, diff_f = compare_png_regions(

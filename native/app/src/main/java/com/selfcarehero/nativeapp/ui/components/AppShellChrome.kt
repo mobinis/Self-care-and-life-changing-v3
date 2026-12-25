@@ -19,12 +19,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -116,7 +121,9 @@ fun SanctuaryHeaderBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(style.bg)
-            .statusBarsPadding(),
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         BoxWithConstraints(
@@ -1034,30 +1041,37 @@ fun SanctuaryQuickAddFab(
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
-    FloatingActionButton(
-        onClick = {
-            haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
-            onClick()
-        },
-        containerColor = style.ember,
-        contentColor = style.onEmber,
-        shape = RoundedCornerShape(16.dp),
-        elevation = FloatingActionButtonDefaults.elevation(
-            defaultElevation = 4.dp,
-            pressedElevation = 6.dp
+    Box(
+        modifier = modifier.windowInsetsPadding(
+            WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
         ),
-        modifier = modifier
-            .sizeIn(minWidth = 56.dp, minHeight = 56.dp)
-            .semantics {
-                role = Role.Button
-                contentDescription = "Quick Add"
-            }
+        contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = CairnIcons.Plus,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp)
-        )
+        FloatingActionButton(
+            onClick = {
+                haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
+                onClick()
+            },
+            containerColor = style.ember,
+            contentColor = style.onEmber,
+            shape = RoundedCornerShape(16.dp),
+            elevation = FloatingActionButtonDefaults.elevation(
+                defaultElevation = 4.dp,
+                pressedElevation = 6.dp
+            ),
+            modifier = Modifier
+                .sizeIn(minWidth = 56.dp, minHeight = 56.dp)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Quick Add"
+                }
+        ) {
+            Icon(
+                imageVector = CairnIcons.Plus,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp)
+            )
+        }
     }
 }
 

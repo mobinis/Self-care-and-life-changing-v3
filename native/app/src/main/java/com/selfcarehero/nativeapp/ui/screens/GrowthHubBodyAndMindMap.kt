@@ -115,6 +115,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 
 private fun playSafeCueTone() {
     runCatching {
@@ -1964,17 +1966,18 @@ fun WorkoutTemplateDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .clickable {
-                                if (checked) selectedIds.remove(ex.id) else selectedIds.add(ex.id)
-                                if (formError != null && selectedIds.isNotEmpty() && name.isNotBlank()) formError = null
-                            }
+                            .toggleable(
+                                value = checked,
+                                role = Role.Checkbox,
+                                onValueChange = { isChecked ->
+                                    if (isChecked) selectedIds.add(ex.id) else selectedIds.remove(ex.id)
+                                    if (formError != null && selectedIds.isNotEmpty() && name.isNotBlank()) formError = null
+                                }
+                            )
                     ) {
                         Checkbox(
                             checked = checked,
-                            onCheckedChange = {
-                                if (it) selectedIds.add(ex.id) else selectedIds.remove(ex.id)
-                                if (formError != null && selectedIds.isNotEmpty() && name.isNotBlank()) formError = null
-                            },
+                            onCheckedChange = null,
                             colors = CheckboxDefaults.colors(
                                 checkedColor = style.primary,
                                 checkmarkColor = style.onPrimary,

@@ -94,6 +94,7 @@ import com.selfcarehero.nativeapp.ui.selectEnglishStudioMode
 import com.selfcarehero.nativeapp.ui.submitEnglishExerciseAnswer
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import androidx.compose.foundation.selection.toggleable
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1216,10 +1217,14 @@ private fun EnglishGuidedLessonPlayerContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(style.smallCorner))
-                    .clickable(role = Role.Checkbox) { saveToRecall = !saveToRecall }
+                    .toggleable(
+                        value = saveToRecall,
+                        role = Role.Checkbox,
+                        onValueChange = { saveToRecall = it }
+                    )
                     .padding(vertical = 4.dp)
             ) {
-                Checkbox(checked = saveToRecall, onCheckedChange = { saveToRecall = it })
+                Checkbox(checked = saveToRecall, onCheckedChange = null)
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = "Save core takeaway as an SM-2 Memory Card in Recall",

@@ -82,6 +82,8 @@ import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.resolveTagChipColors
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 
 private fun labDomainCategoryKey(domain: String): String = when (domain.trim().lowercase()) {
     "fitness" -> "health"
@@ -679,12 +681,12 @@ internal fun ProgressionLabOverhaulSection(
                                             .fillMaxWidth()
                                             .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(style.smallCorner))
-                                            .clickable { viewModel.toggleTargetMilestone(t.id, ms.id) },
+                                            .toggleable(value = ms.isCompleted, role = Role.Checkbox, onValueChange = { viewModel.toggleTargetMilestone(t.id, ms.id) }),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Checkbox(
                                             checked = ms.isCompleted,
-                                            onCheckedChange = { viewModel.toggleTargetMilestone(t.id, ms.id) },
+                                            onCheckedChange = null,
                                             colors = CheckboxDefaults.colors(
                                                 checkedColor = style.primary,
                                                 checkmarkColor = style.onPrimary,
@@ -1143,12 +1145,12 @@ private fun TargetEditorDialog(
                         Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { isReduction = !isReduction },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = isReduction, role = Role.Checkbox, onValueChange = { isReduction = it }),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
                             checked = isReduction,
-                            onCheckedChange = { isReduction = it },
+                            onCheckedChange = null,
                             colors = CheckboxDefaults.colors(checkedColor = style.ember)
                         )
                         Text(

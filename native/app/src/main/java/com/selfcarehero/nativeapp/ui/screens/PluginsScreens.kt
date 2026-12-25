@@ -88,6 +88,7 @@ import com.selfcarehero.nativeapp.ui.screens.studio.PluginHubV3Screen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import androidx.compose.foundation.selection.toggleable
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -448,13 +449,13 @@ private fun LegacyPluginsManagerScreenRemovedPlaceholder(
                                             .fillMaxWidth()
                                             .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(style.smallCorner))
-                                            .clickable(role = Role.Checkbox) { selectedCaps[capId] = !checked }
+                                            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { selectedCaps[capId] = it })
                                             .padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Checkbox(
                                             checked = checked,
-                                            onCheckedChange = { selectedCaps[capId] = it },
+                                            onCheckedChange = null,
                                             colors = CheckboxDefaults.colors(
                                                 checkedColor = style.ember,
                                                 uncheckedColor = style.text2,

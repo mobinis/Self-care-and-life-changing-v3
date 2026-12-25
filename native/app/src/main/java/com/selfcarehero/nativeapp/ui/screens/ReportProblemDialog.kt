@@ -32,6 +32,8 @@ import com.selfcarehero.nativeapp.BuildConfig
 import com.selfcarehero.nativeapp.domain.BugReportCategory
 import com.selfcarehero.nativeapp.domain.BugReportEngine
 import java.time.Instant
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 
 /**
  * Native "Report a problem" dialog with default redaction preview, explicit
@@ -123,12 +125,32 @@ fun ReportProblemDialog(
                         label = { Text("Reproduction steps") },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = includeShotMeta, onCheckedChange = { includeShotMeta = it })
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = includeShotMeta,
+                                role = Role.Checkbox,
+                                onValueChange = { includeShotMeta = it }
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = includeShotMeta, onCheckedChange = null)
                         Text("Include screen metadata notice", style = MaterialTheme.typography.bodySmall)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = includeRecordingOptIn, onCheckedChange = { includeRecordingOptIn = it })
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = includeRecordingOptIn,
+                                role = Role.Checkbox,
+                                onValueChange = { includeRecordingOptIn = it }
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = includeRecordingOptIn, onCheckedChange = null)
                         Text("Opt-in recording note (manual only)", style = MaterialTheme.typography.bodySmall)
                     }
                     if (errorMsg.isNotBlank()) {

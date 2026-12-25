@@ -85,6 +85,7 @@ import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.selection.toggleable
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -697,7 +698,11 @@ fun RemindersScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
-                                    .clickable { viewModel.updateAdaptiveChannels(copyFn(!enabled)) }
+                                    .toggleable(
+                                        value = enabled,
+                                        role = Role.Checkbox,
+                                        onValueChange = { checked -> viewModel.updateAdaptiveChannels(copyFn(checked)) }
+                                    )
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -721,7 +726,7 @@ fun RemindersScreen(
                                     }
                                     Checkbox(
                                         checked = enabled,
-                                        onCheckedChange = { checked -> viewModel.updateAdaptiveChannels(copyFn(checked)) },
+                                        onCheckedChange = null,
                                         colors = CheckboxDefaults.colors(
                                             checkedColor = chPal.main,
                                             checkmarkColor = style.onEmber,
@@ -827,13 +832,15 @@ fun RemindersScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 48.dp)
-                                            .clickable {
-                                                viewModel.toggleFutureChecklistItem(plan.id, chk.id)
-                                            }
+                                            .toggleable(
+                                                value = chk.completed,
+                                                role = Role.Checkbox,
+                                                onValueChange = { viewModel.toggleFutureChecklistItem(plan.id, chk.id) }
+                                            )
                                     ) {
                                         Checkbox(
                                             checked = chk.completed,
-                                            onCheckedChange = { viewModel.toggleFutureChecklistItem(plan.id, chk.id) },
+                                            onCheckedChange = null,
                                             colors = CheckboxDefaults.colors(
                                                 checkedColor = style.primary,
                                                 checkmarkColor = style.onPrimary

@@ -40,3 +40,6 @@ Thumbs.db
 *~
 .aistudio/
 .playwright-cli/
+
+# Local JS dependencies
+node_modules/

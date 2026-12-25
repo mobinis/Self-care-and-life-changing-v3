@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -646,11 +647,15 @@ private fun DomainsSkillsHubSection(
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
-                                            .clickable { viewModel.toggleHabit(kid.id) }
+                                            .toggleable(
+                                                value = isDone,
+                                                role = Role.Checkbox,
+                                                onValueChange = { viewModel.toggleHabit(kid.id) }
+                                            )
                                     ) {
                                         Checkbox(
                                             checked = isDone,
-                                            onCheckedChange = { viewModel.toggleHabit(kid.id) },
+                                            onCheckedChange = null,
                                             colors = CheckboxDefaults.colors(
                                                 checkedColor = style.primary,
                                                 checkmarkColor = style.onPrimary,
@@ -2010,17 +2015,21 @@ private fun TransformationStudioHubSection(
                         val gap = (dom.baseline.targetScore - dom.baseline.currentScore).coerceAtLeast(0)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
-                                chosenIds = if (dom.id in chosenIds) chosenIds - dom.id else chosenIds + dom.id
-                                if (cycleError != null) cycleError = null
-                            }
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .toggleable(
+                                    value = dom.id in chosenIds,
+                                    role = Role.Checkbox,
+                                    onValueChange = { checked ->
+                                        chosenIds = if (checked) chosenIds + dom.id else chosenIds - dom.id
+                                        if (cycleError != null) cycleError = null
+                                    }
+                                )
                         ) {
                             Checkbox(
                                 checked = dom.id in chosenIds,
-                                onCheckedChange = {
-                                    chosenIds = if (it) chosenIds + dom.id else chosenIds - dom.id
-                                    if (cycleError != null) cycleError = null
-                                },
+                                onCheckedChange = null,
                                 colors = CheckboxDefaults.colors(
                                     checkedColor = style.primary,
                                     checkmarkColor = style.onPrimary,
@@ -2848,7 +2857,11 @@ private fun LibraryBooksAndVideosHubSection(
                                                         .fillMaxWidth()
                                                         .heightIn(min = 48.dp)
                                                         .clip(RoundedCornerShape(style.smallCorner))
-                                                        .clickable { viewModel.toggleCourseLesson(course.id, les.id) }
+                                                        .toggleable(
+                                                            value = les.completed,
+                                                            role = Role.Checkbox,
+                                                            onValueChange = { viewModel.toggleCourseLesson(course.id, les.id) }
+                                                        )
                                                         .padding(vertical = 4.dp),
                                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
@@ -2859,7 +2872,7 @@ private fun LibraryBooksAndVideosHubSection(
                                                     ) {
                                                         Checkbox(
                                                             checked = les.completed,
-                                                            onCheckedChange = { viewModel.toggleCourseLesson(course.id, les.id) },
+                                                            onCheckedChange = null,
                                                             colors = CheckboxDefaults.colors(checkedColor = style.ember)
                                                         )
                                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -3231,14 +3244,18 @@ private fun LibraryBooksAndVideosHubSection(
                                             .fillMaxWidth()
                                             .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(style.smallCorner))
-                                            .clickable { viewModel.toggleBookChapter(book.id, ch.id) }
+                                            .toggleable(
+                                                value = ch.read,
+                                                role = Role.Checkbox,
+                                                onValueChange = { viewModel.toggleBookChapter(book.id, ch.id) }
+                                            )
                                             .padding(horizontal = 4.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Checkbox(
                                             checked = ch.read,
-                                            onCheckedChange = { viewModel.toggleBookChapter(book.id, ch.id) },
+                                            onCheckedChange = null,
                                             colors = CheckboxDefaults.colors(checkedColor = style.ember)
                                         )
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -3882,24 +3899,32 @@ private fun LibraryBooksAndVideosHubSection(
                     )
                     if (selectedLessonId != null) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { markDone = !markDone },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                                value = markDone,
+                                role = Role.Checkbox,
+                                onValueChange = { markDone = it }
+                            ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(
                                 checked = markDone,
-                                onCheckedChange = { markDone = it },
+                                onCheckedChange = null,
                                 colors = CheckboxDefaults.colors(checkedColor = style.ember)
                             )
                             Text("Mark selected lesson complete", style = MaterialTheme.typography.bodySmall, color = style.text)
                         }
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { saveCard = !saveCard },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                            value = saveCard,
+                            role = Role.Checkbox,
+                            onValueChange = { saveCard = it }
+                        ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
                             checked = saveCard,
-                            onCheckedChange = { saveCard = it },
+                            onCheckedChange = null,
                             colors = CheckboxDefaults.colors(checkedColor = style.ember)
                         )
                         Text("Save takeaway as Memory Card", style = MaterialTheme.typography.bodySmall, color = style.text)
@@ -4836,23 +4861,22 @@ private fun ExplorationsHubSection(
                         ) {
                             Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
-                                        val nextQs = item.researchQuestions.map {
-                                            if (it.id == rq.id) it.copy(resolved = !it.resolved) else it
-                                        }
-                                        viewModel.updateExplorationItem(item.copy(researchQuestions = nextQs))
-                                    },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Checkbox(
-                                        checked = rq.resolved,
-                                        onCheckedChange = { checked ->
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                                        value = rq.resolved,
+                                        role = Role.Checkbox,
+                                        onValueChange = { checked ->
                                             val nextQs = item.researchQuestions.map {
                                                 if (it.id == rq.id) it.copy(resolved = checked) else it
                                             }
                                             viewModel.updateExplorationItem(item.copy(researchQuestions = nextQs))
                                         }
+                                    ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Checkbox(
+                                        checked = rq.resolved,
+                                        onCheckedChange = null
                                     )
                                     Text(
                                         rq.question,
@@ -4931,23 +4955,22 @@ private fun ExplorationsHubSection(
                     )
                     item.subtasks.forEach { st ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
-                                val nextSubs = item.subtasks.map {
-                                    if (it.id == st.id) it.copy(completed = !it.completed) else it
-                                }
-                                viewModel.updateExplorationItem(item.copy(subtasks = nextSubs))
-                            },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Checkbox(
-                                checked = st.completed,
-                                onCheckedChange = { checked ->
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                                value = st.completed,
+                                role = Role.Checkbox,
+                                onValueChange = { checked ->
                                     val nextSubs = item.subtasks.map {
                                         if (it.id == st.id) it.copy(completed = checked) else it
                                     }
                                     viewModel.updateExplorationItem(item.copy(subtasks = nextSubs))
                                 }
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Checkbox(
+                                checked = st.completed,
+                                onCheckedChange = null
                             )
                             Text(
                                 st.title,

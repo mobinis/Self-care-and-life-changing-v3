@@ -68,6 +68,8 @@ import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1951,10 +1953,21 @@ fun DailyShutdownRitualDialog(
                     )
                     Text("Completed today: ${preview.completedCount} timeline blocks", style = MaterialTheme.typography.bodySmall, color = style.text2)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = rollover,
+                            role = Role.Checkbox,
+                            onValueChange = { rollover = it }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Checkbox(
                         checked = rollover,
-                        onCheckedChange = { rollover = it },
+                        onCheckedChange = null,
                         colors = CheckboxDefaults.colors(
                             checkedColor = style.primary,
                             checkmarkColor = style.onPrimary,

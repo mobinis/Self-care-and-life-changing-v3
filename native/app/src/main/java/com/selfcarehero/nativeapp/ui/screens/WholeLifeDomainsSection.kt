@@ -60,6 +60,8 @@ import com.selfcarehero.nativeapp.ui.submitWholeLifeExercise
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.toggleWholeLifeLesson
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -389,11 +391,15 @@ fun WholeLifeDomainsSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clickable { selectedChoice = idx }
+                        .selectable(
+                            selected = selectedChoice == idx,
+                            role = Role.RadioButton,
+                            onClick = { selectedChoice = idx }
+                        )
                 ) {
                     RadioButton(
                         selected = selectedChoice == idx,
-                        onClick = { selectedChoice = idx }
+                        onClick = null
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(

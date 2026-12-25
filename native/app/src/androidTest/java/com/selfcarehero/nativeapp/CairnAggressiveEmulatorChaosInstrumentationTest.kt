@@ -204,6 +204,10 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
                 CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Heavy Block #", substring = true)
             )
 
+            // Quick Add FAB is intentionally hidden on Time Blocking; return Home Today first.
+            composeRule.onNodeWithContentDescription("Today").performClick()
+            CairnUiTestDriver.assertOnHomeToday(composeRule, "Heavy dataset return before Quick Add")
+
             // Verify heavy reminders render & scroll inside Reminders -> Alarms -> Quick Alerts
             composeRule.onAllNodesWithContentDescription("Quick Add").onFirst().performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Quick Actions"), timeoutMillis = 6_000L)

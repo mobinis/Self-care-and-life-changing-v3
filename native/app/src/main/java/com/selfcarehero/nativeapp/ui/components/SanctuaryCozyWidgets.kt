@@ -253,6 +253,7 @@ fun MorningSanctuaryHeroCard(
                         val pal = style.categoryPalette(w.categoryKey)
                         Surface(
                             modifier = Modifier
+                                .widthIn(min = 48.dp)
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(style.controlCorner))
                                 .clickable(role = Role.Tab) { onSelectWeather(w.id) }

@@ -65,6 +65,8 @@
     "blank_variance_threshold": 4.0,
     "status_bar_ignore_ratio": 0.045,
     "nav_bar_ignore_ratio": 0.055,
+    "status_bar_height_dp": 24.0,
+    "nav_bar_height_dp": 48.0,
     "max_short_label_ellipsis_len": 26
   },
   "protected_invariants": [

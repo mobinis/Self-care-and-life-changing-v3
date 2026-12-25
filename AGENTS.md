@@ -135,3 +135,10 @@ To make these deterministic checks mandatory before merging into `main`, configu
 5. Add required status check(s) using the exact job names:
    - **`verify-agent-skills`** (runs on every PR, including docs/skills/CI-only PRs).
    - **`build-native-apk`** (note: because `native.yml` uses path filters for `native/**`, `.github/workflows/native.yml`, and `.github/scripts/**`, if you add `build-native-apk` as a required check on `main`, either only open PRs touching those paths or remove the `paths:` filter under `pull_request:` in `.github/workflows/native.yml` so GitHub does not leave non-Android PRs waiting for `build-native-apk`).
+
+## 7. Persistent Project Memory (2026-12-25)
+
+- **Prototype → proper Android app:** This repository started as a prototype (React/Vite web mirror + experimental native code). The user's current goal is to turn it into a **proper, production-quality native Android app** under `native/` (Kotlin + Jetpack Compose), with `src/` kept only as a lightweight companion/preview.
+- **UI/UX guidance:** Use the installed `ui-ux-pro-max` skill (`/root/.agents/skills/ui-ux-pro-max`) for visual design system, accessibility, interaction, responsive, and polish decisions. Apply it alongside the repo's existing design documents and protected invariants.
+- **Repository cleanliness:** Delete verified unreferenced prototype junk/assets/screens rather than keeping dead weight; verify zero references and honest tests before removing. Do not commit local `node_modules/` or regenerated lockfiles that are not the source of truth.
+- **Verification:** Local environment lacks JDK 17 / Android SDK / Gradle; Android compile/lint/unit/instrumentation/emulator verification must run through GitHub Actions CI and be reported honestly as PARTIALLY VERIFIED until CI passes.

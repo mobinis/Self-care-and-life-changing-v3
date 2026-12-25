@@ -250,6 +250,39 @@ def build_action_graph(nodes: list[UiNode], max_candidates: int = 24) -> list[Ca
     return candidates
 
 
+APP_PACKAGE_MARKERS = (CAIRN_PKG, "com.selfcarehero.nativeapp")
+_APP_LOG_MARKER_RE = re.compile(
+    r"(?:Process:\s*|ANR in\s+|>>>\s*)(?:" + "|".join(re.escape(p) for p in APP_PACKAGE_MARKERS) + r")\b"
+    r"|at\s+(?:com\.selfcarehero\.nativeapp|io\.github\.mobinis\.cairn)[.\w$]*\("
+)
+_ANR_APP_RE = re.compile(r"ANR in\s+(?:" + "|".join(re.escape(p) for p in APP_PACKAGE_MARKERS) + r")\b")
+
+
+def logcat_has_app_crash(logcat_delta: str) -> bool:
+    """Return True only when logcat shows a crash/ANR attributable to Cairn.
+
+    Unrelated system/GMS/Fitness crashes must never fail the explorer run.
+    """
+    if not logcat_delta:
+        return False
+    lines = logcat_delta.splitlines()
+    for idx, line in enumerate(lines):
+        if "ANR in " in line:
+            if _ANR_APP_RE.search(line):
+                return True
+            continue
+        if "Fatal signal" in line:
+            window = "\n".join(lines[idx : idx + 5])
+            if re.search(r">>>\s*(?:" + "|".join(re.escape(p) for p in APP_PACKAGE_MARKERS) + r")\b", window):
+                return True
+            continue
+        if "FATAL EXCEPTION" in line or "SecurityException" in line:
+            window = "\n".join(lines[idx : idx + 15])
+            if _APP_LOG_MARKER_RE.search(window):
+                return True
+    return False
+
+
 def detect_step_anomalies(
     *,
     action: CandidateAction,
@@ -264,7 +297,7 @@ def detect_step_anomalies(
     anomalies: list[str] = []
     if not next_nodes:
         anomalies.append("blank_or_empty_ui")
-    if logcat_delta and re.search(r"FATAL EXCEPTION|ANR in |SecurityException", logcat_delta):
+    if logcat_has_app_crash(logcat_delta):
         anomalies.append("crash_or_anr_in_logcat")
     # Stuck loading detection
     next_blob = " ".join(n.label.lower() for n in next_nodes[:80])
@@ -511,7 +544,13 @@ def _run_self_test() -> int:
         assert seq1 == seq2, f"Seeded runs diverged: {seq1} != {seq2}"
         assert (Path(tmp) / "t1.jsonl").is_file()
 
-    # Anomaly detection: keyboard obstruction + blank UI + logcat crash
+    # Anomaly detection: keyboard obstruction + blank UI + app-scoped logcat crash
+    app_crash_log = (
+        "12-25 03:52:50.123  4321  4321 E AndroidRuntime: FATAL EXCEPTION: main\n"
+        "12-25 03:52:50.123  4321  4321 E AndroidRuntime: Process: io.github.mobinis.cairn, PID: 4321\n"
+        "12-25 03:52:50.124  4321  4321 E AndroidRuntime: java.lang.IllegalStateException: boom\n"
+        "12-25 03:52:50.125  4321  4321 E AndroidRuntime: \tat com.selfcarehero.nativeapp.MainActivity.onCreate(MainActivity.kt:10)"
+    )
     ime_anomalies = detect_step_anomalies(
         action=CandidateAction("enter_text", "Search", (40, 1800, 900, 1920), True),
         prior_nodes=nodes,
@@ -520,10 +559,46 @@ def _run_self_test() -> int:
         next_hash="b",
         screen_height=2400,
         ime_visible=True,
-        logcat_delta="FATAL EXCEPTION: main",
+        logcat_delta=app_crash_log,
     )
     assert "crash_or_anr_in_logcat" in ime_anomalies
     assert any(a.startswith("keyboard_obstructs_focused_input") for a in ime_anomalies)
+    unrelated_crash_log = (
+        "12-25 03:52:50.123  1111  1111 E AndroidRuntime: FATAL EXCEPTION: main\n"
+        "12-25 03:52:50.123  1111  1111 E AndroidRuntime: Process: com.google.android.gms, PID: 1111\n"
+        "12-25 03:52:50.124  1111  1111 E AndroidRuntime: java.lang.SecurityException: nope\n"
+        "12-25 03:52:50.125  1111  1111 E AndroidRuntime: \tat com.google.android.gms.internal.Foo(Foo.java:1)"
+    )
+    unrelated = detect_step_anomalies(
+        action=CandidateAction("tap_tab", "Plan", (40, 2100, 260, 2250), True),
+        prior_nodes=nodes,
+        next_nodes=nodes,
+        prior_hash="a",
+        next_hash="b",
+        screen_height=2400,
+        logcat_delta=unrelated_crash_log,
+    )
+    assert "crash_or_anr_in_logcat" not in unrelated, unrelated
+    unrelated_anr = detect_step_anomalies(
+        action=CandidateAction("tap_tab", "Plan", (40, 2100, 260, 2250), True),
+        prior_nodes=nodes,
+        next_nodes=nodes,
+        prior_hash="a",
+        next_hash="b",
+        screen_height=2400,
+        logcat_delta="12-25 03:52:50.123  1111  1111 E ActivityManager: ANR in com.google.android.apps.fitness",
+    )
+    assert "crash_or_anr_in_logcat" not in unrelated_anr, unrelated_anr
+    app_anr = detect_step_anomalies(
+        action=CandidateAction("tap_tab", "Plan", (40, 2100, 260, 2250), True),
+        prior_nodes=nodes,
+        next_nodes=nodes,
+        prior_hash="a",
+        next_hash="b",
+        screen_height=2400,
+        logcat_delta="12-25 03:52:50.123  1111  1111 E ActivityManager: ANR in io.github.mobinis.cairn (io.github.mobinis.cairn/.MainActivity)",
+    )
+    assert "crash_or_anr_in_logcat" in app_anr, app_anr
 
     # Malformed / truncated / stdout-wrapped UIAutomator XML resilience
     assert parse_ui_tree("ERROR: null root node returned by UiTestAutomationBridge") == []

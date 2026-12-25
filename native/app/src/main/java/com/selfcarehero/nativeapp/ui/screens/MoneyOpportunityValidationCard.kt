@@ -43,6 +43,9 @@ import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 
 /**
  * Focused opportunity validation detail card for the selected venture only.
@@ -330,8 +333,18 @@ internal fun MoneyOpportunityValidationCard(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = evIsExperiment, onCheckedChange = { evIsExperiment = it })
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(
+                        value = evIsExperiment,
+                        role = Role.Checkbox,
+                        onValueChange = { evIsExperiment = it }
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(checked = evIsExperiment, onCheckedChange = null)
                 Text(
                     "Tracks a real-world experiment",
                     style = MaterialTheme.typography.bodySmall,

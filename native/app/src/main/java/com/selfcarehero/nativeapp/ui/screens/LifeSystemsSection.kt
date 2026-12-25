@@ -74,6 +74,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import androidx.compose.foundation.selection.toggleable
 
 private val LIFE_SYSTEM_PAUSE_REASONS = listOf(
     Triple("rest", "Rest & Recovery", "Intentional rest without guilt"),
@@ -2061,16 +2062,18 @@ fun LifeSystemComposerDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .clickable(role = Role.Checkbox) {
-                                selectedPracticeIds = if (checked) selectedPracticeIds - node.id else selectedPracticeIds + node.id
-                            },
+                            .toggleable(
+                                value = checked,
+                                role = Role.Checkbox,
+                                onValueChange = { isChecked ->
+                                    selectedPracticeIds = if (isChecked) selectedPracticeIds - node.id else selectedPracticeIds + node.id
+                                }
+                            ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
                             checked = checked,
-                            onCheckedChange = {
-                                selectedPracticeIds = if (checked) selectedPracticeIds - node.id else selectedPracticeIds + node.id
-                            },
+                            onCheckedChange = null,
                             colors = CheckboxDefaults.colors(
                                 checkedColor = style.ember,
                                 checkmarkColor = style.onEmber,
@@ -2102,16 +2105,18 @@ fun LifeSystemComposerDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
-                                .clickable(role = Role.Checkbox) {
-                                    selectedReminderIds = if (checked) selectedReminderIds - rid else selectedReminderIds + rid
-                                },
+                                .toggleable(
+                                    value = checked,
+                                    role = Role.Checkbox,
+                                    onValueChange = { isChecked ->
+                                        selectedReminderIds = if (isChecked) selectedReminderIds - rid else selectedReminderIds + rid
+                                    }
+                                ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(
                                 checked = checked,
-                                onCheckedChange = {
-                                    selectedReminderIds = if (checked) selectedReminderIds - rid else selectedReminderIds + rid
-                                },
+                                onCheckedChange = null,
                                 colors = CheckboxDefaults.colors(
                                     checkedColor = style.ember,
                                     checkmarkColor = style.onEmber,
@@ -2152,14 +2157,18 @@ fun LifeSystemComposerDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
-                                    .clickable(role = Role.Checkbox) {
-                                        selectedGoalIds = if (checked) selectedGoalIds - gid else selectedGoalIds + gid
-                                    },
+                                    .toggleable(
+                                        value = checked,
+                                        role = Role.Checkbox,
+                                        onValueChange = { isChecked ->
+                                            selectedGoalIds = if (isChecked) selectedGoalIds - gid else selectedGoalIds + gid
+                                        }
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(
                                     checked = checked,
-                                    onCheckedChange = { selectedGoalIds = if (checked) selectedGoalIds - gid else selectedGoalIds + gid },
+                                    onCheckedChange = null,
                                     colors = CheckboxDefaults.colors(checkedColor = style.ember, checkmarkColor = style.onEmber, uncheckedColor = style.text3)
                                 )
                                 Text(gTitle, style = MaterialTheme.typography.bodySmall, color = style.text, modifier = Modifier.weight(1f))
@@ -2174,14 +2183,18 @@ fun LifeSystemComposerDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
-                                    .clickable(role = Role.Checkbox) {
-                                        selectedRoutineIds = if (checked) selectedRoutineIds - rt.id else selectedRoutineIds + rt.id
-                                    },
+                                    .toggleable(
+                                        value = checked,
+                                        role = Role.Checkbox,
+                                        onValueChange = { isChecked ->
+                                            selectedRoutineIds = if (isChecked) selectedRoutineIds - rt.id else selectedRoutineIds + rt.id
+                                        }
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(
                                     checked = checked,
-                                    onCheckedChange = { selectedRoutineIds = if (checked) selectedRoutineIds - rt.id else selectedRoutineIds + rt.id },
+                                    onCheckedChange = null,
                                     colors = CheckboxDefaults.colors(checkedColor = style.ember, checkmarkColor = style.onEmber, uncheckedColor = style.text3)
                                 )
                                 Text("${rt.icon} ${rt.name}", style = MaterialTheme.typography.bodySmall, color = style.text, modifier = Modifier.weight(1f))
@@ -2197,14 +2210,18 @@ fun LifeSystemComposerDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
-                                    .clickable(role = Role.Checkbox) {
-                                        selectedBlockIds = if (checked) selectedBlockIds - tb.id else selectedBlockIds + tb.id
-                                    },
+                                    .toggleable(
+                                        value = checked,
+                                        role = Role.Checkbox,
+                                        onValueChange = { isChecked ->
+                                            selectedBlockIds = if (isChecked) selectedBlockIds - tb.id else selectedBlockIds + tb.id
+                                        }
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(
                                     checked = checked,
-                                    onCheckedChange = { selectedBlockIds = if (checked) selectedBlockIds - tb.id else selectedBlockIds + tb.id },
+                                    onCheckedChange = null,
                                     colors = CheckboxDefaults.colors(checkedColor = style.ember, checkmarkColor = style.onEmber, uncheckedColor = style.text3)
                                 )
                                 Text("${tb.scheduledTime.ifBlank { tb.date }} ${tb.title}", style = MaterialTheme.typography.bodySmall, color = style.text, modifier = Modifier.weight(1f))
@@ -2418,14 +2435,14 @@ private fun LifeSystemDetailDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
-                                .clickable(role = Role.Checkbox) { onTogglePractice(p.id) },
+                                .toggleable(value = done, role = Role.Checkbox, onValueChange = { onTogglePractice(p.id) }),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("${p.e} ${p.n}", style = MaterialTheme.typography.bodySmall, color = style.text, modifier = Modifier.weight(1f))
                             Checkbox(
                                 checked = done,
-                                onCheckedChange = { onTogglePractice(p.id) },
+                                onCheckedChange = null,
                                 colors = CheckboxDefaults.colors(checkedColor = style.ember, checkmarkColor = style.onEmber, uncheckedColor = style.text3)
                             )
                         }

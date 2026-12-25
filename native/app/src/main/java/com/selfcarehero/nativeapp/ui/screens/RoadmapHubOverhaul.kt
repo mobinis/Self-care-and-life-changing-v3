@@ -84,6 +84,7 @@ import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.resolveTagChipColors
 import java.time.YearMonth
 import kotlin.math.roundToInt
+import androidx.compose.foundation.selection.toggleable
 
 private val PRESET_TAG_HEX_COLORS = listOf(
     "#E4572E" to "Ember",
@@ -1017,7 +1018,11 @@ private fun RoadmapStepTimelineCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
-                                    .clickable { onToggleStep(sub.id) },
+                                    .toggleable(
+                                        value = sub.isCompleted,
+                                        role = Role.Checkbox,
+                                        onValueChange = { onToggleStep(sub.id) }
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -1027,7 +1032,7 @@ private fun RoadmapStepTimelineCard(
                                 ) {
                                     Checkbox(
                                         checked = sub.isCompleted,
-                                        onCheckedChange = { onToggleStep(sub.id) },
+                                        onCheckedChange = null,
                                         colors = CheckboxDefaults.colors(
                                             checkedColor = style.primary,
                                             checkmarkColor = style.onPrimary,
@@ -1178,10 +1183,10 @@ private fun RoadmapTimelineCalendarCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
-                                modifier = Modifier.weight(1f).clickable { onToggleStep(st.id) },
+                                modifier = Modifier.weight(1f).toggleable(value = st.isCompleted, role = Role.Checkbox, onValueChange = { onToggleStep(st.id) }),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Checkbox(checked = st.isCompleted, onCheckedChange = { onToggleStep(st.id) })
+                                Checkbox(checked = st.isCompleted, onCheckedChange = null)
                                 Text(
                                     st.title,
                                     style = MaterialTheme.typography.bodySmall,
@@ -1999,10 +2004,10 @@ internal fun ScheduleEntityBlockDialog(
                     }
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { withReminder = !withReminder },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = withReminder, role = Role.Checkbox, onValueChange = { withReminder = it }),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Checkbox(checked = withReminder, onCheckedChange = { withReminder = it })
+                    Checkbox(checked = withReminder, onCheckedChange = null)
                     Text("Also create a reminder at $time", style = MaterialTheme.typography.bodySmall, color = style.text)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

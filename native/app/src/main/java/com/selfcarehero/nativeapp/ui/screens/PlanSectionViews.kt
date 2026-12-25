@@ -1127,35 +1127,43 @@ private fun CompactTaskRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(role = Role.Checkbox, onClick = onToggle),
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Icon(
-            imageVector = if (done) CairnIcons.CheckCircle2 else CairnIcons.Target,
-            contentDescription = if (done) "Completed ${task.title}" else "Mark ${task.title} complete",
-            tint = if (done) style.ok else style.text3,
-            modifier = Modifier.size(20.dp)
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = task.title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (done) style.text3 else style.text,
-                textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Checkbox, onClick = onToggle),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = if (done) CairnIcons.CheckCircle2 else CairnIcons.Target,
+                contentDescription = if (done) "Completed ${task.title}" else "Mark ${task.title} complete",
+                tint = if (done) style.ok else style.text3,
+                modifier = Modifier.size(20.dp)
             )
-            Text(
-                text = buildString {
-                    append(task.priority.replaceFirstChar { it.uppercase() })
-                    task.scheduledDate?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
-                    append(" · ${task.estimatedDurationMinutes}m")
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = style.text3
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (done) style.text3 else style.text,
+                    textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = buildString {
+                        append(task.priority.replaceFirstChar { it.uppercase() })
+                        task.scheduledDate?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
+                        append(" · ${task.estimatedDurationMinutes}m")
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text3
+                )
+            }
         }
         if (onSchedule != null && !done && task.timeBlockId.isNullOrBlank()) {
             IconButton(onClick = onSchedule, modifier = Modifier.size(48.dp)) {

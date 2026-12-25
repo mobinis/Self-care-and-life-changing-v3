@@ -67,6 +67,8 @@ import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 
 private data class ContactScheduleTarget(
     val contact: RelationshipContact
@@ -452,12 +454,19 @@ internal fun DigitalWellbeingFullHubSection(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { doomscrollRisk = !doomscrollRisk },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = doomscrollRisk,
+                                role = Role.Checkbox,
+                                onValueChange = { doomscrollRisk = it }
+                            ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
                             checked = doomscrollRisk,
-                            onCheckedChange = { doomscrollRisk = it },
+                            onCheckedChange = null,
                             colors = CheckboxDefaults.colors(checkedColor = style.ember)
                         )
                         Text("Flag as high doomscroll risk", style = MaterialTheme.typography.bodySmall, color = style.text)

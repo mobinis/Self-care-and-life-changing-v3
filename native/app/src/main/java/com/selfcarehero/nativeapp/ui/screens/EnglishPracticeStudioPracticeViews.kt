@@ -80,6 +80,7 @@ import com.selfcarehero.nativeapp.ui.setEnglishSpeechRate
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.selection.toggleable
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -441,10 +442,14 @@ internal fun EnglishSpeakingStudioContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(style.smallCorner))
-                    .clickable(role = Role.Checkbox) { flagDifficult = !flagDifficult }
+                    .toggleable(
+                        value = flagDifficult,
+                        role = Role.Checkbox,
+                        onValueChange = { flagDifficult = it }
+                    )
                     .padding(vertical = 4.dp)
             ) {
-                Checkbox(checked = flagDifficult, onCheckedChange = { flagDifficult = it })
+                Checkbox(checked = flagDifficult, onCheckedChange = null)
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = "Mark tricky for spaced review later",

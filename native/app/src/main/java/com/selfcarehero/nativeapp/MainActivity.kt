@@ -677,6 +677,15 @@ internal fun SanctuaryAppRoot(
             }
         }
 
+        val showFloatingQuickAdd = !fieldbookOpen &&
+            !englishStudioOpen &&
+            !learningEcosystemOpen &&
+            !moneyPillarOpen &&
+            currentRoute !in setOf(
+                SanctuaryRoute.TIME_BLOCK,
+                SanctuaryRoute.PLUGIN_EDITOR,
+                SanctuaryRoute.PLUGIN_DETAIL
+            )
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
@@ -715,15 +724,6 @@ internal fun SanctuaryAppRoot(
                 )
             },
             floatingActionButton = {
-                val showFloatingQuickAdd = !fieldbookOpen &&
-                    !englishStudioOpen &&
-                    !learningEcosystemOpen &&
-                    !moneyPillarOpen &&
-                    currentRoute !in setOf(
-                        SanctuaryRoute.TIME_BLOCK,
-                        SanctuaryRoute.PLUGIN_EDITOR,
-                        SanctuaryRoute.PLUGIN_DETAIL
-                    )
                 if (showFloatingQuickAdd) {
                     SanctuaryQuickAddFab(
                         onClick = { viewModel.setActionSheetOpen(true) }
@@ -736,7 +736,10 @@ internal fun SanctuaryAppRoot(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
-                    .imePadding(),
+                    .imePadding()
+                    // Reserve FAB footprint (56dp + 16dp Scaffold margin) so scrollable
+                    // rows never sit underneath the Quick Add button where taps collide.
+                    .padding(bottom = if (showFloatingQuickAdd) 72.dp else 0.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
                 NavHost(
