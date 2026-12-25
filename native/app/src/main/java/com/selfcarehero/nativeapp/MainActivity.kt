@@ -682,16 +682,22 @@ internal fun SanctuaryAppRoot(
             }
         }
 
-        val showFloatingQuickAdd = selectedGrowthHub == null &&
+        // The Quick Add FAB is hidden on routes that render their own bottom action
+        // rows (Time Blocking, plugin editor/detail) and on the Growth route,
+        // which always renders an active growth-hub detail body where the FAB
+        // would overlap content. Hub selection itself is not a hiding condition:
+        // selectedGrowthHub defaults to GrowthHub.DOMAINS, so keying on it
+        // would hide the FAB on every route.
+        val showFloatingQuickAdd = currentRoute !in setOf(
+            SanctuaryRoute.TIME_BLOCK,
+            SanctuaryRoute.PLUGIN_EDITOR,
+            SanctuaryRoute.PLUGIN_DETAIL,
+            SanctuaryRoute.GROWTH
+        ) &&
             !fieldbookOpen &&
             !englishStudioOpen &&
             !learningEcosystemOpen &&
-            !moneyPillarOpen &&
-            currentRoute !in setOf(
-                SanctuaryRoute.TIME_BLOCK,
-                SanctuaryRoute.PLUGIN_EDITOR,
-                SanctuaryRoute.PLUGIN_DETAIL
-            )
+            !moneyPillarOpen
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,

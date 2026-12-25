@@ -84,7 +84,8 @@ val hasReleaseSigning = missingReleaseSigningFields.isEmpty()
 
 // Resolve Robolectric's pre-instrumented android-all JARs through Gradle so parallel
 // unit test forks never race downloading 151 MB from Maven Central outside Gradle's cache.
-// Keep in sync with any @Config(sdk = [...]) annotations under app/src/test/.
+// Keep in sync with the sdk pinned by native/app/src/test/resources/robolectric.properties
+// and any @Config(sdk = [...]) annotations under app/src/test/.
 val robolectricSdk = configurations.create("robolectricSdk") {
     isCanBeConsumed = false
     isCanBeResolved = true
