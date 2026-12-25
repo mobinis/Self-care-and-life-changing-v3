@@ -1147,59 +1147,56 @@ fun PluginDeclarativeRenderer(
                     modifier = Modifier.padding(12.dp)
                 )
             }
-            return@Column
-        }
-
-        if (renderResult.availableRoutes.size > 1) {
-            CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Hub Screens (${renderResult.activeRouteId})",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = style.text,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    if (renderResult.routeStack.isNotEmpty()) {
-                        CairnSecondaryButton(onClick = onNavigateBack) {
-                            Icon(CairnIcons.ChevronLeft, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Back (${renderResult.routeStack.last()})")
+        } else {
+            if (renderResult.availableRoutes.size > 1) {
+                CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Hub Screens (${renderResult.activeRouteId})",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = style.text,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        if (renderResult.routeStack.isNotEmpty()) {
+                            CairnSecondaryButton(onClick = onNavigateBack) {
+                                Icon(CairnIcons.ChevronLeft, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Back (${renderResult.routeStack.last()})")
+                            }
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        renderResult.availableRoutes.forEach { route ->
+                            val isActive = route.routeId == renderResult.activeRouteId
+                            CairnSelectChip(
+                                label = route.title,
+                                selected = isActive,
+                                onClick = { onNavigatePluginRoute(route.routeId, emptyMap()) },
+                                isEmberHighlight = true,
+                                modifier = Modifier.semantics {
+                                    contentDescription = "Open ${route.title} screen"
+                                }
+                            )
                         }
                     }
                 }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    renderResult.availableRoutes.forEach { route ->
-                        val isActive = route.routeId == renderResult.activeRouteId
-                        CairnSelectChip(
-                            label = route.title,
-                            selected = isActive,
-                            onClick = { onNavigatePluginRoute(route.routeId, emptyMap()) },
-                            isEmberHighlight = true,
-                            modifier = Modifier.semantics {
-                                contentDescription = "Open ${route.title} screen"
-                            }
-                        )
-                    }
-                }
             }
-        }
 
-        if (renderResult.visibleNodes.isEmpty()) {
-            Text(
-                text = "No visible plugin blocks for current screen.",
-                style = MaterialTheme.typography.bodySmall,
-                color = style.text2
-            )
-            return@Column
-        }
+            if (renderResult.visibleNodes.isEmpty()) {
+                Text(
+                    text = "No visible plugin blocks for current screen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+            } else {
 
         pendingDeleteRecord?.let { (delNodeId, recId, summary) ->
             Surface(
@@ -1861,8 +1858,10 @@ fun PluginDeclarativeRenderer(
             }
         }
 
-        rootRendered.forEach { rendered ->
-            RenderNodeCard(rendered)
+                rootRendered.forEach { rendered ->
+                    RenderNodeCard(rendered)
+                }
+            }
         }
     }
 }

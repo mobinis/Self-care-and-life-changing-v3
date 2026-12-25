@@ -41,7 +41,9 @@ fun ScreenSecurityEffect(secure: Boolean = true) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         onDispose {
-            if (window != null && secure && !hadSecureBefore) {
+            val hostActivity = context.findActivity()
+            val canClear = hostActivity == null || (!hostActivity.isDestroyed && !hostActivity.isFinishing)
+            if (window != null && secure && !hadSecureBefore && canClear) {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
         }

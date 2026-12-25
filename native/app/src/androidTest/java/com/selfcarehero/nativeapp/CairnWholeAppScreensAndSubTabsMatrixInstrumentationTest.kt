@@ -79,6 +79,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 composeRule.waitForIdle()
                 CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = 10_000L)
                 composeRule.waitUntilAtLeastOneExists(hasText(expectedMeta.title), timeoutMillis = 10_000L)
+                composeRule.waitForIdle()
             }
         }
     }
@@ -100,6 +101,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 composeRule.waitForIdle()
                 CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = 10_000L)
                 composeRule.waitUntilAtLeastOneExists(hasText(expectedMeta.title), timeoutMillis = 10_000L)
+                composeRule.waitForIdle()
             }
         }
     }
@@ -115,6 +117,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 CairnUiTestDriver.requireClickTab(composeRule, "Now")
             }
             assertTrue(composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isNotEmpty())
+            composeRule.waitForIdle()
         }
     }
 
@@ -159,6 +162,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             scenario.recreate()
             composeRule.waitForIdle()
             assertTrue(composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isNotEmpty())
+            composeRule.waitForIdle()
         }
     }
 
@@ -209,6 +213,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             CairnUiTestDriver.requireClickContentDesc(composeRule, "Close hour details")
             composeRule.waitUntilDoesNotExist(hasContentDescription("Close hour details"), timeoutMillis = 5_000L)
             assertTrue(composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isNotEmpty())
+            composeRule.waitForIdle()
         }
     }
 
@@ -229,6 +234,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                     CairnUiTestDriver.requireClickText(composeRule, "All 14 areas")
                 }
             }
+            composeRule.waitForIdle()
         }
     }
 
@@ -241,6 +247,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             listOf("All", "Courses", "Books", "Videos", "Queue", "Notes").forEach { tab ->
                 CairnUiTestDriver.requireClickTab(composeRule, tab, substring = true)
             }
+            composeRule.waitForIdle()
         }
 
         ActivityScenario.launch<MainActivity>(
@@ -250,6 +257,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             listOf("Muscle Map", "Fuel & Nutrition", "Weekly Split", "Routines", "Exercises", "History").forEach { tab ->
                 CairnUiTestDriver.requireClickTab(composeRule, tab, substring = true)
             }
+            composeRule.waitForIdle()
         }
     }
 
@@ -268,6 +276,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             scenario.recreate()
             composeRule.waitForIdle()
             assertTrue(composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isNotEmpty())
+            composeRule.waitForIdle()
         }
     }
 
@@ -296,6 +305,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             listOf("All Insights", "Wellness & Fuel", "Habits & Mood", "Targets & Growth").forEach { sub ->
                 CairnUiTestDriver.requireClickTab(composeRule, sub)
             }
+            composeRule.waitForIdle()
         }
     }
 
@@ -312,6 +322,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             listOf("Clenched Jaw", "Racing Thoughts", "Work Stress", "Screen Trigger").forEach { chip ->
                 CairnUiTestDriver.requireClickText(composeRule, chip)
             }
+            composeRule.waitForIdle()
         }
     }
 
@@ -334,6 +345,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             scenario.recreate()
             composeRule.waitForIdle()
             assertTrue(composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isNotEmpty())
+            composeRule.waitForIdle()
         }
     }
 
@@ -353,6 +365,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             scenario.recreate()
             composeRule.waitForIdle()
             assertTrue(composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isNotEmpty())
+            composeRule.waitForIdle()
         }
     }
 
@@ -370,6 +383,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             listOf("Backup & Export", "Safe Restore", "Encrypted Vault", "PIN & Biometrics", "Data Hygiene").forEach { sub ->
                 CairnUiTestDriver.requireClickTab(composeRule, sub)
             }
+            composeRule.waitForIdle()
         }
     }
 
@@ -426,6 +440,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 6_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Low-Energy On")
             CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
+            composeRule.waitForIdle()
         }
     }
 
@@ -635,6 +650,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 expectedHash = hash,
                 entryTrace = postRecreateTrace
             )
+            composeRule.waitForIdle()
         }
 
         // Fresh Activity launch with app-launch lock enabled must require authentication again
@@ -644,6 +660,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 "Protected Home chrome must be inaccessible on fresh launch with app-launch lock enabled",
                 composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isEmpty()
             )
+            composeRule.waitForIdle()
         }
     }
 
@@ -718,6 +735,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
                 CairnUiTestDriver.requireClickContentDesc(composeRule, "Today")
                 CairnUiTestDriver.assertOnHomeToday(composeRule, "Quick Actions tile '$label'")
+                composeRule.waitForIdle()
             }
         }
     }
@@ -732,6 +750,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             composeRule.waitUntilAtLeastOneExists(hasContentDescription("Close quick add"), timeoutMillis = 6_000L)
             composeRule.onNodeWithContentDescription("Close quick add").performClick()
             composeRule.waitUntilDoesNotExist(hasContentDescription("Close quick add"), timeoutMillis = 5_000L)
+            composeRule.waitForIdle()
         }
     }
 
@@ -744,6 +763,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             CairnUiTestDriver.requireTextVisible(composeRule, "Fieldbook", timeoutMs = 12_000L)
             CairnUiTestDriver.requireTextVisible(composeRule, "Things I Learned", timeoutMs = 8_000L)
             CairnUiTestDriver.requireTextVisible(composeRule, "Mind Map", timeoutMs = 8_000L)
+            composeRule.waitForIdle()
         }
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.YOU.route)
@@ -752,6 +772,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             CairnUiTestDriver.requireTextVisible(composeRule, "Reflect & Journal", timeoutMs = 12_000L)
             CairnUiTestDriver.requireTextVisible(composeRule, "Life Atlas", timeoutMs = 8_000L)
             CairnUiTestDriver.requireTextVisible(composeRule, "Plugins & Builder", timeoutMs = 8_000L)
+            composeRule.waitForIdle()
         }
     }
 
@@ -764,6 +785,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             listOf("Templates", "Triggers", "Permissions", "Installed").forEach { tab ->
                 CairnUiTestDriver.requireClickTab(composeRule, tab, substring = true)
             }
+            composeRule.waitForIdle()
         }
 
         ActivityScenario.launch<MainActivity>(
@@ -783,6 +805,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             }
             CairnUiTestDriver.requireClickText(composeRule, "Plugins Hub")
             CairnUiTestDriver.requireTextVisible(composeRule, "Plugins & Builder", timeoutMs = 8_000L)
+            composeRule.waitForIdle()
         }
     }
 }

@@ -420,6 +420,10 @@ internal fun SanctuaryAppRoot(
             growthHub: GrowthHub? = null,
             recordHistory: Boolean = true
         ): Boolean {
+            val hostActivity = hostContext.findActivity()
+            if (hostActivity != null && (hostActivity.isDestroyed || hostActivity.isFinishing)) {
+                return false
+            }
             showReportProblem = false
             viewModel.dismissAllTransientOverlays()
             val effectiveHub = growthHub ?: if (route == SanctuaryRoute.GROWTH) selectedGrowthHub else null
@@ -609,6 +613,8 @@ internal fun SanctuaryAppRoot(
 
         LaunchedEffect(pendingRoute, pendingHub, pendingRouteNonce, requiresAppLaunchPin, isStateLoading, isNavGraphReady) {
             if (!requiresAppLaunchPin && isNavGraphReady && !pendingRoute.isNullOrBlank()) {
+                val activeBeforeWait = hostContext.findActivity()?.let { !it.isDestroyed && !it.isFinishing } ?: true
+                if (!activeBeforeWait) return@LaunchedEffect
                 if (pendingRoute.startsWith("plugin://")) {
                     if (isStateLoading) return@LaunchedEffect
                     if (viewModel.handlePluginV2DeepLink(pendingRoute)) {
@@ -628,6 +634,8 @@ internal fun SanctuaryAppRoot(
                         GrowthHub.entries.firstOrNull { it.id == hubId }
                     }
                     withFrameNanos { }
+                    val activeAfterWait = hostContext.findActivity()?.let { !it.isDestroyed && !it.isFinishing } ?: true
+                    if (!activeAfterWait) return@LaunchedEffect
                     if (!navigateTo(targetRoute, targetHub)) return@LaunchedEffect
                 }
                 onConsumePendingRoute()
@@ -642,6 +650,8 @@ internal fun SanctuaryAppRoot(
                     if (navigateTo(routeEnum)) {
                         withFrameNanos { }
                         withFrameNanos { }
+                        val activeAfterWait = hostContext.findActivity()?.let { !it.isDestroyed && !it.isFinishing } ?: true
+                        if (!activeAfterWait) return@LaunchedEffect
                         viewModel.confirmScreenTourRouteRendered(targetRoute)
                     }
                 }
@@ -651,6 +661,8 @@ internal fun SanctuaryAppRoot(
         LaunchedEffect(isNavGraphReady) {
             if (!isNavGraphReady) return@LaunchedEffect
             viewModel.agentHostEffects.collect { effect ->
+                val activeHost = hostContext.findActivity()?.let { !it.isDestroyed && !it.isFinishing } ?: true
+                if (!activeHost) return@collect
                 when (effect) {
                     is AgentHostEffect.Navigate -> {
                         val destRoute = SanctuaryRoute.entries.firstOrNull { it.route == effect.routeId } ?: SanctuaryRoute.TODAY

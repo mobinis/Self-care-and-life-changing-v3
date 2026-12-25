@@ -928,7 +928,10 @@ def _run_self_test() -> int:
     finally:
         subprocess.run = real_run  # type: ignore[assignment]
 
-    print("[self-test] PASS: run-android-instrumentation-fast.py (8/8 checks passed)")
+    # 9. Default shuffle chunk size isolates each shuffled class into a clean process
+    assert parse_args([]).shuffle_chunk_size == 1
+
+    print("[self-test] PASS: run-android-instrumentation-fast.py (9/9 checks passed)")
     return 0
 
 
@@ -944,7 +947,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--shard-index", type=int, default=None)
     ap.add_argument("--class-filter", default=None)
     ap.add_argument("--shuffle-seed", type=int, default=None, help="Deterministically shuffle discovered test class execution order.")
-    ap.add_argument("--shuffle-chunk-size", type=int, default=6)
+    ap.add_argument("--shuffle-chunk-size", type=int, default=1)
     ap.add_argument("--timeout-seconds", type=int, default=900)
     ap.add_argument(
         "--per-test-timeout-ms",

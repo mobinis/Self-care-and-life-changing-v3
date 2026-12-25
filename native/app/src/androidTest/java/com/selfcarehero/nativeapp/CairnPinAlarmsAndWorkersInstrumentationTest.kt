@@ -2,12 +2,15 @@ package com.selfcarehero.nativeapp
 
 import android.content.Context
 import android.content.Intent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.ListenableWorker
@@ -45,7 +48,7 @@ import java.util.concurrent.atomic.AtomicInteger
 @RunWith(AndroidJUnit4::class)
 class CairnPinAlarmsAndWorkersInstrumentationTest {
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createEmptyComposeRule()
 
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -66,61 +69,66 @@ class CairnPinAlarmsAndWorkersInstrumentationTest {
         var unlocked = false
         val attemptsRecorded = AtomicInteger(0)
         val lockoutStateHolder = mutableStateOf(PinLockoutState())
-        composeRule.setContent {
-            SelfCareHeroNativeTheme(isDarkMode = false) {
-                PinLockGateScreen(
-                    title = "Cairn QA Lock",
-                    storedHash = hash,
-                    lockoutState = lockoutStateHolder.value,
-                    onAttemptPin = { attempt ->
-                        val ok = PinSecurity.verifyPin(attempt, hash)
-                        if (ok) {
-                            settings.resetPinAttempts()
-                            lockoutStateHolder.value = PinAttemptLimiter.recordSuccess()
-                            true
-                        } else {
-                            val next = settings.recordPinFailure()
-                            lockoutStateHolder.value = next
-                            attemptsRecorded.incrementAndGet()
-                            false
-                        }
-                    },
-                    onUnlocked = { unlocked = true }
-                )
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContent {
+                    SelfCareHeroNativeTheme(isDarkMode = false) {
+                        PinLockGateScreen(
+                            title = "Cairn QA Lock",
+                            storedHash = hash,
+                            lockoutState = lockoutStateHolder.value,
+                            onAttemptPin = { attempt ->
+                                val ok = PinSecurity.verifyPin(attempt, hash)
+                                if (ok) {
+                                    settings.resetPinAttempts()
+                                    lockoutStateHolder.value = PinAttemptLimiter.recordSuccess()
+                                    true
+                                } else {
+                                    val next = settings.recordPinFailure()
+                                    lockoutStateHolder.value = next
+                                    attemptsRecorded.incrementAndGet()
+                                    false
+                                }
+                            },
+                            onUnlocked = { unlocked = true }
+                        )
+                    }
+                }
             }
-        }
 
-        // Trigger threshold failures (4 free + 5th locks for 30s) via real keypad taps
-        repeat(5) { idx ->
-            repeat(4) { composeRule.onNodeWithText("0").performClick() }
-            composeRule.waitUntil(timeoutMillis = 5_000L) { attemptsRecorded.get() >= idx + 1 }
-            if (idx < 4) {
-                // Wait for PinLockGateScreen's 750ms error reset to restore default subtitle before next entry
-                composeRule.waitUntilAtLeastOneExists(
-                    hasText("Enter your 4-digit PIN to unlock"),
-                    timeoutMillis = 4_000L
-                )
+            // Trigger threshold failures (4 free + 5th locks for 30s) via real keypad taps
+            repeat(5) { idx ->
+                repeat(4) { composeRule.onNodeWithText("0").performClick() }
+                composeRule.waitUntil(timeoutMillis = 5_000L) { attemptsRecorded.get() >= idx + 1 }
+                if (idx < 4) {
+                    // Wait for PinLockGateScreen's 750ms error reset to restore default subtitle before next entry
+                    composeRule.waitUntilAtLeastOneExists(
+                        hasText("Enter your 4-digit PIN to unlock"),
+                        timeoutMillis = 4_000L
+                    )
+                }
             }
-        }
-        assertTrue("Expected rate-limiter lockout after 5th wrong PIN", PinAttemptLimiter.isLockedOut(lockoutStateHolder.value))
-        composeRule.waitUntilAtLeastOneExists(
-            hasText("Too many incorrect attempts", substring = true),
-            timeoutMillis = 3_000L
-        )
-        assertFalse(unlocked)
+            assertTrue("Expected rate-limiter lockout after 5th wrong PIN", PinAttemptLimiter.isLockedOut(lockoutStateHolder.value))
+            composeRule.waitUntilAtLeastOneExists(
+                hasText("Too many incorrect attempts", substring = true),
+                timeoutMillis = 3_000L
+            )
+            assertFalse(unlocked)
 
-        // Reset lockout and wait until error state clears before tapping valid synthetic PIN
-        runBlocking { settings.resetPinAttempts() }
-        lockoutStateHolder.value = PinAttemptLimiter.recordSuccess()
-        composeRule.waitUntilAtLeastOneExists(
-            hasText("Enter your 4-digit PIN to unlock"),
-            timeoutMillis = 4_000L
-        )
-        listOf("7", "3", "1", "9").forEach { d ->
-            composeRule.onNodeWithText(d).performClick()
+            // Reset lockout and wait until error state clears before tapping valid synthetic PIN
+            runBlocking { settings.resetPinAttempts() }
+            lockoutStateHolder.value = PinAttemptLimiter.recordSuccess()
+            composeRule.waitUntilAtLeastOneExists(
+                hasText("Enter your 4-digit PIN to unlock"),
+                timeoutMillis = 4_000L
+            )
+            listOf("7", "3", "1", "9").forEach { d ->
+                composeRule.onNodeWithText(d).performClick()
+            }
+            composeRule.waitUntil(timeoutMillis = 6_000L) { unlocked }
+            assertTrue(unlocked)
+            composeRule.waitForIdle()
         }
-        composeRule.waitUntil(timeoutMillis = 6_000L) { unlocked }
-        assertTrue(unlocked)
     }
 
     @Test

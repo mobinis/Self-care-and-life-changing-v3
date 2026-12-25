@@ -59,6 +59,7 @@ class CairnEndToEndJourneysInstrumentationTest {
 
             composeRule.onNodeWithContentDescription("Today").performClick()
             CairnUiTestDriver.assertOnHomeToday(composeRule, "Primary tab cycle return to Today")
+            composeRule.waitForIdle()
         }
     }
 
@@ -79,6 +80,7 @@ class CairnEndToEndJourneysInstrumentationTest {
             composeRule.onNodeWithText("Settings & Controls").performScrollTo().performClick()
 
             composeRule.waitUntilAtLeastOneExists(hasText("Settings"), timeoutMillis = 8_000L)
+            composeRule.waitForIdle()
         }
     }
 
@@ -91,6 +93,7 @@ class CairnEndToEndJourneysInstrumentationTest {
 
             scenario.recreate()
             composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 10_000L)
+            composeRule.waitForIdle()
         }
 
         val persistedPrefs = runBlocking { SettingsDataStore(context).getSnapshot() }
@@ -101,6 +104,7 @@ class CairnEndToEndJourneysInstrumentationTest {
         }
         ActivityScenario.launch<MainActivity>(deepLinkIntent).use {
             composeRule.waitUntilAtLeastOneExists(hasText("Plugins & Builder"), timeoutMillis = 10_000L)
+            composeRule.waitForIdle()
         }
     }
 
@@ -115,6 +119,7 @@ class CairnEndToEndJourneysInstrumentationTest {
             ).use {
                 com.selfcarehero.nativeapp.testutil.CairnUiTestDriver.waitForHomeChrome(composeRule)
                 com.selfcarehero.nativeapp.testutil.CairnUiTestDriver.requireVerifyContract(composeRule, contract)
+                composeRule.waitForIdle()
             }
         }
 
@@ -133,6 +138,7 @@ class CairnEndToEndJourneysInstrumentationTest {
             ActivityScenario.launch<MainActivity>(intent).use {
                 CairnUiTestDriver.waitForHomeChrome(composeRule)
                 CairnUiTestDriver.assertOnHomeToday(composeRule, "Adversarial payload '$payload'")
+                composeRule.waitForIdle()
             }
         }
     }
@@ -166,10 +172,12 @@ class CairnEndToEndJourneysInstrumentationTest {
             composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Dark Mode"), timeoutMillis = 12_000L)
             composeRule.onNodeWithContentDescription("Switch to Dark Mode").performClick()
             composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 6_000L)
+            composeRule.waitForIdle()
         }
 
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 12_000L)
+            composeRule.waitForIdle()
         }
 
         val reloadedState = kotlinx.coroutines.runBlocking { repo.getCurrentAppStateSync() }
