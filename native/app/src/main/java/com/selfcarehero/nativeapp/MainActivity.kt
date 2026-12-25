@@ -682,7 +682,8 @@ internal fun SanctuaryAppRoot(
             }
         }
 
-        val showFloatingQuickAdd = !fieldbookOpen &&
+        val showFloatingQuickAdd = selectedGrowthHub == null &&
+            !fieldbookOpen &&
             !englishStudioOpen &&
             !learningEcosystemOpen &&
             !moneyPillarOpen &&
