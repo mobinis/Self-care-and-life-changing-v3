@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Self-Care Hero</title>
+<meta name="theme-color" content="#f4f6fa">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap" media="print" onload="this.media='all'">
+<style>
+:root{--bg:#f4f6fa;--sf:#fff;--ink:#222839;--mu:#747c93;--line:#e4e8f0;--ac:#3f9d86;--acs:#e3f3ee;--pip:#ffd7bd;--bl:#ffa99d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12151c;--sf:#1b1f2a;--ink:#e9ecf4;--mu:#8d95ab;--line:#2a3040;--ac:#62c7ac;--acs:#1f3a35;--pip:#f0c3a8;--bl:#e8877c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#12151c;--sf:#1b1f2a;--ink:#e9ecf4;--mu:#8d95ab;--line:#2a3040;--ac:#62c7ac;--acs:#1f3a35;--pip:#f0c3a8;--bl:#e8877c;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.45 Nunito,system-ui,sans-serif;padding-bottom:90px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+button,input,select,textarea{font-family:inherit}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background:var(--bg);display:flex;align-items:center;justify-content:space-between;max-width:560px;margin:0 auto;padding:12px 14px 4px}
+header b{font-size:17px;font-weight:800}
+main{max-width:560px;margin:0 auto;padding:0 14px}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:22px;padding:16px;margin:12px 0}
+.hero,.tip,.hr,.nh{display:flex;align-items:center}.hero{gap:14px}.tip{gap:10px}.hr{gap:10px;padding:8px 0;border-top:1px solid var(--line)}.nh{gap:6px}
+.pip{width:72px;height:72px;flex:none}
+h1{font-size:19px;margin:0;font-weight:800}h2{font-size:15px;margin:0 0 6px;font-weight:800}
+.mu,small{color:var(--mu)}small{display:block;font-size:12px}.s{font-size:12px}
+.grow{flex:1;min-width:0}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:10px 6px;text-align:center;font-size:13px;font-weight:700}
+.chip.on{background:var(--acs);border-color:var(--ac)}
+.chip i{display:block;height:4px;border-radius:4px;background:var(--line);margin-top:6px;position:relative;overflow:hidden}
+.chip i::after{content:"";position:absolute;inset:0;width:var(--w);background:var(--ac)}
+.e{font-size:20px;width:28px;text-align:center;flex:none}
+.tk{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:none;color:var(--ac);font-weight:800;font-size:16px;cursor:pointer;flex:none}
+.tk.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.sm{border:0;background:var(--acs);color:var(--ac);border-radius:10px;min-width:30px;height:30px;font-weight:800;font-size:13px;cursor:pointer;padding:0 8px;flex:none}
+.btn{width:100%;border:0;background:var(--ac);color:#fff;border-radius:14px;padding:12px;font-weight:800;font-size:14px;cursor:pointer;margin-top:8px}
+.btn.g{background:var(--acs);color:var(--ac)}.btn.d{background:none;color:#d4685c}
+input,select,textarea{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:14px;margin:4px 0}
+label{font-size:12px;color:var(--mu);font-weight:700}
+.bar{height:5px;border-radius:5px;background:var(--line);overflow:hidden;margin:4px 0 2px 34px}.bar i{display:block;height:100%;background:var(--ac)}
+.kids{margin-left:14px;padding-left:10px;border-left:2px solid var(--line)}
+.nd{margin-top:8px}.nd.lk{opacity:.55}
+.nm{flex:1;text-align:left;background:none;border:0;color:var(--ink);font-weight:800;font-size:14px;cursor:pointer;padding:4px 0}
+.lv{font-size:12px;color:var(--ac);font-weight:800}.sp{width:30px;flex:none}
+.pills{display:flex;gap:4px;margin:6px 0}.pills i{flex:1;height:6px;border-radius:6px;background:var(--line)}.pills i.on{background:var(--ac)}
+.mood{display:flex;gap:6px;margin:6px 0}.mood button{flex:1;font-size:22px;background:var(--bg);border:2px solid transparent;border-radius:14px;padding:6px;cursor:pointer}.mood .on{border-color:var(--ac);background:var(--acs)}
+.tag{display:inline-block;font-size:11px;background:var(--acs);color:var(--ac);border-radius:99px;padding:2px 8px;font-weight:700;margin:4px 4px 0 0}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--sf);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:20}
+nav button{flex:1;background:none;border:0;color:var(--mu);font-weight:700;font-size:11px;cursor:pointer;padding:4px}nav button span{display:block;font-size:20px}nav .on{color:var(--ac)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:700;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:30;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+dialog{border:1px solid var(--line);border-radius:22px;background:var(--sf);color:var(--ink);width:min(92vw,380px);padding:18px}dialog::backdrop{background:#0008}
+.seg{display:flex;gap:6px}.seg button{flex:1}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.ed{fill:none;stroke:var(--line);stroke-width:2}.nd2{cursor:pointer}.nd2 .bg{fill:var(--sf);stroke:var(--line);stroke-width:3}.nd2 .pr{fill:none;stroke:var(--ac);stroke-width:3;stroke-linecap:round}.nd2.dn .bg{fill:var(--acs)}.nd2.lk{opacity:.5}.nd2.lk .bg{stroke-dasharray:4 3}.nd2 text{fill:var(--ink)}.nd2 .lb{font-size:11px;font-weight:700}.nd2 .lv2{font-size:10px;fill:var(--mu)}.nd2:focus-visible{outline:2px solid var(--ac)}
+[hidden]{display:none!important}
+html{overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.emo{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 4px}.emo button{width:36px;height:36px;border:2px solid transparent;background:var(--bg);border-radius:12px;font-size:19px;cursor:pointer;padding:0}.emo .on{border-color:var(--ac);background:var(--acs)}
+#dmsg{position:sticky;bottom:0;margin-top:10px;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:12px;font-size:13px;font-weight:700;text-align:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<header><b>Self-care hero</b><button class="sm" onclick="sett()" aria-label="Settings">⚙︎</button></header>
+<main id="app"></main><nav id="nav"></nav><dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),dlg=$("#dlg");
+/* Dialogs: the phone's Back button closes the open dialog first */
+const openDlg=()=>{if(!dlg.open){try{history.pushState({dlg:1},"")}catch(e){}dlg.showModal()}};
+dlg.addEventListener("close",()=>{if(history.state&&history.state.dlg)try{history.back()}catch(e){}});
+addEventListener("popstate",()=>{if(dlg.open)dlg.close()});
+try{history.replaceState(null,"")}catch(e){}
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const L={en:{today:"Today",tree:"Skills",study:"Study",journal:"Journal",alerts:"Alerts",tip:"Do one small thing today. One counts.",safe:"Educational self-care only. Ask a clinician before strenuous exercise."},
+bn:{today:"আজ",tree:"স্কিল",study:"পড়াশোনা",journal:"জার্নাল",alerts:"অ্যালার্ট",tip:"আজ একটা ছোট কাজ করুন। একটাই যথেষ্ট।",safe:"এটি শুধু সাধারণ তথ্যের জন্য। কঠিন ব্যায়ামের আগে ডাক্তারের পরামর্শ নিন।"},
+hi:{today:"Aaj",tree:"Skills",study:"Padhai",journal:"Journal",alerts:"Alerts",tip:"Aaj ek chhota kaam karein. Ek bhi kaafi hai.",safe:"Yeh sirf jankari ke liye hai. Kathin exercise se pehle doctor se poochhein."}};
+const t=k=>(L[S.lang]||L.en)[k]||L.en[k];
+/*CORE*/
+function seed(){const R=[["learn",0,"🧠","Learn"],["build",0,"🛠️","Build"],["body",0,"💪","Body"],["mind",0,"🌙","Mind"],["care",0,"🪥","Care"],["faith",0,"🕌","Faith"],
+["l1","learn","🔎","Deep-dive a topic"],["l2","learn","📖","Read pages","count",10,"pages"],["l3","learn","📝","Lecture notes"],
+["b1","build","🎯","Work on my goal"],["b2","build","🎨","Drawing"],["b3","build","🎤","Singing"],
+["m1","body","🧘","Gentle movement","check",1,"",0,"Ask a clinician before anything strenuous."],["m2","m1","🥋","Martial arts basics","check",1,"",1],["w","body","💧","Water","count",8,"glasses"],
+["j","mind","✍️","Journal"],["th","mind","🧩","5-minute thought record"],["q","mind","📵","No doom-scrolling","quit"],
+["c1","care","🦷","Brush teeth","count",2,"times"],["c2","care","🧼","Gentle face wash"],["f1","faith","🤲","Prayer"],["f2","faith","📿","Quran, 1–2 lines"]];
+return{v:6,ev:[],ach:[],jr:[],rm:[],st:[],lang:"en",th:"auto",nodes:R.map(([id,p,e,n,k,g,u,lk,note])=>({id,p,e,n,k:k||"check",g:g||1,u:u||"",lock:!!lk,note:note||"",o:true}))}}
+
+const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const ad=(d,n)=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)},dd=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
+const IX=new WeakMap(),touch=s=>IX.delete(s);
+const kidsOf=(s,id)=>s.nodes.filter(n=>n.p==id),nodeOf=(s,id)=>s.nodes.find(n=>n.id==id),flatOf=(s,id)=>kidsOf(s,id).flatMap(c=>[c,...flatOf(s,c.id)]);
+/* Event log: every change is {t,d,n,c,x} = time, day, node, count delta, xp delta. Undo appends a negative event. All totals are derived. */
+function ix(s){let r=IX.get(s);if(r&&r.n===s.ev.length)return r;const x={},d={};let T=0;
+ for(const e of s.ev){x[e.n]=(x[e.n]||0)+e.x;T+=e.x;if(e.n[0]!="_"){const m=d[e.d]||(d[e.d]={});m[e.n]=(m[e.n]||0)+e.c}}
+ r={n:s.ev.length,x,d,T,bd:[]};IX.set(s,r);const P=["learn","build","body"];
+ if(P.every(id=>nodeOf(s,id)))for(const dt in d)if(P.every(id=>flatOf(s,id).some(n=>isDone(s,n,dt))))r.bd.push(dt);
+ return r}
+const ownOf=(s,id)=>ix(s).x[id]||0,totOf=(s,n)=>ownOf(s,n.id)+kidsOf(s,n.id).reduce((a,c)=>a+totOf(s,c),0),lv=x=>Math.floor(Math.sqrt(Math.max(0,x)/20));
+const totalXp=s=>ix(s).T+30*ix(s).bd.length,plvOf=s=>Math.floor(Math.sqrt(Math.max(0,totalXp(s))/50))+1;
+const lockedOf=(s,n)=>{const p=n.p&&nodeOf(s,n.p);return !!(n.lock&&p&&lv(totOf(s,p))<2)};
+const cntOn=(s,n,d)=>(ix(s).d[d]||{})[n.id]||0,isDone=(s,n,d)=>n.k=="count"?cntOn(s,n,d)>=n.g:cntOn(s,n,d)>0;
+const push=(s,n,c,x,d)=>s.ev.push({t:Date.now(),d,n,c,x});
+function doTick(s,n,dir,d){const was=isDone(s,n,d);
+ if(n.k=="count"){const c=cntOn(s,n,d);if(dir<0&&c<=0||dir>0&&c>=n.g)return false;push(s,n.id,dir,dir*2,d);const now=isDone(s,n,d);if(!was&&now)push(s,n.id,0,10,d);if(was&&!now)push(s,n.id,0,-10,d)}
+ else push(s,n.id,was?-1:1,was?-10:10,d);return true}
+const days=s=>Object.keys(ix(s).d).filter(k=>Object.values(ix(s).d[k]).some(v=>v>0)).sort();
+function streaks(s,today){const ds=days(s),set=new Set(ds);let cur=0,d=set.has(today)?today:ad(today,-1);while(set.has(d)){cur++;d=ad(d,-1)}
+ let best=0,run=0,back=false,pv=null;for(const x of ds){run=pv&&dd(pv,x)==1?run+1:1;if(pv&&dd(pv,x)>=4)back=true;best=Math.max(best,run);pv=x}return{cur,best,back}}
+function weekOf(s,r,d){const f=flatOf(s,r);let c=0;for(let i=0;i<7;i++)if(f.some(n=>cntOn(s,n,ad(d,-i))>0))c++;return c}
+const AW=[["first","🌱","First step",c=>c.days>=1],["s3","✨","3-day streak",c=>c.best>=3],["s7","🔥","7-day streak",c=>c.best>=7],["s30","🏔️","30-day streak",c=>c.best>=30],["d3","🎯","Daily three",c=>c.bd>=1],["d7","🎯","Daily three, 7 times",c=>c.bd>=7],["l5","⭐","Level 5",c=>c.pl>=5],["l10","🌟","Level 10",c=>c.pl>=10],["sk","🌳","Skill at Lv 3",c=>c.top>=3],["tr","🪴","Add your own skill",c=>c.mine>=1],["bk","👋","Welcome back",c=>c.back],["j10","📓","10 journal entries",c=>c.jr>=10],["x5","💎","500 XP",c=>c.xp>=500]];
+function awards(s,today){const st=streaks(s,today),c={days:days(s).length,best:st.best,back:st.back,bd:ix(s).bd.length,pl:plvOf(s),top:Math.max(0,...s.nodes.map(n=>lv(ownOf(s,n.id)))),mine:s.nodes.filter(n=>n.id.length>5).length,jr:(s.jr||[]).length,xp:totalXp(s)};return AW.map(a=>({id:a[0],e:a[1],n:a[2],ok:!!a[3](c)}))}
+function layout(s){const pos={};let row=0,mx=0;const go=(n,dp)=>{mx=Math.max(mx,dp);const k=kidsOf(s,n.id);let y;if(!k.length)y=row++;else{const ys=k.map(c=>go(c,dp+1));y=(ys[0]+ys[ys.length-1])/2}pos[n.id]={x:dp,y};return y};s.nodes.filter(n=>!n.p).forEach(r=>go(r,0));return{pos,rows:row,depth:mx}}
+function valid(d){if(!d||!Array.isArray(d.nodes))return false;const ids=new Set();for(const n of d.nodes){if(!n||typeof n.id!="string"||!/^\w+$/.test(n.id)||ids.has(n.id))return false;ids.add(n.id)}
+ for(const n of d.nodes){let p=n.p,i=0;while(p){if(!ids.has(String(p))||++i>50)return false;p=d.nodes.find(x=>x.id==p).p}}
+ return(d.ev||[]).every(e=>e&&typeof e.n=="string"&&typeof e.d=="string"&&Number.isFinite(e.c)&&Number.isFinite(e.x))}
+function fixN(n){n.n=String(n.n??"");n.e=n.e||"⭐";if(!["check","count","quit"].includes(n.k))n.k="check";n.g=Math.max(1,Math.round(+n.g||1));n.u=String(n.u??"");n.note=String(n.note??"");n.lock=!!n.lock;n.p=n.p||0}
+/* v5 -> v6: rebuild events from the old per-day log, keep every node's XP and the total exactly. */
+function migrate(s){const b=seed();if(!s||typeof s!="object")return b;
+ if(s.v>=6){for(const k in b)if(!(k in s))s[k]=b[k];["ev","ach","jr","rm","st"].forEach(k=>{if(!Array.isArray(s[k]))s[k]=[]});if(!Array.isArray(s.nodes))s.nodes=b.nodes;s.nodes.forEach(fixN);return s}
+ const ev=[],nodes=Array.isArray(s.nodes)?s.nodes:b.nodes,L=s.log||{};
+ for(const d in L)for(const id in L[d]){const n=nodes.find(x=>x.id==id),c=+L[d][id];if(n&&c>0)ev.push({t:0,d,n:id,c,x:n.k=="count"?c*2+(c>=n.g?10:0):10})}
+ for(const n of nodes){const h=ev.reduce((a,e)=>a+(e.n==n.id?e.x:0),0),df=(+n.xp||0)-h;if(df)ev.push({t:0,d:D(),n:n.id,c:0,x:df});delete n.xp}
+ const r=Object.assign(b,s,{v:6,ev,nodes,ach:[]});delete r.xp;delete r.log;delete r.b;
+ const rem=(+s.xp||0)-totalXp(r);if(rem)ev.push({t:0,d:D(),n:"_m",c:0,x:rem});r.ach=awards(r,D()).filter(a=>a.ok).map(a=>a.id);return r}
+/*END*/
+const K="sch5";let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}S=migrate(S);
+const save=keep=>{touch(S);try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast("Couldn’t save. Your phone storage may be full.")}render(keep)};
+let tab="today",jm=2,tm,td,tv="map";
+/* Messages also show inside an open dialog, because the page toast sits behind it */
+const toast=m=>{const x=$("#toast");x.textContent=m;x.classList.add("show");clearTimeout(tm);tm=setTimeout(()=>x.classList.remove("show"),2400);
+ if(dlg.open){let b=$("#dmsg");if(!b){b=document.createElement("div");b.id="dmsg";b.setAttribute("role","status");dlg.appendChild(b)}b.textContent=m;clearTimeout(td);td=setTimeout(()=>b.remove(),2400)}};
+const kids=id=>kidsOf(S,id),byId=id=>nodeOf(S,id),flat=id=>flatOf(S,id),tot=n=>totOf(S,n),locked=n=>lockedOf(S,n),cnt=n=>cntOn(S,n,D()),done=n=>isDone(S,n,D()),plv=()=>plvOf(S),streak=()=>streaks(S,D()).cur,wk=r=>weekOf(S,r,D());
+function act(fn){const a=plv(),b=ix(S).bd.length;fn();const m=[];if(plv()>a)m.push("Level up! You’re level "+plv());if(ix(S).bd.length>b)m.push("Daily three done. +30 XP");awards(S,D()).forEach(w=>{if(w.ok&&!S.ach.includes(w.id)){S.ach.push(w.id);m.push(w.e+" "+w.n)}});if(m.length)toast(m.join(". "));save()}
+const tick=(id,dir=1)=>act(()=>doTick(S,byId(id),dir,D()));
+function showAw(){const aw=awards(S,D());dlg.innerHTML=`<h2>Awards, ${aw.filter(a=>a.ok).length} of ${aw.length}</h2>${aw.map(a=>`<div class="hr" style="opacity:${a.ok?1:.45}"><span class="e">${a.ok?a.e:"🔒"}</span><b class="grow">${esc(a.n)}</b></div>`).join("")}<button class="btn" onclick="dlg.close()">Done</button>`;openDlg()}
+/* visuals */
+const pip=m=>`<svg class="pip" viewBox="0 0 80 80" aria-hidden="true"><ellipse cx="40" cy="47" rx="30" ry="27" fill="var(--pip)"/><path d="M40 21c0-7 5-10 11-9-1 6-5 10-11 9z" fill="var(--ac)"/><circle cx="30" cy="43" r="3.2" fill="var(--ink)"/><circle cx="50" cy="43" r="3.2" fill="var(--ink)"/>${m>1?'<ellipse cx="23" cy="53" rx="5" ry="3" fill="var(--bl)"/><ellipse cx="57" cy="53" rx="5" ry="3" fill="var(--bl)"/>':""}<path d="${["M34 55h12","M32 54q8 6 16 0","M31 53q9 10 18 0"][m]}" stroke="var(--ink)" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
+const ring=(p,x)=>`<svg viewBox="0 0 36 36" width="58" height="58" role="img" aria-label="Level ${x}"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--line)" stroke-width="3"/><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--ac)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${97.4*p} 97.4" transform="rotate(-90 18 18)"/><text x="18" y="22" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink)">${x}</text></svg>`;
+/* views */
+function vToday(){const p=plv(),b=50*(p-1)**2,nx=50*p*p,R=["learn","build","body"].map(byId).filter(Boolean),dn=R.filter(r=>flat(r.id).some(done)).length,m=dn>=3?2:dn?1:0;
+ const row=n=>{const c=cnt(n),d=done(n);return`<div class="hr"><span class="e">${esc(n.e)}</span><div class="grow"><b>${esc(n.n)}</b>${n.k=="quit"?"<small>Clean day</small>":n.k=="count"?`<small>${c} of ${n.g} ${esc(n.u)}</small>`:""}</div>${n.k=="count"?`<button class="sm" aria-label="Less" onclick="tick('${n.id}',-1)">−</button><button class="tk ${d?"on":""}" aria-label="More" onclick="tick('${n.id}',1)">${d?"✓":"+"}</button>`:`<button class="tk ${d?"on":""}" aria-label="Done" onclick="tick('${n.id}')">${d?"✓":""}</button>`}</div>`};
+ return`<div class="card hero">${pip(m)}<div class="grow"><h1>${["Ready when you are","Nice start","Daily three done"][m]}</h1><small>🔥 ${streak()}-day streak</small><small>${totalXp(S)} XP</small></div>${ring((totalXp(S)-b)/(nx-b),p)}</div>
+ <div class="row3">${R.map(r=>`<div class="chip ${flat(r.id).some(done)?"on":""}">${r.e} ${esc(r.n)}<i style="--w:${wk(r.id)/7*100}%"></i></div>`).join("")}</div>
+ ${S.nodes.filter(r=>!r.p).map(r=>{const all=flat(r.id),f=all.filter(n=>!locked(n)),h=`<div class="nh" style="margin-bottom:6px"><h2 class="grow" style="margin:0">${esc(r.e)} ${esc(r.n)}</h2><button class="sm" aria-label="Add to ${esc(r.n)}" onclick="edit('','${r.id}')">＋ Add</button></div>`;return f.length?`<div class="card">${h}${f.map(row).join("")}</div>`:all.length?"":`<div class="card">${h}<p class="mu s" style="margin:0">No sub-skills yet. Tap ＋ Add to start tracking it.</p></div>`}).join("")||`<div class="card"><p class="mu" style="margin:0">Add a skill to start your day.</p><button class="btn" onclick="edit('','')">＋ Add skill</button></div>`}
+ <button class="card nh" style="width:100%;text-align:left;color:inherit;font-size:inherit" onclick="showAw()"><span class="grow"><b>Awards</b><small>${awards(S,D()).filter(a=>a.ok).length} of ${AW.length} earned</small></span><span class="e">🏅</span></button><div class="card tip"><span class="grow">${t("tip")}</span><button class="sm" aria-label="Listen" onclick="speak()">🔊</button></div><p class="mu s">${t("safe")}</p>`}
+function nd(n){const x=tot(n),l=lv(x),k=kids(n.id),lk=locked(n),a=20*l*l,fr=(x-a)/(20*(l+1)**2-a);
+ return`<div class="nd ${lk?"lk":""}"><div class="nh">${k.length?`<button class="sm" aria-label="Fold" onclick="fold('${n.id}')">${n.o===false?"▸":"▾"}</button>`:'<span class="sp"></span>'}<span class="e">${esc(n.e)}</span><button class="nm" onclick="edit('${n.id}')">${esc(n.n)}${lk?" 🔒":""}</button><span class="lv">Lv ${l}</span><button class="sm" aria-label="Add sub-skill" onclick="edit('','${n.id}')">＋</button></div><div class="bar"><i style="width:${fr*100}%"></i></div>${lk?`<small style="margin-left:34px">Reach Lv 2 in ${esc(byId(n.p).n)} to unlock</small>`:""}${n.note?`<small style="margin-left:34px">${esc(n.note)}</small>`:""}${n.o===false?"":`<div class="kids">${k.map(nd).join("")}</div>`}</div>`}
+const listV=()=>`<div class="card">${S.nodes.filter(n=>!n.p).map(nd).join("")||'<p class="mu">No skills yet. Tap “＋ Add skill” above.</p>'}</div>`;
+function mapV(){const l=layout(S),W=(l.depth+1)*120+30,H=l.rows*74+16;
+ const e=S.nodes.filter(n=>n.p&&l.pos[n.p]).map(n=>{const a=l.pos[n.p],b=l.pos[n.id],x1=a.x*120+48,y1=a.y*74+34,x2=b.x*120+12,y2=b.y*74+34;return`<path class="ed" d="M${x1} ${y1}C${x1+30} ${y1} ${x2-30} ${y2} ${x2} ${y2}"/>`}).join("");
+ const v=S.nodes.filter(n=>l.pos[n.id]).map(n=>{const q=l.pos[n.id],cx=q.x*120+30,cy=q.y*74+34,x=tot(n),L=lv(x),a=20*L*L,fr=(x-a)/(20*(L+1)**2-a),nm=n.n.length>13?n.n.slice(0,12)+"…":n.n;
+  return`<g class="nd2 ${locked(n)?"lk":""} ${n.p&&done(n)?"dn":""}" tabindex="0" role="button" aria-label="${esc(n.n)}, level ${L}" onclick="edit('${n.id}')" onkeydown="if(event.key=='Enter')edit('${n.id}')"><circle cx="${cx}" cy="${cy}" r="18" class="bg"/>${fr>.01?`<circle cx="${cx}" cy="${cy}" r="18" class="pr" stroke-dasharray="${113*fr} 113" transform="rotate(-90 ${cx} ${cy})"/>`:""}<text x="${cx}" y="${cy+5}" text-anchor="middle" font-size="16">${esc(n.e)}</text><text x="${cx}" y="${cy+32}" text-anchor="middle" class="lb">${esc(nm)}</text><text x="${cx}" y="${cy+44}" text-anchor="middle" class="lv2">Lv ${L}</text></g>`}).join("");
+ return S.nodes.length?`<div class="card" style="overflow-x:auto"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Skill map">${e}${v}</svg></div>`:`<div class="card mu">No skills yet. Tap “＋ Add skill” above.</div>`}
+const vTree=()=>`<div class="seg" style="margin-top:12px"><button class="btn ${tv=="map"?"":"g"}" onclick="tv='map';render()">Map</button><button class="btn ${tv=="list"?"":"g"}" onclick="tv='list';render()">List</button></div><div class="seg"><button class="btn g" onclick="edit('','')">＋ Add skill</button><button class="btn g" onclick="edit('',defP())">＋ Add sub-skill</button></div><p class="mu s" style="margin:8px 4px 0">${tv=="map"?"Tap a skill to edit it or add a sub-skill under it.":"Tap a name to edit it. Tap ＋ to add a sub-skill under it."}</p>`+(tv=="map"?mapV():listV());
+const PH=["basics","mastery","apply"];
+function vStudy(){const now=Date.now(),due=S.st.filter(x=>x.ph>0&&x.due<=now);
+ return`<div class="card"><h2>Recall due</h2>${due.map(x=>`<div class="hr"><div class="grow"><b>${esc(x.n)}</b><small>Close your notes. Write three key points from memory.</small></div><button class="sm" onclick="rec('${x.id}',0)">Fuzzy</button><button class="tk on" aria-label="Recalled" onclick="rec('${x.id}',1)">✓</button></div>`).join("")||'<p class="mu">Nothing due. Finish a phase to schedule a review.</p>'}</div>
+ <div class="card"><h2>New topic</h2><input id="sn" placeholder="What are you curious about?" enterkeyhint="done" autocomplete="off" onkeydown="if(event.key=='Enter')addSt()"><button class="btn" onclick="addSt()">Add topic</button></div>
+ ${S.st.map(x=>`<div class="card"><div class="nh"><b class="grow">${esc(x.n)}</b><button class="sm" aria-label="Delete" onclick="sure(this,delSt,'${x.id}')">×</button></div><div class="pills">${[0,1,2].map(i=>`<i class="${x.ph>i?"on":""}"></i>`).join("")}</div>${x.ph<3?`<button class="btn g" onclick="adv('${x.id}')">Finish ${PH[x.ph]}</button>`:`<small>Mastered. Reviews continue.</small>`}${x.ph>0?`<small>Next review ${new Date(x.due).toLocaleDateString()}</small>`:""}</div>`).join("")}`}
+function vJournal(){return`<div class="card"><h2>How are you?</h2><div class="mood">${["😞","😕","😐","🙂","😄"].map((e,i)=>`<button class="${i==jm?"on":""}" aria-label="Mood ${i+1}" onclick="setM(${i})">${e}</button>`).join("")}</div><textarea id="jt" rows="3" placeholder="Wins, lessons, notes"></textarea><input id="jg" placeholder="Tags, comma separated"><button class="btn" onclick="addJ()">Save entry</button></div>
+ ${S.jr.slice(0,30).map(j=>`<div class="card"><div class="nh"><small class="grow">${esc(j.d)}</small><span>${["😞","😕","😐","🙂","😄"][j.m]}</span><button class="sm" aria-label="Delete" onclick="sure(this,delJ,'${j.id}')">×</button></div><p style="margin:6px 0 0;white-space:pre-wrap">${esc(j.t)}</p>${j.g.map(g=>`<span class="tag">${esc(g)}</span>`).join("")}</div>`).join("")}`}
+function vAlerts(){return`<div class="card"><h2>New alert</h2><input id="rn" placeholder="Drink water, study session…"><label>First time</label><input id="rt" type="time"><label>Repeat</label><select id="re"><option value="24">Daily</option><option value="12">Every 12 hours</option><option value="1">Hourly</option></select><button class="btn" onclick="addRem()">Set alert</button>${"Notification" in window&&Notification.permission=="default"?'<button class="btn g" onclick="Notification.requestPermission().then(()=>render())">Allow notifications</button>':""}<small style="margin-top:8px">Alerts fire while the app is open.</small></div>
+ ${S.rm.map(r=>`<div class="card nh"><div class="grow"><b>${esc(r.n)}</b><small>${esc(r.tm)}, ${r.ev==24?"daily":r.ev==12?"every 12 hours":"hourly"}</small></div><button class="sm" aria-label="Delete" onclick="sure(this,delRem,'${r.id}')">×</button></div>`).join("")}`}
+function render(keep){const ae=document.activeElement;
+ if(keep&&ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&$("#app").contains(ae))return;
+ const dr={};if(keep)document.querySelectorAll("#app input[id],#app textarea[id],#app select[id]").forEach(el=>dr[el.id]=el.value);
+ $("#nav").innerHTML=[["today","🏠"],["tree","🌳"],["study","📚"],["journal","✍️"],["alerts","🔔"]].map(([k,e])=>`<button class="${tab==k?"on":""}" onclick="go('${k}')"><span>${e}</span>${t(k)}</button>`).join("");
+ $("#app").innerHTML=({today:vToday,tree:vTree,study:vStudy,journal:vJournal,alerts:vAlerts})[tab]();
+ for(const id in dr){const el=document.getElementById(id);if(el)el.value=dr[id]}
+ if(S.th=="auto")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=S.th;document.documentElement.lang=S.lang=="en"?"en":S.lang;
+ const tc=document.querySelector("meta[name=theme-color]");if(tc)tc.content=getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()||tc.content}
+const go=k=>{tab=k;render();scrollTo(0,0)},fold=id=>{const n=byId(id);n.o=n.o===false;save()};
+const speak=()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t("tip"));u.lang={en:"en-US",bn:"bn-BD",hi:"hi-IN"}[S.lang];speechSynthesis.speak(u)}catch(e){}};
+/* node editor: a skill is a main item, a sub-skill sits under another skill */
+const EMO=["⭐","🧠","📖","✍️","🎯","🎨","🎸","💪","🧘","💧","🥗","😴","🌱","🙏"],KH={check:"Tick it once a day.",count:"Tap + to count up to a daily goal.",quit:"Tick each day you stay clear of it."},CORE=["learn","build","body"];
+let ed={id:"",p:0};
+const defP=()=>{const r=S.nodes.find(n=>!n.p);return r?r.id:""};
+function treeOpts(sel){const o=[],w=(n,d)=>{o.push(`<option value="${n.id}"${n.id==sel?" selected":""}>${"\u00A0\u00A0".repeat(d)}${d?"↳ ":""}${esc(n.e)} ${esc(n.n)}</option>`);kids(n.id).forEach(c=>w(c,d+1))};S.nodes.filter(n=>!n.p).forEach(r=>w(r,0));return o.join("")}
+function hlE(){const e=$("#f-e").value.trim();document.querySelectorAll(".emo button").forEach(b=>b.classList.toggle("on",b.textContent==e))}
+const pickE=e=>{$("#f-e").value=e;hlE()};
+function fx(){const pe=$("#f-p"),hp=ed.id?!!byId(ed.id).p:!!(pe&&pe.value),k=$("#f-k").value,a=$("#x-a");
+ $("#x-t").hidden=!hp;$("#x-c").hidden=!(hp&&k=="count");$("#x-l").hidden=!hp;$("#x-h").textContent=KH[k]||"";if(a)a.hidden=!hp;
+ $("#f-h").textContent=(ed.id?"Edit ":"New ")+(hp?"sub-skill":"skill");$("#f-n").placeholder=hp?"e.g. Practice scales":"e.g. Music"}
+function edit(id,p,msg){const n=id?byId(id):{p:p||0,e:"⭐",n:"",k:"check",g:5,u:"",note:"",lock:false};ed={id:id||"",p:n.p};
+ dlg.innerHTML=`<h2 id="f-h"></h2>${msg?`<p class="mu s" style="margin:0 0 6px">${esc(msg)}</p>`:""}<label>Name</label><input id="f-n" value="${esc(n.n)}" maxlength="60" autocomplete="off" enterkeyhint="done" onkeydown="if(event.key=='Enter')saveNode('${id||""}')"><label>Emoji</label><div class="emo">${EMO.map(e=>`<button type="button" aria-label="Use ${e}" onclick="pickE('${e}')">${e}</button>`).join("")}</div><input id="f-e" value="${esc(n.e)}" maxlength="10" placeholder="Or type your own" oninput="hlE()">${id?"":`<label>Goes under</label><select id="f-p" onchange="fx()"><option value="">Nothing, this is a main skill</option>${treeOpts(n.p)}</select>`}<div id="x-t"><label>Type</label><select id="f-k" onchange="fx()">${[["check","Daily habit"],["count","Counter"],["quit","Quit a habit"]].map(([v,x])=>`<option value="${v}" ${n.k==v?"selected":""}>${x}</option>`).join("")}</select><small id="x-h"></small><div id="x-c"><label>Daily goal and unit</label><div class="seg"><input id="f-g" type="number" inputmode="numeric" min="1" max="999" value="${n.g}"><input id="f-u" value="${esc(n.u)}" placeholder="pages" maxlength="20"></div></div></div><label>Notes (optional)</label><input id="f-o" value="${esc(n.note)}" maxlength="120"><div id="x-l"><label><input id="f-l" type="checkbox" style="width:auto" ${n.lock?"checked":""}> Locked until parent reaches Lv 2</label></div><button class="btn" onclick="saveNode('${id||""}')">Save</button>${id?`<button class="btn g" onclick="saveNode('${id}',2)">＋ Add sub-skill</button>`:`<button class="btn g" id="x-a" onclick="saveNode('',1)">Save and add another</button>`}${id&&!CORE.includes(id)?`<button class="btn d" id="f-d" onclick="delNode('${id}')">Delete</button>`:""}${CORE.includes(id)?`<small style="text-align:center;margin-top:8px">Part of your Daily three, so it can’t be deleted. You can rename it.</small>`:""}<button class="btn g" onclick="dlg.close()">Cancel</button>`;
+ fx();hlE();openDlg()}
+/* mode: 1 = add another, 2 = then add a sub-skill under it */
+function saveNode(id,mode){const v=k=>$("#f-"+k).value.trim();
+ if(!v("n")){toast("Add a name first");$("#f-n").focus();return}
+ const pe=$("#f-p"),p=id?byId(id).p:(pe&&pe.value)||0,hp=!!p,n=id?byId(id):{id:uid(),p,o:true},e=v("e")||"⭐",g=Math.min(999,Math.max(1,Math.round(+v("g")||1)));
+ toast((id?"Saved ":"Added ")+e+" "+v("n"));
+ act(()=>{Object.assign(n,{n:v("n"),e,note:v("o")});
+  if(hp)Object.assign(n,{k:v("k"),g,u:v("u"),lock:$("#f-l").checked});else if(!id)Object.assign(n,{k:"check",g:1,u:"",lock:false});
+  if(!id){S.nodes.push(n);const q=p&&byId(p);if(q)q.o=true}});
+ if(!id&&!hp)edit("",n.id,`${e} ${n.n} added. Now add something to do each day under it.`);
+ else if(mode==2)edit("",n.id,`Adding a sub-skill under ${e} ${n.n}.`);
+ else if(mode==1)edit("",p,`Added. Add another under ${byId(p).n}?`);
+ else dlg.close()}
+function delNode(id){if(CORE.includes(id))return;const b=$("#f-d"),c=flat(id).length;
+ if(!b.dataset.s){b.dataset.s=1;b.textContent=c?`Tap again to delete (also removes ${c} sub-skill${c>1?"s":""})`:"Tap again to delete";return}
+ const ids=[id,...flat(id).map(n=>n.id)];S.nodes=S.nodes.filter(n=>!ids.includes(n.id));dlg.close();save()}
+/* study, journal, alerts */
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+function addSt(){const n=$("#sn").value.trim();if(!n)return toast("Name your topic first");S.st.push({id:uid(),n,ph:0,s:0,due:0});toast("Topic added");save()}
+function adv(id){const x=S.st.find(s=>s.id==id);toast("Phase done. First recall tomorrow.");act(()=>{x.ph++;x.s=0;x.due=Date.now()+864e5;push(S,"_s",0,20,D())})}
+function rec(id,ok){const x=S.st.find(s=>s.id==id);act(()=>{x.s=ok?x.s+1:0;x.due=Date.now()+[1,3,7,14,30][Math.min(x.s,4)]*864e5;if(ok)push(S,"_s",0,10,D())})}
+const delSt=id=>{S.st=S.st.filter(s=>s.id!=id);save()},delJ=id=>{S.jr=S.jr.filter(j=>j.id!=id);save()},delRem=id=>{S.rm=S.rm.filter(r=>r.id!=id);save()};
+/* Delete buttons: first tap asks, second tap deletes */
+function sure(b,fn,id){if(b.dataset.s)return fn(id);b.dataset.s=1;b.textContent="Delete?";b.style.color="#d4685c";setTimeout(()=>{if(b.isConnected){delete b.dataset.s;b.textContent="×";b.style.color=""}},2500)}
+function setM(i){jm=i;document.querySelectorAll(".mood button").forEach((b,j)=>b.classList.toggle("on",j==i))}
+function addJ(){const x=$("#jt").value.trim();if(!x)return toast("Write a few words first");toast("Saved");act(()=>{const first=!S.jr.some(j=>j.d==D());S.jr.unshift({id:uid(),d:D(),m:jm,t:x,g:$("#jg").value.split(",").map(s=>s.trim()).filter(Boolean)});S.jr=S.jr.slice(0,200);if(first)push(S,"_j",0,15,D())})}
+function addRem(){const n=$("#rn").value.trim(),tm=$("#rt").value;if(!n||!tm)return toast("Add a label and a time");const[h,m]=tm.split(":"),d=new Date(),ev=+$("#re").value;d.setHours(+h,+m,0,0);let nx=+d;while(nx<=Date.now())nx+=ev*36e5;S.rm.push({id:uid(),n,tm,ev,nx});toast("Alert set");save()}
+/* Reminders and the new-day refresh. Also runs when you come back to the app. */
+let curDay=D();
+function chk(){let f=0;S.rm.forEach(r=>{if(r.nx<=Date.now()){f=1;toast("🔔 "+r.n);try{Notification.permission=="granted"&&new Notification(r.n)}catch(e){}while(r.nx<=Date.now())r.nx+=r.ev*36e5}});
+ const nd=D()!==curDay;if(nd)curDay=D();if(f)save(1);else if(nd)render(1)}
+setInterval(chk,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});
+/* settings + backup */
+function sett(){const seg=(k,o)=>`<div class="seg">${o.map(([v,x])=>`<button class="btn ${S[k]==v?"":"g"}" onclick="S.${k}='${v}';save();sett()">${x}</button>`).join("")}</div>`;
+ dlg.innerHTML=`<h2>Settings</h2><label>Language</label>${seg("lang",[["en","EN"],["bn","বাংলা"],["hi","Hindi"]])}<label>Theme</label>${seg("th",[["auto","Auto"],["light","Light"],["dark","Dark"]])}<label>Backup (copy this text, or paste a backup and restore)</label><textarea id="bk" rows="4">${esc(JSON.stringify(S))}</textarea><div class="seg"><button class="btn g" onclick="cp()">Copy</button><button class="btn g" onclick="restore()">Restore</button></div><button class="btn d" id="rs" onclick="reset()">Erase everything</button><button class="btn" onclick="dlg.close()">Done</button>`;openDlg()}
+function cp(){const b=$("#bk");b.select();try{navigator.clipboard.writeText(b.value).then(()=>toast("Copied"),()=>toast("Press and hold to copy"))}catch(e){toast("Press and hold to copy")}}
+function restore(){try{const d=JSON.parse($("#bk").value);if(!valid(d))throw 0;S=migrate(d);dlg.close();save();toast("Restored")}catch(e){toast("That backup text isn’t valid")}}
+function reset(){const b=$("#rs");if(b.dataset.s){S=seed();dlg.close();save();toast("Fresh start")}else{b.dataset.s=1;b.textContent="Tap again to erase"}}
+render();
+</script></body></html>

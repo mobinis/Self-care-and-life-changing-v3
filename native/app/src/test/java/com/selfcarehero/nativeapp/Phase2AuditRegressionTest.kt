@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp
 
 import android.app.Application
+import android.content.Intent
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.selfcarehero.nativeapp.alarms.BootReceiver
@@ -15,6 +16,7 @@ import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
 import com.selfcarehero.nativeapp.domain.JournalTextCipher
 import com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance
 import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
+import com.selfcarehero.nativeapp.widget.SelfCareHeroWidgetProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -259,5 +261,12 @@ class Phase2AuditRegressionTest {
             "Diagnostic detail must never leak raw exception message",
             recorded!!.detail.contains(secretPayload)
         )
+    }
+
+    @Test
+    fun widgetProviderHandlesActionWidgetUpdateWithEmptyOrMissingWidgetIds() {
+        val provider = SelfCareHeroWidgetProvider()
+        provider.onReceive(app, Intent(SelfCareHeroWidgetProvider.ACTION_WIDGET_UPDATE))
+        provider.onReceive(app, Intent("com.selfcarehero.nativeapp.UNSUPPORTED_WIDGET_ACTION"))
     }
 }

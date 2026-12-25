@@ -184,6 +184,23 @@ def check_file(path: Path) -> list[str]:
         if "=>" in mline:
             errors.append(f"{path}:{ln}: unexpected JS arrow '=>' in Kotlin source")
 
+    # Check primitive-array .isNullOrEmpty() (Kotlin stdlib omits IntArray/LongArray/... isNullOrEmpty)
+    prim_types = r"(?:Int|Long|Float|Double|Boolean|Byte|Short|Char)Array"
+    prim_factories = r"(?:int|long|float|double|boolean|byte|short|char)ArrayOf|getAppWidgetIds"
+    prim_vars: set[str] = set()
+    for m in re.finditer(rf"\b(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*{prim_types}\b\??", masked):
+        prim_vars.add(m.group(1))
+    for m in re.finditer(rf"\b(?:val|var)\s+([A-Za-z_]\w*)(?:\s*:\s*[^=]+)?\s*=\s*(?:[^;\n]*\.)?(?:{prim_factories})\s*\(", masked):
+        prim_vars.add(m.group(1))
+    for m in re.finditer(rf"\b(?:{prim_factories})\s*\([^)]*\)\s*\.\s*isNullOrEmpty\s*\(", masked):
+        ln = masked[: m.start()].count("\n") + 1
+        errors.append(f"{path}:{ln}: primitive array does not support .isNullOrEmpty() in Kotlin (use != null && isNotEmpty())")
+    if prim_vars:
+        var_pat = re.compile(r"\b(" + "|".join(re.escape(v) for v in sorted(prim_vars)) + r")\s*(?:\?\.)?\s*\.\s*isNullOrEmpty\s*\(")
+        for m in var_pat.finditer(masked):
+            ln = masked[: m.start()].count("\n") + 1
+            errors.append(f"{path}:{ln}: primitive array '{m.group(1)}' does not support .isNullOrEmpty() in Kotlin (use != null && isNotEmpty())")
+
     # Check collection builders with top-level `->` instead of `to`
     for match in COLLECTION_CALL_RE.finditer(masked):
         start = match.end() - 1

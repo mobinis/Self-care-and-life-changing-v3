@@ -26,7 +26,7 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
         if (action == ACTION_WIDGET_UPDATE) {
             val mgr = AppWidgetManager.getInstance(context) ?: return
             val ids: IntArray? = mgr.getAppWidgetIds(ComponentName(context, SelfCareHeroWidgetProvider::class.java))
-            if (!ids.isNullOrEmpty()) {
+            if (ids != null && ids.isNotEmpty()) {
                 onUpdate(context, mgr, ids)
             }
         }
