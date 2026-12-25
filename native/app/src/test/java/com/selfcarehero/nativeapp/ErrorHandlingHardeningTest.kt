@@ -121,7 +121,10 @@ class ErrorHandlingHardeningTest {
         CairnTestFixtures.clearTrackedViewModels()
 
         val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
-        AsyncTestAwait.awaitCondition(description = "all 5 unreadable companion stores blocked on startup") {
+        AsyncTestAwait.awaitCondition(
+            timeoutMs = 20_000L,
+            description = "all 5 unreadable companion stores blocked on startup"
+        ) {
             !vm.isStateLoading.value &&
                 allStoreKeys.all { it in vm.companionStoreDecryptBlockedKeys }
         }

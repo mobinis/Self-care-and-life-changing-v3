@@ -82,9 +82,20 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
 
     private fun scrollToText(text: String) {
         val matcher = hasText(text, substring = true)
-        composeTestRule.onNode(verticalLazyScrollable())
-            .performScrollToNode(matcher)
-        composeTestRule.waitForIdle()
+        if (composeTestRule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) {
+            val containers = composeTestRule.onAllNodes(verticalLazyScrollable())
+            val count = containers.fetchSemanticsNodes().size
+            assertTrue("Expected at least one vertical scrollable container", count > 0)
+            var scrolled = false
+            for (idx in 0 until count) {
+                if (runCatching { containers[idx].performScrollToNode(matcher) }.isSuccess) {
+                    scrolled = true
+                    break
+                }
+            }
+            assertTrue("Could not scroll to text: $text", scrolled)
+            composeTestRule.waitForIdle()
+        }
         runCatching { composeTestRule.onAllNodes(matcher).onFirst().performScrollTo() }
         composeTestRule.waitForIdle()
     }

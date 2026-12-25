@@ -77,8 +77,8 @@ class AlarmReceiver : BroadcastReceiver() {
                                 )
                             }
                         }
-                        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                        runCatching { nm.cancel(notifId) }
+                        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                        runCatching { nm?.cancel(notifId) }
                     }
 
                     ACTION_SNOOZE -> {
@@ -107,8 +107,8 @@ class AlarmReceiver : BroadcastReceiver() {
                                 vibrationPattern = vibrationPattern
                             )
                         }
-                        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                        runCatching { nm.cancel(notifId) }
+                        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                        runCatching { nm?.cancel(notifId) }
                     }
 
                     ACTION_DISMISS -> {
@@ -125,8 +125,8 @@ class AlarmReceiver : BroadcastReceiver() {
                                 )
                             }
                         }
-                        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                        runCatching { nm.cancel(notifId) }
+                        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                        runCatching { nm?.cancel(notifId) }
                     }
 
                     ACTION_TRIGGER_ALARM -> {
@@ -344,8 +344,8 @@ class AlarmReceiver : BroadcastReceiver() {
             .addAction(0, "Dismiss", dismissPi)
             .build()
 
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        runCatching { nm.notify(notifId, notification) }
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        runCatching { nm?.notify(notifId, notification) }
     }
 
     private fun postNormalNotification(
@@ -400,8 +400,8 @@ class AlarmReceiver : BroadcastReceiver() {
             .addAction(0, "Snooze ${snoozeMins}m", snoozePi)
             .build()
 
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        runCatching { nm.notify(notifId, notification) }
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        runCatching { nm?.notify(notifId, notification) }
     }
 
     private fun buildActionPi(

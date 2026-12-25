@@ -816,6 +816,7 @@ STATE_EXPLORER="$SCRIPT_DIR/state_aware_explorer.py"
 
 if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$VISUAL_QA_SCRIPT" ]; then
   echo "--- Multi-viewport sweep (360dp, 390dp, 840dp) + Visual QA Lab v2 ---" | tee -a "$SUMMARY_FILE"
+  run_checked_adb "force_stop:profile_sweep" shell am force-stop "$PKG" >/dev/null 2>&1 || true
   for PROFILE_SPEC in \
     "phone_narrow_360:720x1600:320:720:1600" \
     "phone_common_390:1024x2216:420:1024:2216" \
@@ -825,6 +826,7 @@ if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$VISUAL_QA_SCRIPT" ]; then
     run_checked_adb "wm_size:${P_ID}" shell wm size "$P_SIZE" || true
     run_checked_adb "wm_density:${P_ID}" shell wm density "$P_DPI" || true
     adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+    [ "$STEP_SLEEP_SEC" != "0" ] && sleep "$STEP_SLEEP_SEC"
     T0="$(now_ms)"
     run_checked_adb "launch_profile:${P_ID}" shell am start -W -n "$ACTIVITY" --es extra_open_route "today" || true
     verify_screen_state "profile:${P_ID}" "$T0" "today" "" "1" "adb shell wm size $P_SIZE && adb shell wm density $P_DPI" || true

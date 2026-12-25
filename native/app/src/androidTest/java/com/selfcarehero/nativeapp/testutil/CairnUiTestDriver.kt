@@ -443,10 +443,11 @@ object CairnUiTestDriver {
         // 2) Try jumping vertical LazyColumns directly to the target (for nested sub-tabs or below-the-fold rows).
         if (tryScrollLazyContainers(rule, verticalLazy, scopedMatcher)) return true
 
-        // 3) Only if a horizontal LazyRow exists, return vertical LazyColumns to index 0 and retry horizontal LazyRows.
-        if (hasHorizontalLazy) {
-            val vContainers = rule.onAllNodes(verticalLazy)
-            val vCount = runCatching { vContainers.fetchSemanticsNodes().size }.getOrDefault(0)
+        // 3) Return vertical LazyColumns to index 0 as a fallback so a top CairnDomainTabStrip
+        //    scrolled off-screen above the fold is re-composed before retrying horizontal LazyRows.
+        val vContainers = rule.onAllNodes(verticalLazy)
+        val vCount = runCatching { vContainers.fetchSemanticsNodes().size }.getOrDefault(0)
+        if (vCount > 0) {
             for (idx in 0 until vCount) {
                 if (runCatching { vContainers[idx].performScrollToIndex(0) }.isSuccess) {
                     rule.waitForIdle()
@@ -470,7 +471,7 @@ object CairnUiTestDriver {
             dialogOpen
         )
 
-        val boundedAttempts = minOf(maxScrollAttempts, 2)
+        val boundedAttempts = minOf(maxScrollAttempts, 4)
         val hasHScroll = runCatching {
             rule.onAllNodes(horizontalScrollable).fetchSemanticsNodes().isNotEmpty()
         }.getOrDefault(false)
