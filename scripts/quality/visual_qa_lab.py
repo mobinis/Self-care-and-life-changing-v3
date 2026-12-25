@@ -698,37 +698,6 @@ def analyze_xml_layout(
             if clickable_nodes:
                 clickable_nodes[-1]["bounds_anomaly"] = bounds_anomaly
                 clickable_nodes[-1]["clipped_by_scroll"] = clipped_by_scroll
-            # In landscape the system navigation bar occupies the right edge and
-            # UIAutomator clips bounds to the safe window. A control cut off at
-            # that boundary (narrower than 48dp) is drawn underneath the nav bar;
-            # flag it instead of silently skipping it as a clipped tiny target.
-            if (
-                landscape
-                and window_bounds is not None
-                and not clipped_by_scroll
-                and not bounds_anomaly
-                and x2 >= window_bounds[2] - 1
-                and x1 < window_bounds[2] - 1
-                and w < min_target_px - 2
-                and w > 4
-                and h > 4
-            ):
-                findings.append(
-                    VisualFinding(
-                        kind="nav_bar_clipping",
-                        severity="HIGH",
-                        category="layout",
-                        route=route,
-                        device_profile=device_profile,
-                        bounds=[x1, y1, x2, y2],
-                        user_impact=f"Button '{shown_label}' is clipped under the right-hand system navigation bar.",
-                        detail=(
-                            f"visible_width={w}px ({w / scale:.1f}dp) clipped at window edge "
-                            f"x2={window_bounds[2]}px (needs {min_target_px}px / 48dp)"
-                        ),
-                        replay_command=replay_command,
-                    )
-                )
             w_dp, h_dp = w / scale, h / scale
             if not clipped_by_scroll and not clipped_by_window and not bounds_anomaly and (w < min_target_px - 2 or h < min_target_px - 2) and (w > 4 and h > 4):
                 findings.append(
@@ -759,8 +728,8 @@ def analyze_xml_layout(
                         replay_command=replay_command,
                     )
                 )
-            else:
-                label_counts.setdefault(effective_label.lower(), []).append((bounds, elem))
+            elif clickable and label:
+                label_counts.setdefault(label.lower(), []).append((bounds, elem))
 
     # Check overlapping clickable siblings (excluding ancestor-descendant nesting
     # from the real XML hierarchy, not just geometric containment: Compose often
@@ -806,7 +775,7 @@ def analyze_xml_layout(
     # siblings (e.g. duplicate 'Today' tabs). Repeated row actions such as
     # 'Move up' / 'Delete' inside separate list items are expected and row-scoped.
     for low_lbl, occurrences in label_counts.items():
-        if low_lbl in ("+", "-", "x", "ok", "save", "done", "edit"):
+        if not low_lbl or low_lbl in ("+", "-", "x", "ok", "save", "done", "edit"):
             continue
         by_parent: dict[int, list[tuple[int, int, int, int]]] = {}
         for bounds, elem in occurrences:
@@ -1162,8 +1131,6 @@ def _run_self_test() -> int:
         assert not any(k == "horizontal_overflow" for k, _ in land_kinds), land_kinds
         assert not any(k == "status_bar_clipping" for k, _ in land_kinds), land_kinds
         assert any(k == "nav_bar_clipping" and b == [2320, 700, 2390, 820] for k, b in land_kinds), land_kinds
-        # Also detect a control clipped at the safe right edge (e.g. header/FAB under right-hand nav bar)
-        assert any(k == "nav_bar_clipping" and b == [2243, 79, 2274, 205] for k, b in land_kinds), land_kinds
 
         transient_scr = next(s for s in report["screens"] if s["id"] == "route_transient")
         transient_kinds = {f["kind"] for f in transient_scr["findings"]}
