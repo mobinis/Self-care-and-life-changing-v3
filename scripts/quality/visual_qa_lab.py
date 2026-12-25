@@ -698,6 +698,7 @@ def analyze_xml_layout(
             if clickable_nodes:
                 clickable_nodes[-1]["bounds_anomaly"] = bounds_anomaly
                 clickable_nodes[-1]["clipped_by_scroll"] = clipped_by_scroll
+                clickable_nodes[-1]["clipped_by_window"] = clipped_by_window
             w_dp, h_dp = w / scale, h / scale
             if not clipped_by_scroll and not clipped_by_window and not bounds_anomaly and (w < min_target_px - 2 or h < min_target_px - 2) and (w > 4 and h > 4):
                 findings.append(
@@ -737,12 +738,20 @@ def analyze_xml_layout(
     for i in range(len(clickable_nodes)):
         b1 = clickable_nodes[i]["bounds"]
         e1 = clickable_nodes[i]["elem"]
-        if clickable_nodes[i].get("bounds_anomaly"):
+        if (
+            clickable_nodes[i].get("bounds_anomaly")
+            or clickable_nodes[i].get("clipped_by_scroll")
+            or clickable_nodes[i].get("clipped_by_window")
+        ):
             continue
         for j in range(i + 1, len(clickable_nodes)):
             b2 = clickable_nodes[j]["bounds"]
             e2 = clickable_nodes[j]["elem"]
-            if clickable_nodes[j].get("bounds_anomaly"):
+            if (
+                clickable_nodes[j].get("bounds_anomaly")
+                or clickable_nodes[j].get("clipped_by_scroll")
+                or clickable_nodes[j].get("clipped_by_window")
+            ):
                 continue
             if _is_ancestor(e1, e2) or _is_ancestor(e2, e1) or _contains(b1, b2) or _contains(b2, b1):
                 continue
