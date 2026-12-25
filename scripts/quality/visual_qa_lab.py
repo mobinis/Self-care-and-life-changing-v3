@@ -633,8 +633,8 @@ def analyze_xml_layout(
         if clickable and enabled:
             clickable_nodes.append({"bounds": bounds, "label": effective_label, "class": cls, "elem": elem})
             shown_label = effective_label[:32] or "unlabeled"
-            # Check clipping under status/nav bars for small interactive items
-            if h < screen_height * 0.2 and (y1 < status_bar_px - 6 and y2 > status_bar_px):
+            # Check clipping under status/nav bars for any control
+            if y1 < status_bar_px - 6 and y2 > status_bar_px:
                 findings.append(
                     VisualFinding(
                         kind="status_bar_clipping",
@@ -650,7 +650,7 @@ def analyze_xml_layout(
                 )
             if landscape:
                 safe_right = screen_width - nav_bar_px
-                if h < screen_height * 0.2 and x2 > safe_right + 6:
+                if x2 > safe_right + 6:
                     findings.append(
                         VisualFinding(
                             kind="nav_bar_clipping",
@@ -664,7 +664,7 @@ def analyze_xml_layout(
                             replay_command=replay_command,
                         )
                     )
-            elif not landscape and h < screen_height * 0.2 and y2 > screen_height - nav_bar_px + 6:
+            elif not landscape and y2 > screen_height - nav_bar_px + 6:
                 findings.append(
                     VisualFinding(
                         kind="nav_bar_clipping",
