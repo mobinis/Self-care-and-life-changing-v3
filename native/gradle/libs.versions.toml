@@ -18,7 +18,6 @@ biometric = "1.1.0"
 coreSplashscreen = "1.0.1"
 robolectric = "4.14.1"
 robolectricAndroidAllSdk34 = "14-robolectric-10818077-i7"
-robolectricAndroidAllSdk35 = "15-robolectric-12650502-i7"
 androidxTestCore = "1.6.1"
 androidxTestExtJunit = "1.2.1"
 androidxEspresso = "3.6.1"
@@ -51,7 +50,6 @@ kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 robolectric-android-all-sdk34 = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricAndroidAllSdk34" }
-robolectric-android-all-sdk35 = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricAndroidAllSdk35" }
 androidx-test-core = { group = "androidx.test", name = "core-ktx", version.ref = "androidxTestCore" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
 androidx-test-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "androidxEspresso" }

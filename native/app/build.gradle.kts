@@ -256,7 +256,6 @@ dependencies {
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.robolectric)
     add(robolectricSdk.name, libs.robolectric.android.all.sdk34)
-    add(robolectricSdk.name, libs.robolectric.android.all.sdk35)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(platform(libs.androidx.compose.bom))
