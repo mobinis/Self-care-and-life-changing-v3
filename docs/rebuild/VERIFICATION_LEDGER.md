@@ -76,5 +76,5 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| Kotlin syntax / static quality / test inventory / agent guardrails / skills | **PASS** | 394 Kotlin files, 0 traps; 248 main / 131 unit / 15 androidTest, 0 violations; 1,273 `@Test` unit + 93 instrumentation; 0 blocking guardrails |
+| Kotlin syntax / static quality / test inventory / agent guardrails / skills | **PASS** | 394 Kotlin files, 0 traps; 248 main / 131 unit / 15 androidTest, 0 violations; 1,274 `@Test` unit + 93 instrumentation; 0 blocking guardrails |
 | `:app:compileDebugKotlin`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, emulator suites | **NOT RUN locally — BLOCKED** | No JDK 17 / Android SDK 36 / adb / KVM; CI re-run pending push of these changes |
