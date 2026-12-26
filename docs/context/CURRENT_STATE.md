@@ -4,7 +4,7 @@
 
 - **Last Updated:** `2026-12-26`
 - **Branch:** `main`
-- **Latest Pushed Commit:** `fd11150` (Global Capture Inbox + stale 5-tab test fixes + visual-QA geometry mismatch guard + Today inline capture default)
+- **Latest Pushed Commit:** `9df59fe` (visual QA window geometry fix, EL-065)
 - **Current Working Tree:** clean after `fd11150` push; CI re-run pending for latest pushed commits.
 - **Current Phase:** **Blueprint Prompt 2 complete (CI verified compile/static); Prompt 5 shared foundations in progress (durable Global Capture Inbox implemented + honest first-run seed); Prompt 3/4/6–10 partially complete or pending.**
 - **Sync Status:** Local changes unpushed; CI verification pending push.

@@ -58,7 +58,7 @@
 | Native Gradle compile / JVM / Robolectric / Lint / APK | **NOT RUN locally** | No JDK 17 / Android SDK 36 locally; verified on CI only |
 | API 31/34/35 emulator instrumentation & chaos | **NOT RUN locally** | No adb / KVM locally; verified on CI only |
 | Phase 2 fake MP4 sample resources | **PASS (already absent)** | Native repo has zero `.mp4`/sample-bucket URLs; `SeedDefaultsAndVideoHonestyTest` enforces approved YouTube links and rejects `gtv-videos-bucket`/`BigBuckBunny` |
-| Phase 2 misleading demo seed cleanup | **PARTIAL / DEFERRED** | `SeedDataFactory.createInitialState()` still seeds demo book progress/streak/profile values; changing seed semantics touches user onboarding + many test fixtures and belongs with Phase 5 honest empty states / Phase 3 data ownership |
+| Phase 2 misleading demo seed cleanup | **DONE (2026-12-26, commit `7554c51`)** | First-run seed no longer seeds fake journal entries, streak, or currency (`PinSecurityAndBackupEngine.createInitialState`); known remaining: default node/timeblock/quiet-hour scaffolding and other demo-style values (belongs with Phase 5/3) |
 | Duplicate AI/plugin/developer panels | **DEFERRED to Prompt 9** | Requires dependency/caller mapping and safe user plugin data export; not deleted blindly here |
 | `docs/site/` + `pages.yml` retirement | **DONE (owner Prompt 2 instruction)** | Removed obsolete showcase/Pages deploy; QA Lab now uploads downloadable artifacts; `OPEN-002` closed by owner-directed Phase 2 execution |
 
@@ -78,6 +78,13 @@
 |---|---|---|
 | Kotlin syntax / static quality / test inventory / agent guardrails / skills | **PASS** | 394 Kotlin files, 0 traps; 248 main / 131 unit / 15 androidTest, 0 violations; 1,274 `@Test` unit + 93 instrumentation; 0 blocking guardrails |
 | `:app:compileDebugKotlin`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, emulator suites | **NOT RUN locally — BLOCKED** | No JDK 17 / Android SDK 36 / adb / KVM; CI re-run pending push of these changes |
+
+### `9df59fe` — Visual QA window geometry fix (EL-065) — `2026-12-26`
+
+- **Observed:** CI on `e8e8be9`: Visual QA Lab & Chaos Exploration (API 31) failed with 68 false HIGH `horizontal_overflow` on `profile_phone_narrow_360`; JVM unit tests, APK build, androidTest compilation, and API 31 emulator instrumentation all passed.
+- **Root cause:** `scripts/quality/visual_qa_lab.py` `analyze_xml_layout` derived window bounds from all top-level dump nodes; multi-root dumps / transient off-screen overlays produced a wrong or missing window, so the dump/screenshot geometry guard was skipped and geometry-dependent overflow checks ran against mismatched bounds.
+- **Fix:** Window bounds are now the union of only top-level nodes that contain the window origin; a dump/screenshot size mismatch emits `MEDIUM capture_geometry_mismatch` instead of false HIGH overflows. `route_today` still reports off-screen overlay chips as `horizontal_overflow`; `route_multiroot` self-test asserts the geometry guard.
+- **Verification:** `python3 scripts/quality/visual_qa_lab.py --self-test` PASS locally. Native runtime verification BLOCKED locally; CI re-run pending push.
 
 ### `6bd27ca` CI failure (compile shadow) — `2026-12-26`
 
