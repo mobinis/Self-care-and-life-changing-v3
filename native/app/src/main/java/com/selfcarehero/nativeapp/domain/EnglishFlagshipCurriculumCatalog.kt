@@ -127,12 +127,21 @@ data class EnglishPlaybookScriptItem(
     val text: String
 )
 
+data class PlaybookCategoryMeta(
+    val id: String,
+    val label: String,
+    val shortLabel: String,
+    val categoryKey: String
+)
+
 data class EnglishPlaybookGuideSpec(
     val id: String,
     val title: String,
     val categoryId: String,
     val categoryLabel: String,
     val durationMinutes: Int,
+    val pillarId: String = "mind",
+    val blockCategory: String = "systems",
     val whenToUse: String,
     val steps: List<String>,
     val scripts: List<EnglishPlaybookScriptItem>,
@@ -2487,6 +2496,17 @@ object EnglishFlagshipCurriculumCatalog {
     )
 
     // All 16 Real-Life Playbook Scripts ported natively from src/data/lifeSkillsPlaybook.ts
+    val PLAYBOOK_CATEGORIES: List<PlaybookCategoryMeta> = listOf(
+        PlaybookCategoryMeta("communication", "Communication & Boundaries", "Boundaries", "relationships"),
+        PlaybookCategoryMeta("focus", "Focus & Deep Work", "Focus", "deep-work"),
+        PlaybookCategoryMeta("money_admin", "Money & Admin Calm", "Money & Admin", "systems"),
+        PlaybookCategoryMeta("energy_sleep", "Sleep & Energy Reset", "Sleep & Energy", "health"),
+        PlaybookCategoryMeta("home_errands", "Home & Errands", "Home", "systems"),
+        PlaybookCategoryMeta("emotional", "Emotional Regulation", "Calm Mind", "rest"),
+        PlaybookCategoryMeta("learning", "Learning & Memory", "Learning", "learning"),
+        PlaybookCategoryMeta("relationships", "Social Warmth & Care", "Relationships", "relationships")
+    )
+
     val PLAYBOOK_GUIDES: List<EnglishPlaybookGuideSpec> = listOf(
         EnglishPlaybookGuideSpec(
             id = "pb-say-no-warmly",
@@ -2494,6 +2514,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "communication",
             categoryLabel = "Communication & Boundaries",
             durationMinutes = 5,
+            pillarId = "people",
+            blockCategory = "relationships",
             whenToUse = "When your calendar or energy is full and saying yes would quietly build resentment.",
             steps = listOf(
                 "Acknowledge the person or request sincerely in one short sentence.",
@@ -2513,6 +2535,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "communication",
             categoryLabel = "Communication & Boundaries",
             durationMinutes = 15,
+            pillarId = "people",
+            blockCategory = "relationships",
             whenToUse = "When something small has been bugging you for days and needs gentle honesty.",
             steps = listOf(
                 "Ask for a calm 10-minute moment rather than dropping it mid-rush.",
@@ -2532,6 +2556,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "focus",
             categoryLabel = "Focus & Deep Work",
             durationMinutes = 15,
+            pillarId = "work",
+            blockCategory = "deep-work",
             whenToUse = "When a task keeps sliding forward because it feels vague or too big.",
             steps = listOf(
                 "Write the ugliest possible first physical action (e.g., 'open doc, type 3 bullets').",
@@ -2550,6 +2576,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "focus",
             categoryLabel = "Focus & Deep Work",
             durationMinutes = 10,
+            pillarId = "work",
+            blockCategory = "systems",
             whenToUse = "At the close of work so open loops stop humming through your evening.",
             steps = listOf(
                 "Check tomorrow's calendar for hard appointments and energy peaks.",
@@ -2568,6 +2596,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "money_admin",
             categoryLabel = "Money & Admin Calm",
             durationMinutes = 15,
+            pillarId = "mind",
+            blockCategory = "systems",
             whenToUse = "Once a week with tea or coffee so finances stay boring and calm.",
             steps = listOf(
                 "Check checking balance and any bills due in the next 14 days.",
@@ -2586,6 +2616,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "money_admin",
             categoryLabel = "Money & Admin Calm",
             durationMinutes = 25,
+            pillarId = "mind",
+            blockCategory = "systems",
             whenToUse = "When emails, forms, appointments, or receipts pile up quietly.",
             steps = listOf(
                 "Put on instrumental music and gather the 3 oldest micro-errands.",
@@ -2604,6 +2636,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "energy_sleep",
             categoryLabel = "Sleep & Energy Reset",
             durationMinutes = 15,
+            pillarId = "body",
+            blockCategory = "health",
             whenToUse = "Between 13:30 and 16:00 when focus blurs and scrolling starts calling.",
             steps = listOf(
                 "Drink a tall glass of cool water before reaching for extra caffeine.",
@@ -2622,6 +2656,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "energy_sleep",
             categoryLabel = "Sleep & Energy Reset",
             durationMinutes = 30,
+            pillarId = "rest",
+            blockCategory = "rest",
             whenToUse = "About 45 minutes before target sleep to cue calm parasympathetic tone.",
             steps = listOf(
                 "Dim overhead lights and switch to warm lamps or lower screen brightness.",
@@ -2640,6 +2676,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "home_errands",
             categoryLabel = "Home & Errands",
             durationMinutes = 10,
+            pillarId = "body",
+            blockCategory = "systems",
             whenToUse = "When visual clutter quietly raises tension before work or rest.",
             steps = listOf(
                 "Clear trash and cups to kitchen first — instant contrast.",
@@ -2658,6 +2696,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "home_errands",
             categoryLabel = "Home & Errands",
             durationMinutes = 20,
+            pillarId = "body",
+            blockCategory = "systems",
             whenToUse = "Before groceries, appointments, or leaving the house for a busy day.",
             steps = listOf(
                 "Group stops by neighborhood rather than priority order.",
@@ -2676,6 +2716,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "emotional",
             categoryLabel = "Emotional Regulation",
             durationMinutes = 5,
+            pillarId = "mind",
+            blockCategory = "rest",
             whenToUse = "When chest feels tight, thoughts race, or everything feels urgent at once.",
             steps = listOf(
                 "Name 3 physical objects you see and feel both feet on the floor.",
@@ -2694,6 +2736,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "emotional",
             categoryLabel = "Emotional Regulation",
             durationMinutes = 5,
+            pillarId = "mind",
+            blockCategory = "rest",
             whenToUse = "After missing habits, breaking a boundary, or losing an afternoon.",
             steps = listOf(
                 "Pause harsh self-criticism — guilt spirals cost tomorrow too.",
@@ -2712,6 +2756,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "learning",
             categoryLabel = "Learning & Memory",
             durationMinutes = 20,
+            pillarId = "learn",
+            blockCategory = "learning",
             whenToUse = "When reading feels passive and ideas slip away by the next morning.",
             steps = listOf(
                 "Read or watch one small chunk without highlighting everything.",
@@ -2730,6 +2776,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "learning",
             categoryLabel = "Learning & Memory",
             durationMinutes = 15,
+            pillarId = "learn",
+            blockCategory = "learning",
             whenToUse = "After finishing a book chapter, essay, or useful video.",
             steps = listOf(
                 "Pick only ONE idea worth testing in real life this week.",
@@ -2748,6 +2796,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "relationships",
             categoryLabel = "Social Warmth & Care",
             durationMinutes = 5,
+            pillarId = "people",
+            blockCategory = "relationships",
             whenToUse = "When it has been weeks since checking in on a friend or family member.",
             steps = listOf(
                 "Skip apologizing profusely for being busy — warmth matters more than guilt.",
@@ -2767,6 +2817,8 @@ object EnglishFlagshipCurriculumCatalog {
             categoryId = "relationships",
             categoryLabel = "Social Warmth & Care",
             durationMinutes = 10,
+            pillarId = "people",
+            blockCategory = "relationships",
             whenToUse = "When someone you care about is stressed or venting.",
             steps = listOf(
                 "Put phone face down and hold back quick advice for the first 3 minutes.",

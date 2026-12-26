@@ -10,6 +10,7 @@ enum class BottomNavGroupId(val id: String) {
     TODAY("today"),
     PLAN("plan"),
     LEARN("learn"),
+    VAULT("vault"),
     YOU("you")
 }
 
@@ -101,7 +102,7 @@ object TodayNavigationEngine {
 
     private const val MAX_NAV_HISTORY = 16
     private val supportedRouteIds = setOf(
-        "today", "plan", "timeblocking", "learn", "you",
+        "today", "plan", "timeblocking", "learn", "vault", "you",
         "growth", "insights", "reflect", "urge",
         "settings", "reminders", "plugins", "plugin_editor", "plugin_detail"
     )
@@ -115,7 +116,6 @@ object TodayNavigationEngine {
         val canonicalRoute = when (requestedRoute) {
             "timeblock", "time_block" -> "timeblocking"
             "home" -> "today"
-            "vault" -> "learn"
             else -> requestedRoute
         }
         val cleanRoute = canonicalRoute.takeIf { it in supportedRouteIds } ?: "today"
@@ -151,6 +151,12 @@ object TodayNavigationEngine {
                 title = "Learn",
                 subtitle = "Domains, library, notes & mind map",
                 navGroup = BottomNavGroupId.LEARN,
+                fallbackBack = NavDestinationRecord("today")
+            )
+            "vault" -> RouteScreenMeta(
+                title = "Vault",
+                subtitle = "Inbox, notes, resources & playbooks",
+                navGroup = BottomNavGroupId.VAULT,
                 fallbackBack = NavDestinationRecord("today")
             )
             "you" -> RouteScreenMeta(
@@ -336,6 +342,7 @@ object TodayNavigationEngine {
     private val growthHubOwnerOrder = listOf(
         BottomNavGroupId.PLAN,
         BottomNavGroupId.LEARN,
+        BottomNavGroupId.VAULT,
         BottomNavGroupId.YOU
     )
 
@@ -383,6 +390,17 @@ object TodayNavigationEngine {
                     else -> "Learning workspace"
                 }
             )
+            BottomNavGroupId.VAULT -> GrowthHubOwnerAction(
+                navGroup = BottomNavGroupId.VAULT,
+                routeId = "vault",
+                ownerLabel = "Vault",
+                actionLabel = "Open in Vault",
+                sectionHint = when (growthHubId) {
+                    "things_learned", "mindmap" -> "Notes & knowledge structure"
+                    "life_atlas" -> "Life Ledger records"
+                    else -> "Inbox, notes & resources"
+                }
+            )
         }
     }
 
@@ -397,7 +415,7 @@ object TodayNavigationEngine {
     }
 
     /**
-     * Settings, Reminders, and Plugins sit outside the 4 primary bottom-nav groups
+     * Settings, Reminders, and Plugins sit outside the 5 primary bottom-nav groups
      * so no primary tab falsely stays highlighted while browsing utility screens.
      */
     fun resolveBottomNavGroup(routeId: String): BottomNavGroupId? {
@@ -493,7 +511,7 @@ object TodayNavigationEngine {
                 val hub = if (separator < 0) null else line.substring(separator + 1).trim().ifBlank { null }
                 val normalized = normalizeDestination(route, hub)
                 val requestedRoute = route.lowercase(Locale.ROOT)
-                val isKnownRoute = requestedRoute in supportedRouteIds || requestedRoute in setOf("timeblock", "time_block", "home", "vault")
+                val isKnownRoute = requestedRoute in supportedRouteIds || requestedRoute in setOf("timeblock", "time_block", "home")
                 if (!isKnownRoute || normalized.routeId == "today" && requestedRoute !in setOf("today", "home")) {
                     null
                 } else {

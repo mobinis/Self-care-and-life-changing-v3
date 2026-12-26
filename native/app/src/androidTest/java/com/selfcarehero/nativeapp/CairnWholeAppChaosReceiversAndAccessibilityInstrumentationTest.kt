@@ -60,7 +60,7 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
             CairnUiTestDriver.waitForHomeChrome(composeRule)
             // Double-tap primary tabs rapidly to expose race/IndexOutOfBounds bugs
             repeat(3) {
-                listOf("Plan", "Learn", "You", "Today").forEach { tab ->
+                listOf("Plan", "Learn", "Vault", "You", "Today").forEach { tab ->
                     composeRule.onAllNodesWithContentDescription(tab).onFirst().performClick()
                     composeRule.onAllNodesWithContentDescription(tab).onFirst().performClick()
                 }
@@ -182,7 +182,7 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
             composeRule.onNodeWithContentDescription("Switch to Dark Mode").performClick()
             composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 6_000L)
 
-            listOf("Plan", "Learn", "You", "Today").forEach { tab ->
+            listOf("Plan", "Learn", "Vault", "You", "Today").forEach { tab ->
                 composeRule.onNodeWithContentDescription(tab).performClick()
                 composeRule.waitForIdle()
                 composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 6_000L)

@@ -31,6 +31,7 @@ class TodayAndNavigationParityTest {
             "today" to "Cairn",
             "plan" to "Plan",
             "timeblocking" to "Time Blocking",
+            "vault" to "Vault",
             "insights" to "Insights",
             "reflect" to "Reflect & Journal",
             "urge" to "Urge Surfing",
@@ -84,7 +85,7 @@ class TodayAndNavigationParityTest {
         assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("timeblocking"))
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("learn"))
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("growth"))
-        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("vault"))
+        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("vault"))
         assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("reflect"))
         assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("you"))
         assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("insights"))
@@ -587,7 +588,7 @@ class TodayAndNavigationParityTest {
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("growth"))
         assertNull(TodayNavigationEngine.resolveBottomNavGroup("settings", "systems"))
 
-        // Legacy serialized history round-trips intact (legacy vault normalizes to learn)
+        // Serialized history round-trips intact; Vault is a canonical root destination
         val raw = TodayNavigationEngine.serializeNavHistory(
             listOf(
                 NavDestinationRecord("learn", null),
@@ -600,7 +601,7 @@ class TodayAndNavigationParityTest {
             listOf(
                 NavDestinationRecord("learn", null),
                 NavDestinationRecord("growth", "library"),
-                NavDestinationRecord("learn", null),
+                NavDestinationRecord("vault", null),
                 NavDestinationRecord("growth", "life_atlas")
             ),
             TodayNavigationEngine.deserializeNavHistory(raw)

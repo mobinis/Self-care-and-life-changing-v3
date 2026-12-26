@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.domain.BottomNavGroupId
+import com.selfcarehero.nativeapp.domain.NavDestinationRecord
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,14 +27,14 @@ class Phase2NavigationAndHomeTest {
     }
 
     @Test
-    fun bottomBarUsesFourPrimaryEnvironmentsAndPreservesRouteMapping() {
+    fun bottomBarUsesFivePrimaryEnvironmentsAndPreservesRouteMapping() {
         val chrome = readMainSource("ui/components/AppShellChrome.kt")
 
         assertTrue(chrome.contains("""label = "Today""""))
         assertTrue(chrome.contains("""label = "Plan""""))
         assertTrue(chrome.contains("""label = "Learn""""))
+        assertTrue(chrome.contains("""label = "Vault""""))
         assertTrue(chrome.contains("""label = "You""""))
-        assertFalse(chrome.contains("""label = "Vault""""))
         assertTrue(chrome.contains("""contentDescription = "Quick Add""""))
         assertTrue(chrome.contains("CairnEditorialDivider()"))
         assertFalse(chrome.contains("""label = "Time Block""""))
@@ -44,7 +45,7 @@ class Phase2NavigationAndHomeTest {
         assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("timeblocking"))
         assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("timeblock"))
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("learn"))
-        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("vault"))
+        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("vault"))
         assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("reflect"))
         assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("you"))
         assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("insights"))
@@ -118,20 +119,19 @@ class Phase2NavigationAndHomeTest {
     }
 
     @Test
-    fun allFourteenRoutesAndAppShortcutsRemainIntact() {
+    fun allFifteenRoutesAndAppShortcutsRemainIntact() {
         val vm = readMainSource("ui/SanctuaryViewModel.kt")
         val appDir = resolveNativeAppDir()
         val shortcuts = File(appDir, "src/main/res/xml/shortcuts.xml").readText()
         val manifest = File(appDir, "src/main/AndroidManifest.xml").readText()
 
         listOf(
-            "TODAY(", "PLAN(", "TIME_BLOCK(", "LEARN(", "YOU(",
+            "TODAY(", "PLAN(", "TIME_BLOCK(", "LEARN(", "VAULT(", "YOU(",
             "GROWTH(", "INSIGHTS(", "REFLECT(", "URGE(", "REMINDERS(", "SETTINGS(",
             "PLUGINS(", "PLUGIN_DETAIL(", "PLUGIN_EDITOR("
         ).forEach { route ->
             assertTrue("SanctuaryRoute missing $route", vm.contains(route))
         }
-        assertFalse("Obsolete VAULT route must remain removed", vm.contains("VAULT("))
         assertFalse("Obsolete AI_HUB route must remain removed", vm.contains("AI_HUB("))
         assertTrue("shortcuts.xml must preserve 4 shortcuts", Regex("<shortcut\\s").findAll(shortcuts).count() == 4)
         assertTrue(
@@ -140,6 +140,29 @@ class Phase2NavigationAndHomeTest {
                 manifest.contains("""android:host="auth"""") &&
                 manifest.contains("""android:pathPrefix="/callback"""")
         )
+    }
+
+    @Test
+    fun vaultIsCanonicalRootDestinationRenderedByVaultHubWithoutLearnAlias() {
+        val normalized = TodayNavigationEngine.normalizeDestination("vault")
+        assertEquals("vault", normalized.routeId)
+        assertNull(normalized.growthHubId)
+
+        val meta = TodayNavigationEngine.resolveRouteMeta("vault")
+        assertEquals("Vault", meta.title)
+        assertEquals("Inbox, notes, resources & playbooks", meta.subtitle)
+        assertEquals(BottomNavGroupId.VAULT, meta.navGroup)
+        assertEquals(NavDestinationRecord("today"), meta.fallbackBack)
+        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("vault"))
+
+        val back = TodayNavigationEngine.resolveBackDestination(emptyList(), normalized)
+        assertFalse(back.shouldExitApp)
+        assertEquals(NavDestinationRecord("today"), back.target)
+        assertEquals("Back to Home", TodayNavigationEngine.getBackButtonLabel(back.target))
+
+        val main = readMainSource("MainActivity.kt")
+        assertTrue("MainActivity must register Vault route", main.contains("composable(SanctuaryRoute.VAULT.route)"))
+        assertTrue("MainActivity must render VaultHubScreen for Vault route", main.contains("VaultHubScreen("))
     }
 
     @Test

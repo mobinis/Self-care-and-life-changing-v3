@@ -5,7 +5,7 @@ set -uo pipefail
 # Verifies:
 # 1. Exact original ADB exit codes are captured (not negated by `if !`).
 # 2. APK installation is confirmed via `pm path` before reporting apk_installed=true.
-# 3. Canonical 14-route / 14-hub expectations are enforced.
+# 3. Canonical 15-route / 14-hub expectations are enforced.
 # 4. Incomplete/aborted runs exit non-zero and record infra_aborted=true + blocked counts.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -92,7 +92,9 @@ case "$ARGS" in
   <node package="io.github.mobinis.cairn" text="Plan" content-desc="" clickable="false" enabled="true" bounds="[40,360][240,420]" />
   <node package="io.github.mobinis.cairn" text="Time Blocking" content-desc="" clickable="false" enabled="true" bounds="[40,430][360,490]" />
   <node package="io.github.mobinis.cairn" text="Learn" content-desc="" clickable="false" enabled="true" bounds="[40,500][240,560]" />
-  <node package="io.github.mobinis.cairn" text="You" content-desc="" clickable="false" enabled="true" bounds="[40,570][240,630]" />
+  <node package="io.github.mobinis.cairn" text="Vault" content-desc="" clickable="false" enabled="true" bounds="[40,565][240,625]" />
+  <node package="io.github.mobinis.cairn" text="Inbox, notes, resources &amp; playbooks" content-desc="" clickable="false" enabled="true" bounds="[40,630][640,690]" />
+  <node package="io.github.mobinis.cairn" text="You" content-desc="" clickable="false" enabled="true" bounds="[40,695][240,755]" />
   <node package="io.github.mobinis.cairn" text="Whole-Life Domains" content-desc="" clickable="false" enabled="true" bounds="[40,640][460,700]" />
   <node package="io.github.mobinis.cairn" text="Insights" content-desc="" clickable="false" enabled="true" bounds="[40,710][320,770]" />
   <node package="io.github.mobinis.cairn" text="Reflect &amp; Journal" content-desc="" clickable="false" enabled="true" bounds="[40,780][460,840]" />
@@ -170,7 +172,7 @@ echo "dummy-apk" > "$FAKE_APK"
 MOCK_BIN="$TMP_ROOT/bin"
 make_mock_adb "$MOCK_BIN"
 
-# Case 1: Happy path — APK verified via pm path, 14/14 routes, 14/14 hubs, rc=0
+# Case 1: Happy path — APK verified via pm path, 15/15 routes, 14/14 hubs, rc=0
 OUT_OK="$TMP_ROOT/ok"
 PATH="$MOCK_BIN:$PATH" STEP_SLEEP_SEC=0 RETRY_SLEEP_SEC=0 REQUIRE_DEVICE=1 \
   bash "$HARNESS" "$OUT_OK" 5 "$FAKE_APK" >"$TMP_ROOT/ok.stdout" 2>&1
@@ -184,14 +186,14 @@ python3 - "$OUT_OK/exploration-coverage.json" <<'PY'
 import json, sys
 cov = json.load(open(sys.argv[1]))
 assert cov["apk_installed"] is True, cov
-assert cov["expected_routes"] == 14 and cov["visited_routes"] == 14 and cov["passed_routes"] == 14, cov
+assert cov["expected_routes"] == 15 and cov["visited_routes"] == 15 and cov["passed_routes"] == 15, cov
 assert cov["expected_hubs"] == 14 and cov["visited_hubs"] == 14 and cov["passed_hubs"] == 14, cov
 assert cov["blocked_routes"] == 0 and cov["blocked_hubs"] == 0, cov
 assert cov["infra_aborted"] is False and cov["complete"] is True, cov
 PY
-echo "PASS [1/3] happy_path (14 routes, 14 hubs, pm path verified)"
+echo "PASS [1/3] happy_path (15 routes, 14 hubs, pm path verified)"
 
-# Case 2: pm path fails after install -> apk_installed=false, infra_aborted=true, rc=1, blocked=14/14
+# Case 2: pm path fails after install -> apk_installed=false, infra_aborted=true, rc=1, blocked=15/15
 OUT_PM="$TMP_ROOT/pm_fail"
 PATH="$MOCK_BIN:$PATH" STEP_SLEEP_SEC=0 RETRY_SLEEP_SEC=0 REQUIRE_DEVICE=1 MOCK_PM_PATH_FAIL=1 MOCK_PM_PATH_RC=9 \
   bash "$HARNESS" "$OUT_PM" 5 "$FAKE_APK" >"$TMP_ROOT/pm.stdout" 2>&1
@@ -207,7 +209,7 @@ import json, sys
 cov = json.load(open(sys.argv[1]))
 assert cov["apk_installed"] is False, cov
 assert cov["infra_aborted"] is True and cov["complete"] is False, cov
-assert cov["blocked_routes"] == 14 and cov["blocked_hubs"] == 14, cov
+assert cov["blocked_routes"] == 15 and cov["blocked_hubs"] == 14, cov
 PY
 echo "PASS [2/3] pm_path_fail (refuses apk_installed=true, marks infra_aborted=true)"
 

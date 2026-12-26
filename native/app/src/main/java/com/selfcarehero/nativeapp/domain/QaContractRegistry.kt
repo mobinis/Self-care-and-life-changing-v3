@@ -171,7 +171,7 @@ object QaContractRegistry {
                 QaControlSpec("Plan", "Tab", "Bottom nav destination"),
                 QaControlSpec("Now", "Tab", "Today sub-tab")
             ),
-            expectedNavDestinations = listOf("plan", "learn", "you", "timeblocking", "settings"),
+            expectedNavDestinations = listOf("plan", "learn", "vault", "you", "timeblocking", "settings"),
             stateAndPersistenceExpectations = "Displays live daily habits/priorities/energy mode and persists toggles across recreate() and cold relaunch.",
             edgeStateBehavior = "Empty day shows gentle prompt; locked app shows PIN gate with no Home chrome leaked; low-energy mode reduces load safely.",
             privacyAndDestructiveGuards = "Zero personal journal text leaked in diagnostics; delete/archive actions require explicit confirmation.",
@@ -225,10 +225,26 @@ object QaContractRegistry {
                 QaControlSpec("Learn", "Tab", "Primary bottom nav"),
                 QaControlSpec("More Options", "Button", "ContentDescription")
             ),
-            expectedNavDestinations = listOf("growth", "today"),
+            expectedNavDestinations = listOf("growth", "vault", "today"),
             stateAndPersistenceExpectations = "Learning progress, study logs, research packs, fieldbook, mind map, and language sessions persist across cold relaunch.",
             edgeStateBehavior = "Offline/no-provider states keep local curated curriculum usable without blocking errors.",
             privacyAndDestructiveGuards = "External URLs validated strictly before opening; zero silent network calls.",
+            owningLayers = listOf(QaVerificationLayer.ANDROID_INSTRUMENTATION, QaVerificationLayer.MODEL_EXPLORATION, QaVerificationLayer.COMPOSE_ROBOLECTRIC),
+            owningTestSuite = "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest"
+        ),
+        QaScreenContract(
+            id = "vault",
+            kind = QaContractKind.ROUTE,
+            titleAnchor = "Vault",
+            subtitleAnchor = "Inbox, notes, resources & playbooks",
+            requiredControls = listOf(
+                QaControlSpec("Vault", "Tab", "Primary bottom nav"),
+                QaControlSpec("More Options", "Button", "ContentDescription")
+            ),
+            expectedNavDestinations = listOf("today", "learn", "reflect"),
+            stateAndPersistenceExpectations = "Inbox items, notes, saved resources, playbooks, and life ledger records reflect canonical persisted AppState and Room vault rows across recreate() and cold relaunch.",
+            edgeStateBehavior = "Empty Vault renders honest zero counts and guided empty states; locked Journal hides counts and body text without crashing.",
+            privacyAndDestructiveGuards = "Locked journal text, tags, moods, and aggregate counts stay hidden; external resource links are validated before opening.",
             owningLayers = listOf(QaVerificationLayer.ANDROID_INSTRUMENTATION, QaVerificationLayer.MODEL_EXPLORATION, QaVerificationLayer.COMPOSE_ROBOLECTRIC),
             owningTestSuite = "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest"
         ),

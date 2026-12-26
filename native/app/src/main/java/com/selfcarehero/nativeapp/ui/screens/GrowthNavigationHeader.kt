@@ -55,6 +55,7 @@ internal fun categoryKeyForGrowthHub(hub: GrowthHub): String = when (hub) {
 private fun sanctuaryRouteForOwner(group: BottomNavGroupId): SanctuaryRoute = when (group) {
     BottomNavGroupId.PLAN -> SanctuaryRoute.PLAN
     BottomNavGroupId.LEARN -> SanctuaryRoute.LEARN
+    BottomNavGroupId.VAULT -> SanctuaryRoute.VAULT
     BottomNavGroupId.YOU -> SanctuaryRoute.YOU
     BottomNavGroupId.TODAY -> SanctuaryRoute.TODAY
 }
@@ -62,6 +63,7 @@ private fun sanctuaryRouteForOwner(group: BottomNavGroupId): SanctuaryRoute = wh
 private fun labelForOwnerGroup(group: BottomNavGroupId): String = when (group) {
     BottomNavGroupId.PLAN -> "Plan"
     BottomNavGroupId.LEARN -> "Learn"
+    BottomNavGroupId.VAULT -> "Vault"
     BottomNavGroupId.YOU -> "You"
     BottomNavGroupId.TODAY -> "Today"
 }

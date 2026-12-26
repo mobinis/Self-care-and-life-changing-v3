@@ -1472,6 +1472,7 @@ fun SanctuaryViewModel.prepareExportContextPreview(
                         SanctuaryRoute.PLAN -> "Plan: Overview priorities, goals & projects/roadmaps, tasks & routines, calendar snapshot, and reviews."
                         SanctuaryRoute.TIME_BLOCK -> "Time Blocking: Now / Plan / Review modes, timeline scheduling, duration presets, focus timer."
                         SanctuaryRoute.LEARN -> "Learn: Personal development (6 domains), English Studio, financial literacy, library/.clx packs, Fieldbook, Things I Learned & Mind Map."
+                        SanctuaryRoute.VAULT -> "Vault: Capture Inbox, notes & concepts, saved resources, playbooks, life ledger records, and private journal boundary."
                         SanctuaryRoute.YOU -> "You: Profile & privacy-redacted Journal summary, Money & Venture Pillar, 16 Whole-Life Domains, Life Atlas, Insights, Settings & Plugins."
                         SanctuaryRoute.GROWTH -> "${GrowthHub.entries.size} native Growth Hubs (${GrowthHub.entries.joinToString { it.label }})."
                         SanctuaryRoute.INSIGHTS -> "Daily/weekly review scores, analytics charts, adherence metrics, Radar Balance."
@@ -1483,7 +1484,7 @@ fun SanctuaryViewModel.prepareExportContextPreview(
                         SanctuaryRoute.PLUGIN_EDITOR -> "Interactive drag-and-drop & accessible outline builder, deterministic simulator, .bloomplugin exporter."
                         SanctuaryRoute.PLUGIN_DETAIL -> "Host-owned UI container hosting slot approved.plugin.detail."
                     },
-                    backBehavior = if (r in setOf(SanctuaryRoute.TODAY, SanctuaryRoute.PLAN, SanctuaryRoute.LEARN, SanctuaryRoute.YOU)) {
+                    backBehavior = if (r in setOf(SanctuaryRoute.TODAY, SanctuaryRoute.PLAN, SanctuaryRoute.LEARN, SanctuaryRoute.VAULT, SanctuaryRoute.YOU)) {
                         "Root bottom-tab destination."
                     } else {
                         "Pops back to owning hub or Today."

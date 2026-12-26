@@ -42,6 +42,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnStatusBanner
 import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
 import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.openResourceCapture
+import com.selfcarehero.nativeapp.ui.practiceEnglishPlaybook
 import com.selfcarehero.nativeapp.ui.selectClxPackage
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
@@ -198,6 +199,13 @@ fun VaultHubScreen(
                 snapshot = snapshot,
                 onOpenFieldbook = { guideId -> viewModel.openFieldbook(guideId) },
                 onNavigateGrowth = onNavigateGrowth
+            )
+
+            VaultSection.PLAYBOOKS -> vaultPlaybooksSection(
+                completedPlaybookIds = appState.englishPracticeStudio?.completedPlaybookIds.orEmpty(),
+                onPracticePlaybook = { id, saveToRecall ->
+                    viewModel.practiceEnglishPlaybook(id, saveToRecall = saveToRecall)
+                }
             )
 
             VaultSection.RECORDS -> vaultRecordsSection(

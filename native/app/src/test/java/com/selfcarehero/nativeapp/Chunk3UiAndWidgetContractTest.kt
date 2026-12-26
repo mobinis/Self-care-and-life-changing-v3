@@ -19,7 +19,7 @@ class Chunk3UiAndWidgetContractTest {
     @Test
     fun navigationRoutesAndGrowthHubsMatchParitySpec() {
         val routes = SanctuaryRoute.entries.map { it.route }
-        assertEquals(14, routes.size)
+        assertEquals(15, routes.size)
         assertTrue(
             routes.containsAll(
                 listOf(
@@ -27,6 +27,7 @@ class Chunk3UiAndWidgetContractTest {
                     "plan",
                     "timeblocking",
                     "learn",
+                    "vault",
                     "you",
                     "growth",
                     "insights",

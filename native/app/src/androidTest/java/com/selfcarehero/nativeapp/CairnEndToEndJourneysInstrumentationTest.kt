@@ -44,14 +44,17 @@ class CairnEndToEndJourneysInstrumentationTest {
             composeRule.onNodeWithContentDescription("Today").assertExists()
             composeRule.onNodeWithContentDescription("Plan").assertExists()
             composeRule.onNodeWithContentDescription("Learn").assertExists()
+            composeRule.onNodeWithContentDescription("Vault").assertExists()
             composeRule.onNodeWithContentDescription("You").assertExists()
-            composeRule.onNodeWithContentDescription("Vault").assertDoesNotExist()
 
             composeRule.onNodeWithContentDescription("Plan").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 8_000L)
 
             composeRule.onNodeWithContentDescription("Learn").performClick()
             CairnUiTestDriver.requireTextVisible(composeRule, "Personal Development & Psychology", timeoutMs = 8_000L)
+
+            composeRule.onNodeWithContentDescription("Vault").performClick()
+            CairnUiTestDriver.requireTextVisible(composeRule, "Notes, records & resources", timeoutMs = 8_000L)
 
             composeRule.onNodeWithContentDescription("You").performClick()
             CairnUiTestDriver.requireTextVisible(composeRule, "Money & Venture Pillar", timeoutMs = 8_000L)
@@ -110,7 +113,7 @@ class CairnEndToEndJourneysInstrumentationTest {
 
     @Test
     fun primaryRoutesSatisfyCanonicalContractsAndAdversarialDeepLinksFallBackSafely() {
-        val primaryIds = listOf("today", "plan", "learn", "you")
+        val primaryIds = listOf("today", "plan", "learn", "vault", "you")
         primaryIds.forEach { routeId ->
             val contract = com.selfcarehero.nativeapp.domain.QaContractRegistry.contractForRoute(routeId)
                 ?: throw AssertionError("Missing QaScreenContract for route '$routeId'")

@@ -32,6 +32,7 @@ ROUTE_KEYWORDS: dict[str, tuple[str, ...]] = {
     "plan": ("plan", "goal", "task", "milestone"),
     "timeblocking": ("timeblock", "almanac", "schedule", "grid"),
     "learn": ("learn", "course", "library", "resource", "study"),
+    "vault": ("vault", "inbox", "note", "playbook", "ledger", "capture triage"),
     "you": ("profile", "identity", "you", "reward", "streak"),
     "growth": ("growth", "money", "career", "skill", "pillar", "hub"),
     "insights": ("insight", "analytics", "chart", "metric", "report"),

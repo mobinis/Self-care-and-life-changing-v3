@@ -121,6 +121,7 @@ import com.selfcarehero.nativeapp.ui.screens.CuratedResourceDetailDialog
 import com.selfcarehero.nativeapp.ui.screens.ResearchPackDetailDialog
 import com.selfcarehero.nativeapp.ui.screens.UniversalResourceCaptureDialog
 import com.selfcarehero.nativeapp.ui.screens.UrgeSurfingScreen
+import com.selfcarehero.nativeapp.ui.screens.VaultHubScreen
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.ResolveScreenSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
@@ -822,6 +823,24 @@ internal fun SanctuaryAppRoot(
                             )
                         }
                     }
+                    composable(SanctuaryRoute.VAULT.route) {
+                        ResolveScreenSanctuaryStyle(
+                            screenKey = "vault",
+                            themeSettings = appState.themePersonalization,
+                            presetOverride = prefs.stylePreset,
+                            isDarkMode = isDarkMode,
+                            tier4ThemePack = activeThemePack,
+                            tier4FontPack = activeFontPack,
+                            tier4FontScale = resolvedFontScale.toFloat(),
+                            tier4ReducedMotion = tier4ReducedMotion
+                        ) {
+                            VaultHubScreen(
+                                viewModel = viewModel,
+                                onNavigate = { route -> navigateTo(route) },
+                                onNavigateGrowth = { hub -> navigateTo(SanctuaryRoute.GROWTH, hub) }
+                            )
+                        }
+                    }
                     composable(SanctuaryRoute.YOU.route) {
                         ResolveScreenSanctuaryStyle(
                             screenKey = "insights",
@@ -1178,7 +1197,7 @@ internal fun SanctuaryAppRoot(
                             GlobalSearchActionKind.OPEN_REFLECT -> navigateTo(SanctuaryRoute.REFLECT)
                             GlobalSearchActionKind.QUICK_ADD_TASK -> viewModel.setQuickAddOpen(true)
                             GlobalSearchActionKind.OPEN_RESOURCE_CAPTURE -> viewModel.openResourceCapture()
-                            GlobalSearchActionKind.OPEN_VAULT_RESOURCES -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.LIBRARY)
+                            GlobalSearchActionKind.OPEN_VAULT_RESOURCES -> navigateTo(SanctuaryRoute.VAULT)
                         }
                     }
                 )
@@ -1226,7 +1245,7 @@ internal fun SanctuaryAppRoot(
                 UniversalResourceCaptureDialog(
                     viewModel = viewModel,
                     onDismiss = { viewModel.dismissResourceCapture() },
-                    onCommitDoneNavigateToResources = { navigateTo(SanctuaryRoute.GROWTH, GrowthHub.LIBRARY) }
+                    onCommitDoneNavigateToResources = { navigateTo(SanctuaryRoute.VAULT) }
                 )
             }
         }

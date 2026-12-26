@@ -166,6 +166,7 @@ fun SanctuaryHeaderBar(
                             SanctuaryRoute.PLAN -> "systems"
                             SanctuaryRoute.TIME_BLOCK -> "deep-work"
                             SanctuaryRoute.LEARN -> "learning"
+                            SanctuaryRoute.VAULT -> "learning"
                             SanctuaryRoute.YOU -> "systems"
                             SanctuaryRoute.GROWTH -> when (selectedGrowthHub) {
                                 GrowthHub.BODY -> "health"
@@ -302,6 +303,7 @@ fun SanctuaryHeaderBar(
             SanctuaryRoute.TODAY,
             SanctuaryRoute.PLAN,
             SanctuaryRoute.LEARN,
+            SanctuaryRoute.VAULT,
             SanctuaryRoute.YOU
         )
         if (isPrimaryShellDestination) {
@@ -1014,6 +1016,17 @@ fun SanctuaryBottomBar(
                         onClick = {
                             haptic.performIfEnabled(style.hapticsEnabled)
                             onSelectRoute(SanctuaryRoute.LEARN)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    BottomNavTabItem(
+                        label = "Vault",
+                        icon = CairnIcons.FolderOpen,
+                        categoryKey = "learning",
+                        selected = activeNavGroup == BottomNavGroupId.VAULT,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onSelectRoute(SanctuaryRoute.VAULT)
                         },
                         modifier = Modifier.weight(1f)
                     )

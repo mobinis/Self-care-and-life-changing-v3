@@ -23,6 +23,7 @@ enum class VaultSection(val id: String, val label: String) {
     OVERVIEW("overview", "Overview"),
     JOURNAL("journal", "Journal"),
     KNOWLEDGE("knowledge", "Notes"),
+    PLAYBOOKS("playbooks", "Playbooks"),
     RECORDS("records", "Records"),
     STRUCTURE("structure", "Mind Map"),
     RESOURCES("resources", "Resources")

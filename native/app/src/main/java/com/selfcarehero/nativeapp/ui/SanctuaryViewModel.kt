@@ -196,6 +196,7 @@ enum class SanctuaryRoute(val route: String, val label: String) {
     PLAN("plan", "Plan"),
     TIME_BLOCK("timeblocking", "Time Blocking"),
     LEARN("learn", "Learn"),
+    VAULT("vault", "Vault"),
     YOU("you", "You"),
     GROWTH("growth", "Growth"),
     INSIGHTS("insights", "Insights"),

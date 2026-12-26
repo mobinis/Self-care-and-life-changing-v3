@@ -66,7 +66,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
 
             // Rapidly thrash all primary tabs twice in a row
             repeat(2) {
-                listOf("Plan", "Learn", "You", "Today").forEach { tab ->
+                listOf("Plan", "Learn", "Vault", "You", "Today").forEach { tab ->
                     composeRule.onNodeWithContentDescription(tab).performClick()
                     composeRule.waitForIdle()
                 }

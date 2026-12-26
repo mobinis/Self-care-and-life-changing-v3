@@ -22,7 +22,7 @@ class QaContractRegistryTest {
         val hubIds = GrowthHub.entries.map { it.id }
 
         val report = QaContractRegistry.validateCompleteness(routeIds, hubIds)
-        assertEquals("Expected 14 SanctuaryRoutes", 14, report.expectedRoutes)
+        assertEquals("Expected 15 SanctuaryRoutes", 15, report.expectedRoutes)
         assertEquals("Expected 14 GrowthHubs", 14, report.expectedHubs)
         assertTrue(
             "Contract registry gaps found: missingRoutes=${report.missingRoutes}, extraRoutes=${report.extraRoutes}, missingHubs=${report.missingHubs}, extraHubs=${report.extraHubs}, invalid=${report.invalidContracts}",
@@ -79,7 +79,7 @@ class QaContractRegistryTest {
         assertEquals(1, summary.failed)
         assertTrue(summary.blocked >= 1)
         assertTrue(summary.inconclusive >= 1)
-        assertEquals(14, summary.routeContractsCount)
+        assertEquals(15, summary.routeContractsCount)
         assertEquals(14, summary.hubContractsCount)
 
         val findings = SelfTestEngine.collectOpenFindings(state)

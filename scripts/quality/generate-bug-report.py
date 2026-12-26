@@ -1181,7 +1181,7 @@ def _run_self_test() -> int:
         cov_file.write_text(
             json.dumps({
                 "apk_installed": False,
-                "expected_routes": 14,
+                "expected_routes": 15,
                 "visited_routes": 10,
                 "passed_routes": 10,
                 "failed_routes": 0,

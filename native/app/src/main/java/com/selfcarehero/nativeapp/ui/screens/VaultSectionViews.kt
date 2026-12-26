@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.selfcarehero.nativeapp.domain.CuratedLibraryState
+import com.selfcarehero.nativeapp.domain.EnglishFlagshipCurriculumCatalog
 import com.selfcarehero.nativeapp.domain.ResearchDiscoveryEngine
 import com.selfcarehero.nativeapp.domain.ResearchDiscoveryFilters
 import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
@@ -912,6 +913,155 @@ fun LazyListScope.vaultResourcesSection(
                     }
                 }
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+fun LazyListScope.vaultPlaybooksSection(
+    completedPlaybookIds: List<String>,
+    onPracticePlaybook: (String, Boolean) -> Unit
+) {
+    val categories = EnglishFlagshipCurriculumCatalog.PLAYBOOK_CATEGORIES
+    val guides = EnglishFlagshipCurriculumCatalog.PLAYBOOK_GUIDES
+    var selectedCategoryId by rememberSaveable { mutableStateOf("all") }
+    var expandedGuideId by rememberSaveable { mutableStateOf<String?>(null) }
+    val visibleGuides = if (selectedCategoryId == "all") guides else guides.filter { it.categoryId == selectedCategoryId }
+
+    item(key = "vault_playbooks_header") {
+        val style = LocalSanctuaryStyle.current
+        CairnCard(borderColor = style.categoryPalette("learning").border) {
+            CairnSectionTitle(
+                title = "Playbooks",
+                subtitle = "Real-life scripts, steps & quick-use guides — shared with English Studio",
+                categoryKey = "learning",
+                icon = CairnIcons.BookOpen,
+                badgeText = "${completedPlaybookIds.size}/${guides.size} practised"
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CairnSelectChip(
+                    label = "All",
+                    selected = selectedCategoryId == "all",
+                    onClick = { selectedCategoryId = "all" },
+                    isEmberHighlight = selectedCategoryId == "all"
+                )
+                categories.forEach { category ->
+                    CairnSelectChip(
+                        label = category.shortLabel,
+                        selected = selectedCategoryId == category.id,
+                        onClick = { selectedCategoryId = category.id },
+                        isEmberHighlight = selectedCategoryId == category.id
+                    )
+                }
+            }
+        }
+    }
+
+    if (visibleGuides.isEmpty()) {
+        item(key = "vault_playbooks_empty") {
+            CairnEmptyState(
+                title = "No playbooks in this category",
+                message = "Choose another category or All to view the built-in real-life playbooks.",
+                icon = CairnIcons.BookOpen,
+                categoryKey = "learning"
+            )
+        }
+    } else {
+        items(visibleGuides, key = { "pb_${it.id}" }) { guide ->
+            val style = LocalSanctuaryStyle.current
+            val isPractised = guide.id in completedPlaybookIds
+            val isExpanded = expandedGuideId == guide.id
+            CairnCard(borderColor = style.categoryPalette("learning").border) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = guide.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text1
+                            )
+                            Text(
+                                text = "${guide.categoryLabel} · ${guide.durationMinutes} min · ${guide.blockCategory.replace('-', ' ')}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text3
+                            )
+                        }
+                        if (isPractised) {
+                            CairnTagBadge(text = "Practised")
+                        }
+                    }
+                    Text(
+                        text = guide.whenToUse,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CairnSecondaryButton(
+                            onClick = { expandedGuideId = if (isExpanded) null else guide.id }
+                        ) {
+                            Text(if (isExpanded) "Hide steps" else "Quick use")
+                        }
+                    }
+                    if (isExpanded) {
+                        VaultSubHeading("Steps")
+                        guide.steps.forEachIndexed { index, step ->
+                            Text(
+                                text = "${index + 1}. $step",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
+                        }
+                        if (guide.scripts.isNotEmpty()) {
+                            VaultSubHeading("Scripts")
+                            guide.scripts.forEach { script ->
+                                CairnSunkenBox {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = script.label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            color = style.text1
+                                        )
+                                        Text(
+                                            text = script.text,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = style.text2
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        VaultSubHeading("Recall check")
+                        Text(
+                            text = guide.recallPrompt,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = style.text1
+                        )
+                        Text(
+                            text = guide.recallAnswer,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CairnPrimaryButton(onClick = { onPracticePlaybook(guide.id, false) }) {
+                                Text(if (isPractised) "Practise again" else "Mark practised")
+                            }
+                            CairnSecondaryButton(onClick = { onPracticePlaybook(guide.id, true) }) {
+                                Text("Practise + Recall")
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

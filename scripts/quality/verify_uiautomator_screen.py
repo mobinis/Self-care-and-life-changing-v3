@@ -6,7 +6,7 @@ verification against Android `uiautomator dump` XML output:
 - Rejects missing/malformed XML, empty hierarchies, and blank application screens.
 - Distinguishes Cairn crashes/ANRs from Pixel/Nexus Launcher ANRs, Android system ANRs,
   ambiguous system dialogs, permission dialogs, and wrong foreground apps.
-- Verifies expected destination text/content-desc tokens across all 14 active routes & 14 GrowthHubs.
+- Verifies expected destination text/content-desc tokens across all 15 active routes & 14 GrowthHubs.
 - Emits structured JSON diagnostics + button tap coordinates for controlled recovery.
 """
 
@@ -90,6 +90,7 @@ ROUTE_EXPECTED_TOKENS: dict[str, tuple[str, ...]] = {
     "plan": ("Plan", "Goals, tasks, routines & reviews"),
     "timeblocking": ("Time Blocking", "Planned vs actual timeline"),
     "learn": ("Learn", "Personal development, languages & study"),
+    "vault": ("Vault", "Inbox, notes, resources & playbooks"),
     "you": ("You", "Profile, insights, body & settings"),
     "growth": ("Whole-Life Domains", "Domains & Practices", "Growth", "Life Systems"),
     "insights": ("Insights", "Progression, balance & adherence"),
@@ -598,7 +599,7 @@ def _run_self_test() -> int:
         assert res["ok"] is False and res["status"] == "MALFORMED_XML" and res["classification"] == "MALFORMED_XML", res
 
         assert set(ROUTE_EXPECTED_TOKENS.keys()) == {
-            "today", "plan", "timeblocking", "learn", "you",
+            "today", "plan", "timeblocking", "learn", "vault", "you",
             "growth", "insights", "reflect", "urge", "settings", "reminders",
             "plugins", "plugin_editor", "plugin_detail",
         }

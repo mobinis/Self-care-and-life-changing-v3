@@ -100,7 +100,7 @@ class Phase8IntegrationAndPolishTest {
 
         val routeCount = Regex("""^\s*[A-Z_]+\("[^"]+"""", RegexOption.MULTILINE).findAll(routeBlock).count()
         val hubCount = Regex("""^\s*[A-Z_]+\("[^"]+"""", RegexOption.MULTILINE).findAll(hubBlock).count()
-        assertEquals(14, routeCount)
+        assertEquals(15, routeCount)
         assertEquals(14, hubCount)
 
         val appDir = resolveNativeAppDir()

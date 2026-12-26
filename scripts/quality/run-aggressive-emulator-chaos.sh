@@ -6,7 +6,7 @@ set -uo pipefail
 # Key guarantees (replaces shallow pidof-only checks):
 # - Verifies real rendered UI destination, foreground package, non-blank content, and
 #   absence of OS crash/ANR dialogs via `uiautomator dump` + verify_uiautomator_screen.py.
-# - Captures screenshots for all 14 routes, key display states (font_scale 2.0, landscape,
+# - Captures screenshots for all 15 routes, key display states (font_scale 2.0, landscape,
 #   dark mode, post-process-death), and failures under <output_dir>/screenshots/.
 # - Never silently swallows required ADB command failures (`|| true`); records exact
 #   exit code, command, device/API metadata, sequence ID, and repro command.
@@ -70,7 +70,7 @@ FAIL_SHOT_COUNT=0
 MAX_FAIL_SHOTS=40
 LAST_LOGCAT_LINES=0
 APK_INSTALLED=0
-EXPECTED_ROUTES_COUNT=14
+EXPECTED_ROUTES_COUNT=15
 EXPECTED_HUBS_COUNT=14
 ROUTES_VISITED=0
 ROUTES_PASSED=0
@@ -123,7 +123,7 @@ write_coverage() {
   "failed_steps": $FAIL_COUNT,
   "infra_incidents": ${INFRA_INCIDENT_COUNT:-0},
   "infra_aborted": $aborted_bool,
-  "complete": $([ "${INFRA_ABORTED:-0}" -eq 0 ] && [ "${APK_INSTALLED:-0}" -eq 1 ] && [ "${ROUTES_VISITED:-0}" -ge "${EXPECTED_ROUTES_COUNT:-14}" ] && [ "${HUBS_VISITED:-0}" -ge "${EXPECTED_HUBS_COUNT:-14}" ] && echo "true" || echo "false")
+  "complete": $([ "${INFRA_ABORTED:-0}" -eq 0 ] && [ "${APK_INSTALLED:-0}" -eq 1 ] && [ "${ROUTES_VISITED:-0}" -ge "${EXPECTED_ROUTES_COUNT:-15}" ] && [ "${HUBS_VISITED:-0}" -ge "${EXPECTED_HUBS_COUNT:-14}" ] && echo "true" || echo "false")
 }
 EOF
 }
@@ -618,10 +618,10 @@ fi
 verify_screen_state "cold_launch" "$T0" "today" "" "1" "adb shell am start -W -n $ACTIVITY"
 check_logcat_delta "cold_launch"
 
-# 2. All 14 SanctuaryRoutes — real UI destination assertion + screenshot for EVERY route
-echo "--- Verifying all 14 SanctuaryRoutes via uiautomator dump + screenshots (shuffle=${SHUFFLE_ORDER:-0}, seed=${MONKEY_SEED}) ---" | tee -a "$SUMMARY_FILE"
+# 2. All 15 SanctuaryRoutes — real UI destination assertion + screenshot for EVERY route
+echo "--- Verifying all 15 SanctuaryRoutes via uiautomator dump + screenshots (shuffle=${SHUFFLE_ORDER:-0}, seed=${MONKEY_SEED}) ---" | tee -a "$SUMMARY_FILE"
 ROUTE_LIST=(
-  "today" "plan" "timeblocking" "learn" "you"
+  "today" "plan" "timeblocking" "learn" "vault" "you"
   "growth" "insights" "reflect" "urge" "settings" "reminders"
   "plugins" "plugin_editor" "plugin_detail"
 )
