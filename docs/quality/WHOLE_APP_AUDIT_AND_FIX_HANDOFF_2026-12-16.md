@@ -107,10 +107,10 @@
 - **Evidence:** `bloomquest-release.zip` (24 MB), `BloomQuest-Restored-Checkpoint-Android.zip` (24 MB), `public/downloads/BloomQuest-App-Release.zip` (24 MB), `public/assets/aistudio/BLOOMPLUGIN_HANDOFF_GEMINI_COMPATIBLE_e2fb5a13.pdf` (34.8 MB).
 - **Proposed Action:** Requires explicit owner decision before deleting tracked artifacts; prefer GitHub Releases for APKs/ZIPs.
 
-### F-09 [P2 / CONFIRMED / NEEDS DECISION] Cloud AI Default Gemini Model IDs (`gemini-4-hydrogen`)
+### F-09 [P2 / CONFIRMED / RESOLVED] Cloud AI Default Gemini Model IDs (`gemini-2.5-flash`)
 - **Area:** Cloud AI Hub (`CloudAiHubEngine.kt:264`, `SanctuaryViewModelCloudAi.kt:141`, `CloudAiHubEngineTest.kt:76`)
-- **Evidence:** Default catalog references `"gemini-4-hydrogen"` / `"gemini-4-neon"`, which is also asserted in `CloudAiHubEngineTest.kt:76`.
-- **Proposed Action:** Decide whether to align default catalog IDs with live production Gemini model IDs (`gemini-2.5-flash` / `gemini-2.5-pro`) alongside updating `CloudAiHubEngineTest.kt`.
+- **Evidence:** Fictional IDs (`gemini-4-hydrogen`, `gemini-helium`, `gemini-3.5-flash-lite`, `gemini-4-neon`, `gemini-4-carbon`) replaced with production catalog: default `gemini-2.5-flash`, free `gemini-2.5-flash-lite` + `gemini-2.0-flash`, paid `gemini-2.5-pro` labeled `(Paid Key)`. All test assertions updated (commit `75bd775`).
+- **Proposed Action:** None — resolved; CI re-run pending on `main`.
 
 ## 6. Verification Matrix (Post-Last-Edit)
 | Check | Scope | Result | Notes |

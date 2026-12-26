@@ -29,8 +29,8 @@ This log records the tool/capability map, official platform research sources, mu
 3. **Direct Boot, `BroadcastReceiver.goAsync()` & Room Migrations (`developer.android.com`):**
    - `LOCKED_BOOT_COMPLETED` execution before first unlock, `createDeviceProtectedStorageContext()` restrictions (never persist sensitive journals/PINs/credentials in DPS), `goAsync()` + WakeLock + `pendingResult.finish()` inside `finally` under the 10-second ANR budget, and non-destructive Room migrations with exported JSON schemas.
 4. **Gemini Free-Tier Model Catalog (workspace `/skills/system_skills/gemini_api/SKILL.md`):**
-   - Free-tier models: `gemini-helium`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`.
-   - Paid-only models: `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-argon`.
+   - Free-tier models: `gemini-2.5-flash` (default), `gemini-2.5-flash-lite`, `gemini-2.0-flash`.
+   - Paid-only models: `gemini-2.5-pro`.
 
 ---
 
@@ -55,11 +55,11 @@ This log records the tool/capability map, official platform research sources, mu
 
 ### D-02: AI Studio Free-Plan Model Defaults & Zero-Backend AI Strategy
 
-| Dimension | Option A: Offline-First + Manual Handoff + Free-Tier Gemini Defaults (`gemini-4-hydrogen` default) *(Chosen)* | Option B: Paid-Key Gemini Flagships Default (`gemini-4-neon`/`carbon`) | Option C: Bundled Local LLM Runtime |
+| Dimension | Option A: Offline-First + Manual Handoff + Free-Tier Gemini Defaults (`gemini-2.5-flash` default) *(Chosen)* | Option B: Paid-Key Gemini Flagships Default (`gemini-2.5-pro`) | Option C: Bundled Local LLM Runtime |
 |---|---|---|---|
 | **User benefit / cost** | Zero mandatory cost or backend; free-plan users avoid `429` quota errors; paid models still selectable and clearly labeled `(Paid Key)` | Immediate `429`/billing failures for free-plan users | Zero network ever, but multi-GB APK/download and severe battery/RAM strain on Galaxy M31s |
 | **Privacy / offline** | Best privacy: core app works offline; private journals omitted from AI handoff by default | Same transport privacy, higher cost friction | Strongest theoretical privacy, unusable footprint on 6 GB RAM Exynos 9611 |
-| **Maintainability** | High; pre-existing tests asserting `gemini-4-hydrogen` remain intact | Same | Low (native C++/Vulkan/NNAPI build complexity) |
+| **Maintainability** | High; tests updated to assert production model IDs (`gemini-2.5-flash` default, `gemini-2.5-flash-lite`/`gemini-2.0-flash` free, `gemini-2.5-pro` paid) | Same | Low (native C++/Vulkan/NNAPI build complexity) |
 | **Effort / reversibility** | Already implemented & reversible | Trivial | Very high |
 
 - **Preferred Option:** **Option A** (`CloudAiHubEngine.kt:347-353`, `AiContextGraphBuilder.kt:138-144`).
