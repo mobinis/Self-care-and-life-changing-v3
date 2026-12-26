@@ -920,12 +920,14 @@ fun LazyListScope.vaultResourcesSection(
 @OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.vaultPlaybooksSection(
     completedPlaybookIds: List<String>,
+    selectedCategoryId: String,
+    onSelectCategory: (String) -> Unit,
+    expandedGuideId: String?,
+    onToggleGuideExpanded: (String?) -> Unit,
     onPracticePlaybook: (String, Boolean) -> Unit
 ) {
     val categories = EnglishFlagshipCurriculumCatalog.PLAYBOOK_CATEGORIES
     val guides = EnglishFlagshipCurriculumCatalog.PLAYBOOK_GUIDES
-    var selectedCategoryId by rememberSaveable { mutableStateOf("all") }
-    var expandedGuideId by rememberSaveable { mutableStateOf<String?>(null) }
     val visibleGuides = if (selectedCategoryId == "all") guides else guides.filter { it.categoryId == selectedCategoryId }
 
     item(key = "vault_playbooks_header") {
@@ -945,14 +947,14 @@ fun LazyListScope.vaultPlaybooksSection(
                 CairnSelectChip(
                     label = "All",
                     selected = selectedCategoryId == "all",
-                    onClick = { selectedCategoryId = "all" },
+                    onClick = { onSelectCategory("all") },
                     isEmberHighlight = selectedCategoryId == "all"
                 )
                 categories.forEach { category ->
                     CairnSelectChip(
                         label = category.shortLabel,
                         selected = selectedCategoryId == category.id,
-                        onClick = { selectedCategoryId = category.id },
+                        onClick = { onSelectCategory(category.id) },
                         isEmberHighlight = selectedCategoryId == category.id
                     )
                 }
@@ -1005,7 +1007,7 @@ fun LazyListScope.vaultPlaybooksSection(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CairnSecondaryButton(
-                            onClick = { expandedGuideId = if (isExpanded) null else guide.id }
+                            onClick = { onToggleGuideExpanded(if (isExpanded) null else guide.id) }
                         ) {
                             Text(if (isExpanded) "Hide steps" else "Quick use")
                         }

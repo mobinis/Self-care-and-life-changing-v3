@@ -77,6 +77,8 @@ fun VaultHubScreen(
     var resourceQuery by rememberSaveable { mutableStateOf("") }
     var resourceTopic by rememberSaveable { mutableStateOf<String?>(null) }
     var resourceStatusId by rememberSaveable { mutableStateOf(VaultResourceStatusFilter.ALL.id) }
+    var playbookCategoryId by rememberSaveable { mutableStateOf("all") }
+    var expandedPlaybookId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val freshToday = DateTimeUtils.todayStr()
@@ -203,6 +205,10 @@ fun VaultHubScreen(
 
             VaultSection.PLAYBOOKS -> vaultPlaybooksSection(
                 completedPlaybookIds = appState.englishPracticeStudio?.completedPlaybookIds.orEmpty(),
+                selectedCategoryId = playbookCategoryId,
+                onSelectCategory = { playbookCategoryId = it },
+                expandedGuideId = expandedPlaybookId,
+                onToggleGuideExpanded = { id -> expandedPlaybookId = id },
                 onPracticePlaybook = { id, saveToRecall ->
                     viewModel.practiceEnglishPlaybook(id, saveToRecall = saveToRecall)
                 }
