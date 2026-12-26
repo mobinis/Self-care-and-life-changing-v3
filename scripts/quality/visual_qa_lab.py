@@ -508,6 +508,30 @@ def analyze_xml_layout(
     clickable_nodes: list[dict[str, Any]] = []
     label_counts: dict[str, list[tuple[tuple[int, int, int, int], ET.Element]]] = {}
 
+    # Density/viewport capture race guard: when the UI dump was captured at a
+    # different layout size than the screenshot (e.g. density change not yet
+    # settled), overflow/clipping geometry is meaningless and produces false
+    # HIGH defects. Record as inconclusive review instead of failing the gate.
+    geometry_mismatch = False
+    if window_bounds is not None and screen_width > 0 and screen_height > 0:
+        dump_w = window_bounds[2] - window_bounds[0]
+        dump_h = window_bounds[3] - window_bounds[1]
+        if dump_w > screen_width + 20 or dump_h > screen_height + 20:
+            geometry_mismatch = True
+            findings.append(
+                VisualFinding(
+                    kind="capture_geometry_mismatch",
+                    severity="MEDIUM",
+                    category="layout",
+                    route=route,
+                    device_profile=device_profile,
+                    bounds=[window_bounds[0], window_bounds[1], window_bounds[2], window_bounds[3]],
+                    user_impact="Screenshot and UI dump dimensions disagree; layout overflow checks skipped for this capture.",
+                    detail=f"dump={dump_w}x{dump_h}px screenshot={screen_width}x{screen_height}px",
+                    replay_command=replay_command,
+                )
+            )
+
     def _descendant_label(node: ET.Element) -> str:
         for child in node.iter("node"):
             if child is node:
@@ -600,7 +624,7 @@ def analyze_xml_layout(
         # as TalkBack-invisible, while truly unlabeled nodes still fail below.
         effective_label = label or (_descendant_label(elem) if clickable else "")
 
-        if screen_width > 0 and (x2 > screen_width + 2 or x1 < -2):
+        if not geometry_mismatch and screen_width > 0 and (x2 > screen_width + 2 or x1 < -2):
             findings.append(
                 VisualFinding(
                     kind="horizontal_overflow",
@@ -634,7 +658,7 @@ def analyze_xml_layout(
             clickable_nodes.append({"bounds": bounds, "label": effective_label, "class": cls, "elem": elem})
             shown_label = effective_label[:32] or "unlabeled"
             # Check clipping under status/nav bars for any control
-            if y1 < status_bar_px - 6 and y2 > status_bar_px:
+            if not geometry_mismatch and y1 < status_bar_px - 6 and y2 > status_bar_px:
                 findings.append(
                     VisualFinding(
                         kind="status_bar_clipping",
@@ -648,7 +672,7 @@ def analyze_xml_layout(
                         replay_command=replay_command,
                     )
                 )
-            if landscape:
+            if not geometry_mismatch and landscape:
                 safe_right = screen_width - nav_bar_px
                 if x2 > safe_right + 6:
                     findings.append(
@@ -664,7 +688,7 @@ def analyze_xml_layout(
                             replay_command=replay_command,
                         )
                     )
-            elif not landscape and y2 > screen_height - nav_bar_px + 6:
+            elif not geometry_mismatch and (not landscape and y2 > screen_height - nav_bar_px + 6):
                 findings.append(
                     VisualFinding(
                         kind="nav_bar_clipping",

@@ -1144,3 +1144,19 @@ When a new meaningful defect is discovered and fixed, append an entry containing
   7. **Regression Prevention:** After adding any new native source/test, confirm `git status --short` lists it and `git check-ignore -v <path>` does not match; never use broad top-level directory ignores for active production trees.
   8. **Related:** `a012368`, Blueprint Phase 2, `DEC-011`.
 - **Reusable Prevention Rule:** Never add a blanket ignore for a live source root; ignore generated subdirectories (`native/dist/`, `build/`, `.gradle/`) and verify new files appear as untracked before committing.
+
+---
+
+### EL-062 — Visual QA false HIGH overflow on density-sweep geometry mismatch (`2026-12-26`)
+
+- **Identifiers & Date:** EL-062; CI `e8e8be9` run `51905894922` job `160481308045`; `2026-12-26`.
+- **11-Point Root-Cause Analysis:**
+  1. **Observed vs. Expected:** Visual QA Lab reported 68 HIGH `horizontal_overflow` layout defects on `profile_phone_narrow_360` (`today@phone_narrow_360`, 720x1600 screenshot) and failed the QA gate; expected no false overflow failures from a density/viewport capture race.
+  2. **Root Cause & Mechanism:** The multi-viewport sweep changed emulator density/window; the UIAutomator dump captured root bounds `[0,0,1080,2274]` while the screenshot was 720x1600. `analyze_xml_layout` compared node bounds against screenshot width, so every node extending past 720px was flagged.
+  3. **Impact & Scope:** `Visual QA Lab & Chaos Exploration (API 31)` and downstream Publish QA gate failed; JVM/unit/instrumentation/static all passed. No app UI defect evidenced (routes/hubs 15/15, 14/14 passed).
+  4. **Correct Fix & Alternatives:** Detect dump-vs-screenshot geometry mismatch (`window_bounds` larger than screenshot) and emit one MEDIUM `capture_geometry_mismatch` note while skipping geometry-dependent overflow/clipping checks. Alternatives: weaken all overflow checks (rejected) or add sleeps in chaos script only (helps but analyzer should still be honest about impossible geometry).
+  5. **Verification:** `python3 scripts/quality/visual_qa_lab.py --self-test` PASS locally; CI re-run pending.
+  6. **Consequence if unfixed:** Flaky/false red QA gate on viewport sweeps.
+  7. **Regression Prevention:** Any analyzer using screenshot dimensions must validate dump geometry consistency; impossible geometry becomes inconclusive evidence, not a fake app defect.
+  8. **Related:** `scripts/quality/visual_qa_lab.py`, `run-aggressive-emulator-chaos.sh`.
+- **Reusable Prevention Rule:** When automated visual evidence sources disagree on geometry (dump vs screenshot), report capture mismatch explicitly; never convert measurement incoherence into a HIGH app defect.
