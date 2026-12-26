@@ -241,6 +241,10 @@ class CaptureInboxEngineTest {
         assertTrue("UniversalQuickAddDialog must default to Capture", modals.contains("\"inbox\" to \"Capture\""))
         assertTrue("ViewModel must expose durable capture submission", vm.contains("fun submitCapture("))
         assertTrue("ViewModel must wire capture conversions", vm.contains("fun convertCaptureToTask(") && vm.contains("fun convertCaptureToNote("))
+        val todayModals = File(appDir, "src/main/java/com/selfcarehero/nativeapp/ui/screens/TodayModals.kt").readText()
+        val today = File(appDir, "src/main/java/com/selfcarehero/nativeapp/ui/screens/TodayScreen.kt").readText()
+        assertTrue("Today inline Quick Capture must include durable Inbox mode", todayModals.contains("3 to \"Inbox\"") && todayModals.contains("onSaveCapture(name.trim())"))
+        assertTrue("TodayScreen must connect inline capture to ViewModel", today.contains("viewModel.submitCapture(text)"))
     }
 
     private fun resolveNativeAppDir(): File {

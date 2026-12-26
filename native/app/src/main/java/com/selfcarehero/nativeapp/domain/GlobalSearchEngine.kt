@@ -1253,8 +1253,8 @@ object GlobalSearchEngine {
         val out = mutableListOf<GlobalSearchSuggestion>()
         out += GlobalSearchSuggestion(
             id = "sug_quick_add",
-            label = "Quick Add Task or Block",
-            subtitle = "Create a task, habit, or time block right from search",
+            label = "Quick Capture / Add Item",
+            subtitle = "Save to Inbox or create a task, habit, or time block",
             badge = "Create",
             categoryKey = "deep-work",
             actionKind = GlobalSearchActionKind.QUICK_ADD_TASK

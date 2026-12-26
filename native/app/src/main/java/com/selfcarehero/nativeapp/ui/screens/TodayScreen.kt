@@ -3376,6 +3376,7 @@ fun TodayScreen(
             appState = appState,
             today = today,
             onDismiss = { showQuickAddModal = false },
+            onSaveCapture = { text -> viewModel.submitCapture(text) },
             onSaveHabit = { name, emoji, anchor, cue, essential ->
                 val now = System.currentTimeMillis()
                 val newId = "n_$now"

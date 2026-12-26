@@ -62,10 +62,11 @@ fun TodayQuickAddDialog(
     onDismiss: () -> Unit,
     onSaveHabit: (name: String, emoji: String, anchor: String?, cue: String?, essential: Boolean) -> Unit,
     onSaveTask: (title: String, duration: Int, date: String) -> Unit,
-    onSaveHorizon: (title: String, startDate: String, isRange: Boolean, endDate: String?, startTime: String?, loc: String?) -> Unit
+    onSaveHorizon: (title: String, startDate: String, isRange: Boolean, endDate: String?, startTime: String?, loc: String?) -> Unit,
+    onSaveCapture: (text: String) -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
-    var mode by remember { mutableIntStateOf(0) } // 0=Practice, 1=Task, 2=Horizon
+    var mode by remember { mutableIntStateOf(3) } // 0=Practice, 1=Task, 2=Horizon, 3=Inbox Capture
     var name by remember { mutableStateOf("") }
     var nameError by remember { mutableStateOf<String?>(null) }
     var emoji by remember { mutableStateOf("🌿") }
@@ -114,7 +115,7 @@ fun TodayQuickAddDialog(
                 }
 
                 CairnSegmentBar(
-                    items = listOf(0 to "Practice", 1 to "Task", 2 to "Horizon"),
+                    items = listOf(3 to "Inbox", 0 to "Practice", 1 to "Task", 2 to "Horizon"),
                     selectedValue = mode,
                     onSelect = { mode = it; nameError = null }
                 )
@@ -125,17 +126,26 @@ fun TodayQuickAddDialog(
                     label = {
                         Text(
                             when (mode) {
+                                3 -> "Capture anything"
                                 0 -> "Practice Name"
                                 1 -> "Task Title"
                                 else -> "Horizon Plan Title"
                             }
                         )
                     },
-                    singleLine = true,
+                    singleLine = mode != 3,
+                    maxLines = if (mode == 3) 4 else 1,
                     isError = nameError != null,
                     supportingText = nameError?.let { { Text(it, color = style.danger) } },
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (mode == 3) {
+                    Text(
+                        text = "Auto-saved to Vault → Inbox. Triage into a task, goal, or note when you're ready.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text3
+                    )
+                }
 
                 when (mode) {
                     0 -> {
@@ -278,6 +288,7 @@ fun TodayQuickAddDialog(
                                 return@CairnPrimaryButton
                             }
                             when (mode) {
+                                3 -> onSaveCapture(name.trim())
                                 0 -> onSaveHabit(name.trim(), emoji.ifBlank { "🌿" }, anchor.ifBlank { null }, cue.ifBlank { null }, essential)
                                 1 -> onSaveTask(name.trim(), duration, today)
                                 else -> onSaveHorizon(

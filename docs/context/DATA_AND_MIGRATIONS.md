@@ -44,6 +44,7 @@ In `SanctuaryRepository.kt:157-162`:
 | 16 | Money / accounts / tx / budgets | `AppState.moneyPillar` (integer minor units, BDT + multi-currency) | `Finance*` family (`Vault -> Money`) | `SENSITIVE_FINANCE` |
 | 17 | Content production | Partially inside `moneyPillar` (`MoneyContentStage`) | `ContentItem` (`Vault -> Venture/Content`) | `PERSONAL` |
 | 18 | Reminders / alarms | `rm`, `multiDayAlarms`, `alarm_reminders`, `alarm_instances`, `alarm_events`, Direct Boot | `Reminder` / `AlarmInstance` / `AlarmEvent` + minimal DE mirror | `GENERAL` (no PII on lockscreen) |
+| 19 | Global Capture Inbox | `AppState.captureInbox` (single owner; conversions write to `connectedTasks` / `connectedGoals` / `learnedItems`) | `CaptureRecord` (`Vault -> Inbox` via `CaptureInboxEngine`) | `PERSONAL` (not journal-encrypted; Journal remains separate `PRIVATE_VAULT`) |
 
 ## 4. Mandatory Migration Gate (Room v5 → v6 & Legacy Store Retirement)
 
