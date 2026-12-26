@@ -1,0 +1,25 @@
+
+CAIRN BLUEPRINT BUNDLE
+Prepared: 2026-12-25
+Target: mobinis/Self-care-and-life-changing-v3 (native Android)
+
+Owner decision encoded:
+- Delete current React/Vite preview/companion and preview-only support.
+- Thoroughly debug and remove obsolete/duplicate/broken/out-of-scope repository and app components.
+- Preserve the viable native Android skeleton and valuable user data/content.
+- Rebuild on the existing native foundation with five root areas: Today, Plan, Learn, Vault, You.
+
+Files:
+README.md / 00_READ_ME_FIRST.md — entrypoint and usage
+01_MASTER_PRODUCT_BLUEPRINT.md — complete product definition
+02_REPOSITORY_TEARDOWN_REBUILD.md — teardown, preservation, migration and native rebuild mandate
+03_DATA_MODEL_AND_INTEGRATION.md — canonical record ownership, relationships, privacy and integration
+04_VISUAL_REFERENCE_PROMPTS.md — all 37 previously supplied visual references and per-reference prompts
+05_OPENCODE_EXECUTION_PROMPTS.md — persistent OpenCode instruction and 11 sequential implementation prompts
+06_ACCEPTANCE_GATES_AND_QA.md — measurable gates and end-to-end workflows
+07_VISUAL_ARCHITECTURE_DIAGRAMS.md — Mermaid diagrams for product, data, flows and stages
+08_SCREEN_INVENTORY_AND_CONTRACTS.md — screen-by-screen inventory and interaction contracts
+
+Start with PROMPT 0 in 05_OPENCODE_EXECUTION_PROMPTS.md. It is read-only.
+Do not submit all implementation prompts at once.
+The owner performs GitHub synchronization manually.

@@ -1078,3 +1078,19 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Honest Verification Status (`PARTIALLY VERIFIED`):** Locally PASS: `run-qa.sh --tier 1` (18/18), `visual_qa_lab.py --self-test`, `state_aware_explorer.py --self-test`, `check_kotlin_syntax.py` (391 files, 0 traps), `check_static_quality.py` (247 main / 129 unit / 15 androidTest, 0 violations), `npm run lint`, `npm test` (166/166), `npm run build`. Old-corpus XML analysis confirms analyzer findings reduced from 48 to real actionable set with no false ghost/snackbar/row-cell findings. Native Gradle compile/lint/unit/instrumentation/emulator runs remain **BLOCKED locally** (no JDK 17 / Android SDK 36 / adb / KVM) and require GitHub Actions CI.
 - **Reusable Prevention Rule:** Never wrap a standalone Checkbox/RadioButton inside an already-clickable row without merging semantics (`toggleable`/`selectable` on the row and `null` callback on the child); apply horizontal safe-drawing/navigation-bar insets to edge-to-edge headers and FAB slots for landscape; scope duplicate-label analyzers to actual sibling groups and filter transitional zero-bounds semantics; verify deletions actually exist in Git HEAD rather than trusting prior cleanup reports.
 - **Related Incidents:** `EL-043`, `EL-044`, `EL-056`.
+
+---
+
+### EL-058 — Robolectric SDK 35 `android-all` Jar Required on the `robolectricSdk` Configuration (`2026-12-26`)
+
+- **Identifiers & Date:** EL-058, `2026-12-26`
+- **Observed vs. Expected:** All 217 Robolectric JVM unit tests failed with `IllegalArgumentException: Path is not a file: .../robolectric-deps/android-all-instrumented-15-robolectric-12650502-i7.jar` (`LocalDependencyResolver.java:50`) in CI, even though every test class pins `@Config(sdk = [34])` / `robolectric.properties` `sdk=34`.
+- **Root Cause & Underlying Mechanism:** Robolectric 4.14.1 `SandboxManager.getAndroidSandbox()` always resolves `sdkCollection.getMaxSupportedSdk()` (API 35) as the `compileSdk` (`SandboxManager.java:65`, `DefaultSdkProvider.java:78`), so the SDK 35 `android-all-instrumented` jar must be resolvable on the Gradle `robolectricSdk` configuration regardless of the runtime SDK.
+- **Why Previous Safeguards Failed:** The earlier removal of the SDK 35 prefetch artifact (commit `510c159`) was based on the false assumption that `@Config(sdk = [34])` skips max-SDK resolution; disproved by the Robolectric source.
+- **Incorrect Assumption/Pattern:** "Runtime SDK pin implies the compileSdk jar is unnecessary."
+- **Actual Correction:** Restored `robolectric-android-all-sdk35` (`15-robolectric-12650502-i7`) in `native/gradle/libs.versions.toml` and added it to the `robolectricSdk` configuration in `native/app/build.gradle.kts` (SDK 34 remains the runtime SDK). CI re-run pending push.
+- **Regression Test Added:** none possible locally (JVM execution BLOCKED in this container); the existing Robolectric suite (1,261 `@Test`) is the regression suite once CI runs.
+- **Verification Status:** PARTIALLY VERIFIED (source-level proof from Robolectric 4.14.1; JVM re-run pending CI).
+- **Affected Components/Risks:** `native/gradle/libs.versions.toml`, `native/app/build.gradle.kts`, all Robolectric JVM tests (217 of 1,261).
+- **Reusable Prevention Rule:** Never remove the `robolectricSdk` configuration entries for the max supported Robolectric SDK; keep the runtime SDK pin (`sdk=34`) in tests while still resolving the compileSdk jar.
+- **Related Incidents:** `CI-217-ROBOLECTRIC-SDK35`; the original assumption is recorded in `EL-057` item 8 (Robolectric SDK default/prefetch mismatch).
