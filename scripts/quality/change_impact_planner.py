@@ -3,9 +3,9 @@
 
 Given a list of changed files (from git diff base..head, a file list, or explicit args),
 determines:
-  1. Which CI lanes actually need to run (`web`, `android_jvm`, `android_apk`, `emulator`, `qa_scripts`).
-  2. Which existing unit tests (`src/test/`), instrumentation tests (`src/androidTest/`),
-     and Cairn routes/screens are impacted by the change.
+  1. Which CI lanes actually need to run (`android_jvm`, `android_apk`, `emulator`, `qa_scripts`).
+  2. Which existing unit tests (`native/app/src/test/`), instrumentation tests
+     (`native/app/src/androidTest/`), and Cairn routes/screens are impacted by the change.
   3. Whether modified production source files have ANY matching test file or test update
      in the same change set — loudly surfacing untested new changes!
   4. Whether any AGENTS.md protected invariant was modified.
@@ -90,7 +90,7 @@ def _stem_tokens(path_str: str) -> list[str]:
 def _index_tests(repo_root: Path) -> tuple[list[str], list[str], list[str]]:
     jvm_tests: list[str] = []
     android_tests: list[str] = []
-    web_tests: list[str] = []
+    script_tests: list[str] = []
     for sub, target in (
         ("native/app/src/test", jvm_tests),
         ("native/app/src/androidTest", android_tests),
@@ -99,22 +99,15 @@ def _index_tests(repo_root: Path) -> tuple[list[str], list[str], list[str]]:
         if root.is_dir():
             for f in sorted(root.rglob("*.kt")):
                 target.append(str(f.relative_to(repo_root)).replace("\\", "/"))
-    src_root = repo_root / "src"
-    if src_root.is_dir():
-        for f in sorted(src_root.rglob("*")):
-            if f.is_file() and re.search(r"\.(?:test|spec)\.(?:ts|tsx|js|mjs)$", f.name):
-                web_tests.append(str(f.relative_to(repo_root)).replace("\\", "/"))
     q_root = repo_root / "scripts" / "quality"
     if q_root.is_dir():
         for f in sorted(q_root.glob("*.test.*")):
-            web_tests.append(str(f.relative_to(repo_root)).replace("\\", "/"))
-    return jvm_tests, android_tests, web_tests
+            script_tests.append(str(f.relative_to(repo_root)).replace("\\", "/"))
+    return jvm_tests, android_tests, script_tests
 
 
 def _is_production_file(norm: str) -> bool:
     if norm.startswith("native/app/src/main/java/") and norm.endswith(".kt"):
-        return True
-    if norm.startswith("src/") and re.search(r"\.(?:ts|tsx)$", norm) and not re.search(r"\.(?:test|spec)\.", norm):
         return True
     return False
 
@@ -156,12 +149,11 @@ def plan_change_impact(
 ) -> dict[str, Any]:
     config = load_config(config_path)
     invariants = config.get("protected_invariants") or []
-    jvm_tests, android_tests, web_tests = _index_tests(repo_root)
+    jvm_tests, android_tests, script_tests = _index_tests(repo_root)
 
     clean_files = sorted({f.strip().replace("\\", "/").lstrip("./") for f in changed_files if f.strip()})
     changed_tests = {f for f in clean_files if _is_test_file(f)}
 
-    run_web = unknown_diff or not clean_files
     run_android_jvm = unknown_diff or not clean_files
     run_android_apk = unknown_diff or not clean_files
     run_emulator = unknown_diff or not clean_files
@@ -171,7 +163,7 @@ def plan_change_impact(
     impacted_routes: set[str] = set()
     impacted_jvm_tests: set[str] = set()
     impacted_android_tests: set[str] = set()
-    impacted_web_tests: set[str] = set()
+    impacted_script_tests: set[str] = set()
     file_matrix: list[dict[str, Any]] = []
     untested_changes: list[dict[str, Any]] = []
 
@@ -184,17 +176,12 @@ def plan_change_impact(
                 run_android_jvm = True
                 run_android_apk = True
                 run_emulator = True
-            if f.startswith(".github/actions/setup-cairn-bun") or f.startswith(".github/workflows/repo-checks"):
-                run_web = True
         elif f.startswith("native/"):
             risk = "android_ui" if "/ui/" in f or "Theme" in f or "Screen" in f or "Views" in f else "android_core"
             run_android_jvm = True
             run_android_apk = True
             if risk == "android_ui" or "/src/androidTest/" in f or "AndroidManifest.xml" in f or "/data/" in f or "/security/" in f or "/alarm/" in f:
                 run_emulator = True
-        elif f.startswith("src/") or f in ("package.json", "bun.lock", "vite.config.ts", "tsconfig.json", "index.html"):
-            risk = "web"
-            run_web = True
         elif f.endswith(".md") or f.startswith("docs/"):
             risk = "docs"
         else:
@@ -215,13 +202,13 @@ def plan_change_impact(
 
         matched_jvm = _match_tests(f, jvm_tests) if f.startswith("native/") else []
         matched_and = _match_tests(f, android_tests) if f.startswith("native/") else []
-        matched_web = _match_tests(f, web_tests) if (f.startswith("src/") or f.startswith("scripts/quality/")) else []
+        matched_script = _match_tests(f, script_tests) if f.startswith("scripts/quality/") else []
         impacted_jvm_tests.update(matched_jvm)
         impacted_android_tests.update(matched_and)
-        impacted_web_tests.update(matched_web)
+        impacted_script_tests.update(matched_script)
 
-        has_updated_test = any(t in changed_tests for t in (matched_jvm + matched_and + matched_web))
-        has_existing_test = bool(matched_jvm or matched_and or matched_web)
+        has_updated_test = any(t in changed_tests for t in (matched_jvm + matched_and + matched_script))
+        has_existing_test = bool(matched_jvm or matched_and or matched_script)
         is_prod = _is_production_file(f)
 
         entry = {
@@ -230,7 +217,7 @@ def plan_change_impact(
             "routes": routes,
             "matched_jvm_tests": matched_jvm,
             "matched_android_tests": matched_and,
-            "matched_web_tests": matched_web,
+            "matched_script_tests": matched_script,
             "has_existing_test": has_existing_test,
             "has_updated_test": has_updated_test,
             "needs_test_attention": is_prod and not has_updated_test,
@@ -246,7 +233,7 @@ def plan_change_impact(
             untested_changes.append({
                 "file": f,
                 "reason": "existing_tests_not_updated",
-                "recommendation": f"Verify/update existing tests: {', '.join((matched_jvm + matched_and + matched_web)[:3])}",
+                "recommendation": f"Verify/update existing tests: {', '.join((matched_jvm + matched_and + matched_script)[:3])}",
             })
 
     target_test_classes = sorted({Path(p).stem for p in (impacted_jvm_tests | impacted_android_tests)})
@@ -257,7 +244,6 @@ def plan_change_impact(
         "unknown_diff": unknown_diff,
         "changed_files_count": len(clean_files),
         "lanes": {
-            "run_web": run_web,
             "run_android_jvm": run_android_jvm,
             "run_android_apk": run_android_apk,
             "run_emulator": run_emulator,
@@ -279,7 +265,7 @@ def render_markdown(plan: dict[str, Any]) -> str:
         "### Change-Impact & New-Change Verification Plan",
         "",
         f"- **Changed Files:** `{plan['changed_files_count']}`" + (" (`full fallback — diff unavailable`)" if plan["unknown_diff"] else ""),
-        f"- **Active Lanes:** web=`{lanes['run_web']}` · android_jvm=`{lanes['run_android_jvm']}` · android_apk=`{lanes['run_android_apk']}` · emulator=`{lanes['run_emulator']}` · qa_scripts=`{lanes['run_qa_scripts']}`",
+        f"- **Active Lanes:** android_jvm=`{lanes['run_android_jvm']}` · android_apk=`{lanes['run_android_apk']}` · emulator=`{lanes['run_emulator']}` · qa_scripts=`{lanes['run_qa_scripts']}`",
         f"- **Targeted Routes:** `{', '.join(plan['target_routes']) or 'all'}`",
         f"- **New-Change Test Attention:** `{plan['untested_changes_count']}` file(s) (`{plan['no_matching_test_count']}` with **no** matching test file)",
     ]
@@ -303,38 +289,30 @@ def _run_self_test() -> int:
         (fake / "native/app/src/main/java/com/selfcarehero/nativeapp/ui/BrandNewUnverified.kt").write_text("", encoding="utf-8")
         (fake / "native/app/src/test/java").mkdir(parents=True)
         (fake / "native/app/src/test/java/FocusTimerScreenTest.kt").write_text("", encoding="utf-8")
-        (fake / "src").mkdir(parents=True)
-        (fake / "src/moneyEngine.ts").write_text("", encoding="utf-8")
-        (fake / "src/moneyEngine.test.ts").write_text("", encoding="utf-8")
-
         cfg = fake / "cfg.json"
         cfg.write_text(json.dumps({"protected_invariants": ["native/app/src/main/AndroidManifest.xml"]}), encoding="utf-8")
 
-        # Test 1: UI change + untouched test + brand new untested file + web change with test updated
+        # Test 1: UI change + untouched test + brand new untested file
         plan = plan_change_impact(
             fake,
             [
                 "native/app/src/main/java/com/selfcarehero/nativeapp/ui/FocusTimerScreen.kt",
                 "native/app/src/main/java/com/selfcarehero/nativeapp/ui/BrandNewUnverified.kt",
-                "src/moneyEngine.ts",
-                "src/moneyEngine.test.ts",
             ],
             config_path=cfg,
         )
         assert plan["lanes"]["run_android_jvm"] is True
         assert plan["lanes"]["run_emulator"] is True
-        assert plan["lanes"]["run_web"] is True
         assert "FocusTimerScreenTest" in plan["target_test_classes"]
         reasons = {u["file"]: u["reason"] for u in plan["untested_changes"]}
         assert reasons["native/app/src/main/java/com/selfcarehero/nativeapp/ui/BrandNewUnverified.kt"] == "no_matching_test_file_found"
         assert reasons["native/app/src/main/java/com/selfcarehero/nativeapp/ui/FocusTimerScreen.kt"] == "existing_tests_not_updated"
-        assert "src/moneyEngine.ts" not in reasons, reasons
+        assert "run_web" not in plan["lanes"]
 
         # Test 2: Docs-only change skips emulator & android builds
         docs_plan = plan_change_impact(fake, ["docs/README.md"], config_path=cfg)
         assert docs_plan["lanes"]["run_emulator"] is False
         assert docs_plan["lanes"]["run_android_apk"] is False
-        assert docs_plan["lanes"]["run_web"] is False
 
         # Test 3: Protected invariant forces full Android + emulator verification
         sec_plan = plan_change_impact(fake, ["native/app/src/main/AndroidManifest.xml"], config_path=cfg)

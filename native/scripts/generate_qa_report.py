@@ -4,7 +4,7 @@ Cairn Native Android QA Report Generator & Gate.
 
 Parses JUnit XML test results, Android Lint XML results (optional), JaCoCo XML
 coverage reports (optional), Kotlin @Test source discovery, androidTest inventory,
-TypeScript test summary JSON (optional), and the Cairn QA Test Catalogue JSON
+and the Cairn QA Test Catalogue JSON
 to produce:
   - summary.json (machine-readable)
   - summary.md   (terminal / GitHub Actions step summary)
@@ -723,7 +723,7 @@ def main(argv: list[str] | None = None) -> int:
             "cd native && ./gradlew :app:testDebugUnitTest :app:jacocoTestDebugUnitTestReport --no-daemon",
             "cd native && ./gradlew :app:lintDebug -Pandroid.lint.checkTestSources=false --no-daemon",
             "python3 native/scripts/check_static_quality.py",
-            "npm run lint && npm test && npm run build",
+            "python3 scripts/quality/validate-test-inventory.py",
         ],
     }
 

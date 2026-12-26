@@ -3,8 +3,8 @@ set -uo pipefail
 
 # Honest tiered QA Lab v2 runner for Cairn.
 # Tiers:
-#   --tier 1   Fast Feedback (guardrails + static QA + QA Lab self-tests + Web lint/test)
-#   --tier 2   PR Gate (Tier 1 + Web build + HTML QA report + Android JVM/Lint/APK if installed)
+#   --tier 1   Fast Feedback (guardrails + static QA + QA Lab self-tests)
+#   --tier 2   PR Gate (Tier 1 + HTML QA report + Android JVM/Lint/APK if installed)
 #   --tier 3   Full Gate (Tier 2 + connected Android emulator instrumentation; default)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -77,25 +77,8 @@ if command -v node >/dev/null 2>&1; then
   run_check "GitHub Issue sync & sticky PR tests" node --test scripts/quality/sync-bugs-to-github-issues.test.js scripts/quality/upsert-pr-comment.test.js
 fi
 
-JS_PM=""
-command -v bun >/dev/null 2>&1 && JS_PM="bun"
-[ -z "$JS_PM" ] && command -v npm >/dev/null 2>&1 && JS_PM="npm"
-
-if [ -n "$JS_PM" ] && [ -f package.json ]; then
-  run_check "Web TypeScript typecheck" "$JS_PM" run lint
-  run_check "Web engine & UI unit tests" "$JS_PM" run test
-else
-  record "Web lint & unit tests" "SKIP_ENVIRONMENT" "bun/npm or package.json missing"
-fi
-
-# Tier 2: Web Build + HTML QA Report + Native JVM / Lint / APK
+# Tier 2: HTML QA Report + Native JVM / Lint / APK
 if [ "$TIER" -ge 2 ]; then
-  if [ -n "$JS_PM" ] && [ -f package.json ]; then
-    run_check "Web production build" "$JS_PM" run build
-  else
-    record "Web production build" "SKIP_ENVIRONMENT" "bun/npm or package.json missing"
-  fi
-
   run_check "Build local HTML QA Lab report" python3 scripts/quality/qa_lab_report_builder.py \
     --run-label "local-tier-${TIER}" \
     --guardrails-json "$REPORT_DIR/guardrails.json" \

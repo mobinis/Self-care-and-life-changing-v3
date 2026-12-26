@@ -34,7 +34,7 @@
   1. **Learning progression:** Hybrid — guided foundations and prerequisites by default, with freedom to explore and skip demonstrated knowledge (gaps remain visible and revisitable).
   2. **Visual experience:** Hybrid — calm, elegant, warm editorial daily screens + immersive, visual, subtly game-like learning and capability progression.
   3. **Learning content:** Both — built-in foundational curricula plus personal resources, external research, imported `.clx` packs, and custom paths.
-- **Platform Mandate (`DEC-004`):** Native Android (`native/`, Kotlin + Jetpack Compose, `io.github.mobinis.cairn`). The React/Vite preview (`src/`) is **not** a permanent companion — it is approved for **eventual removal** after browser `localStorage` export and unique content migration (`src/data/lifeSkillsPlaybook.ts`).
+- **Platform Mandate (`DEC-004`):** Native Android (`native/`, Kotlin + Jetpack Compose, `io.github.mobinis.cairn`). The React/Vite preview (`src/`) was **removed in Blueprint Phase 2** after unique playbook content was ported and tested natively (`LifeSkillsPlaybookParityTest`); it is not a companion.
 
 ---
 
@@ -244,7 +244,7 @@ Every feature requires: user problem, owner/architecture, visual design, working
 | Item | Original Foundational Prompt | Blueprint Bundle (`00`..`08`) | Authoritative Resolution in Core Memory |
 |---|---|---|---|
 | **5-Area Navigation** | Marked as "still a proposal" | **Approved** target: `Today · Plan · Learn · Vault · You` | **Approved** — 5 root destinations only |
-| **React/Vite Preview (`src/`)** | Not yet decided | **Explicitly slated for deletion** after content/data migration | **Migrate-then-delete** (blocked until owner exports browser `localStorage`) |
+| **React/Vite Preview (`src/`)** | **Removed** (Blueprint Phase 2) | Unique playbooks migrated natively; `docs/site/` + Pages retired | Not part of product; do not reintroduce (`OPEN-001` owner browser data recovery note remains) |
 | **Appearance / Outfit Boards** | Explicitly calls out **outfit boards**, optional **before-and-after records**, wardrobe combinations, occasion prep, shopping gaps | Summarized concisely in Domain 5 | **Retained explicitly** in §4 Domain 5 |
 | **7 Venture Types** | Lists AI automation, SaaS, software agency, digital products, content creation, e-commerce, affiliate marketing + SaaS→skill link example | Included + adds optional `M0–M8` 90-day editing path | **Both retained** in §4 Domain 7 |
 | **English Personal Error Intelligence** | Emphasizes error notebook, playback/comparison of recordings, accent intelligibility, linking repeated errors to foundations | Included in Blueprint Domain 3 + `W-07` | **Retained explicitly** in §4 Domain 3 |

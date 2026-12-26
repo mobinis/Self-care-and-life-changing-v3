@@ -1094,3 +1094,20 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Affected Components/Risks:** `native/gradle/libs.versions.toml`, `native/app/build.gradle.kts`, all Robolectric JVM tests (217 of 1,261).
 - **Reusable Prevention Rule:** Never remove the `robolectricSdk` configuration entries for the max supported Robolectric SDK; keep the runtime SDK pin (`sdk=34`) in tests while still resolving the compileSdk jar.
 - **Related Incidents:** `CI-217-ROBOLECTRIC-SDK35`; the original assumption is recorded in `EL-057` item 8 (Robolectric SDK default/prefetch mismatch).
+
+
+---
+
+### EL-059 — `SanctuaryStyleConfig.text1` Compile Failure, Vault Playbooks Wiring & Phase 2 Preview Removal (`2026-12-26`)
+
+- **Identifiers & Date:** EL-059; CI run `51898882636` / `51898882721` on `a929185`; Phase 2 cleanup (`2026-12-26`)
+- **11-Point Root-Cause Analysis (Vault Playbooks compile failure):**
+  1. **Observed vs. Expected:** `:app:compileDebugKotlin` failed at `VaultSectionViews.kt:989,1031,1047` with `Unresolved reference 'text1'`, cascading to APK/JVM/instrumentation build failures and skipped emulator lanes. The Playbooks section should compile against the real design-token property.
+  2. **Root Cause & Mechanism:** New `vaultPlaybooksSection` code referenced `style.text1`, but `SanctuaryStyleConfig` (renamed/cleaned in the Ink & Ember token migration) exposes `text`, `text2`, `text3` — there is no `text1`. `check_static_quality.py`/`check_kotlin_syntax.py` are token/lexer checks and do not resolve Kotlin property names, so local static checks passed while real Kotlin compilation failed.
+  3. **Impact & Scope:** Every downstream job (`testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest`, Playbooks UI) was blocked on the new Vault playbook code only. Repo grep confirmed `style.text1` occurred in exactly those 3 lines and nowhere else.
+  4. **Correct Fix:** Replaced `style.text1` with `style.text` in `VaultSectionViews.kt`; added `LifeSkillsPlaybookParityTest` in the same change series so native playbook content stays locked after preview removal. Real verification requires CI Kotlin compile.
+  5. **Consequence if unfixed:** All Android builds/tests would stay red; user could not build the app.
+  6. **Verification:** Local static/syntax/inventory checks pass; Kotlin compile re-run pending push. `LifeSkillsPlaybookParityTest` executes only on CI JVM (blocked locally).
+  7. **Regression Prevention:** Treat CI `:app:compileDebugKotlin` as the authoritative Kotlin symbol check; avoid inventing token names when adding Compose UI — verify against `SanctuaryStyleConfig`/theme source first. New Vault UI changes should be accompanied by compile verification via CI before claiming green.
+  8. **Related:** Phase 2 preview removal, native Playbooks migration, `docs/rebuild/DELETION_LOG.md`.
+- **Reusable Prevention Rule:** Static lexer checks are not type checks; when adding Compose UI referencing a style token, grep the data class definition (`SanctuaryStyleConfig`) for the exact field name, and never mark a UI change verified until CI Kotlin compilation/Tests actually pass.

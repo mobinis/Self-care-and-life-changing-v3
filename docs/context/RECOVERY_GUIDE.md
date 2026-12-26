@@ -6,15 +6,15 @@
 
 ## 1. Clean-Clone Setup
 
-Prerequisites (static phase): `git`, `bun` (or `npm`), Node.js, Python 3. Android runtime verification additionally needs JDK 17 + Android SDK 36 + (for emulator) KVM; those are provided by GitHub Actions CI, not by this container.
+Prerequisites (static phase): `git`, Python 3, and Node.js 22 (only for the two QA tooling `.js` self-tests). Android runtime verification additionally needs JDK 17 + Android SDK 36 + (for emulator) KVM; those are provided by GitHub Actions CI, not by this container.
 
 ```bash
 git clone https://github.com/mobinis/Self-care-and-life-changing-v3.git
 cd Self-care-and-life-changing-v3
-bash scripts/quality/run-qa.sh            # static/syntax/inventory/web QA
+bash scripts/quality/run-qa.sh --tier 1   # native static/syntax/inventory + QA self-tests
 ```
 
-Never commit `node_modules/`; `bun.lock` is canonical (do not reintroduce `package-lock.json`).
+This is a native-only repository: do not reintroduce `src/`, root `package.json`/`bun.lock`, or a web preview/companion.
 
 ## 2. Mandatory Read Order (every new session)
 
@@ -36,7 +36,7 @@ Follow `docs/context/START_HERE.md` §3 exactly. The minimum set:
 - **App data backup:** `.scb` encrypted backup via the native backup engine (Room vault + companion stores), with manifest and checksums. Restore is a supported workflow; never weaken checksum/manifest validation to make restore easier.
 - **Room schema:** v5 (`native/app/schemas/.../5.json`) is a protected invariant until an owner-approved migration exists.
 - **Keystore/PIN/biometrics:** `AndroidKeystoreJournalCipher` and PIN verification are fail-closed; do not alter cipher parameters or PIN policy to work around restore issues.
-- **Web preview data:** browser `localStorage` keys (`cairn_unified_state_v28`, `v27`, `*_corrupt_backup_*`) are owner-exported before `src/` deletion (OPEN-001).
+- **Retired web preview data:** the preview source was deleted in Phase 2. Any real browser `localStorage` data (`cairn_unified_state_v28`, `v27`, `*_corrupt_backup_*`) remains an owner-side recovery action from the original browser profile (`OPEN-001`); never recreate the preview.
 
 ## 4. Checkpoint Triggers
 

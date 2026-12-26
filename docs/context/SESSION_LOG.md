@@ -22,3 +22,17 @@
 
 - **Scope:** create the full `docs/context/` recovery package: `START_HERE.md`, `CURRENT_STATE.md`, `MASTER_REQUIREMENTS.md`, `DECISIONS.md`, `ARCHITECTURE.md`, `DATA_AND_MIGRATIONS.md`, `BUGS_AND_QA.md`, `ARTIFACT_INDEX.md`, `RECOVERY_GUIDE.md`, `RECOVERY_ACCEPTANCE.md`, `project-state.json`, `SESSION_LOG.md`, extra top-level `CAIRN_BLUEPRINT/` (Blueprint Bundle originals) and `CAIRN_SOURCE_PROMPT/` (foundational prompt archive).
 - **Provenance note:** the foundational prompt was recovered from session history (reconstructed, not byte-identical); the union in `MASTER_REQUIREMENTS.md` is authoritative. Blueprint Bundle originals were extracted verbatim.
+
+---
+
+## 2026-12-26 — 5-tab Vault shell, native playbooks, and Blueprint Prompt 2 preview removal
+
+- **Commits:** `44f3905` (relocate Blueprint/source prompt to `CAIRN_BLUEPRINT/` + `CAIRN_SOURCE_PROMPT/`), `a929185` (5-tab Vault shell + native Playbooks workspace + `LifeSkillsPlaybookParityTest`), plus the Phase 2 cleanup commit to follow.
+- **Completed:**
+  - Added `BottomNavGroupId.VAULT`, `SanctuaryRoute.VAULT`, 5th bottom tab, Vault NavHost wiring, and exhaustive when/registry/QA-script updates from 14 → 15 routes.
+  - Added 8 playbook categories + metadata (`pillarId`, `blockCategory`, `categoryId`, `categoryLabel`) and native `VaultSection.PLAYBOOKS` UI with category chips, steps/scripts/recall expansion, and practise actions backed by `englishPracticeStudio.completedPlaybookIds`.
+  - Added `LifeSkillsPlaybookParityTest` (16 guides, 8 categories, unique IDs, complete fields, canonical content spot checks).
+  - Executed Blueprint Prompt 2: deleted `src/`, root JS manifests/lockfiles/configs, `run-web-tests.mjs`, Bun setup action, `docs/site/`, `pages.yml`, `walkthrough.md`, and local untracked `dist/`/`node_modules/`; removed web CI/QA assumptions; rewrote README/AGENTS; added `docs/rebuild/{DELETION_LOG,UNIQUE_CONTENT_MIGRATION_LIST,VERIFICATION_LEDGER}.md`.
+- **CI finding on `a929185`:** `Repository Checks` PASS; `Native Android APK` + `Cairn QA Lab` FAIL because `VaultSectionViews.kt` referenced nonexistent `style.text1` (3 lines). Fixed to `style.text`; re-run pending push.
+- **Local evidence:** static syntax/static quality/inventory checks and QA self-tests PASS; native Gradle/Robolectric/Lint/emulator remain BLOCKED locally (no JDK 17 / Android SDK 36 / adb / KVM).
+- **Honest gaps:** `OPEN-001` browser `localStorage` export not performable in container; `SeedDataFactory.createInitialState()` still contains demo-style seeded progress (flagged for Phase 5 honest empty-state cleanup); duplicate AI/plugin/developer panels deferred to Prompt 9.

@@ -4,46 +4,42 @@
 
 - **Last Updated:** `2026-12-26`
 - **Branch:** `main`
-- **Base Commit Before This Session:** `9fb173fef3` (`docs(audit): add Phase 0 repository audit and context-recovery design`)
-- **Current Phase:** **Foundation & Context Recovery + CI Blocker Fix + 5-Tab Shell Alignment** (owner authorized on `2026-12-26` to establish full core memory/recovery system, fix root causes, apply cozy UI/UX, and advance Cairn safely)
-- **Sync Status:** Updated during active session; verify `git status` and `origin/main` SHA after push (`PENDING_OWNER_SYNC` until pushed and confirmed)
-- **Local Toolchain Reality:** Python `3.12.3`, Node `v24.23.0`, npm `11.21.3` present. **JDK 17, Android SDK 36, `adb`, `android` CLI, and `/dev/kvm` are ABSENT locally.** All Android Gradle/Robolectric/Lint/Emulator verification must run via GitHub Actions CI.
+- **Latest Local Commits:** `44f3905` (relocate Blueprint/prompt), `a929185` (5-tab Vault shell + native Playbooks), plus Phase 2 cleanup commit (pending push of compile fix `style.text1` → `style.text`).
+- **Current Phase:** **Blueprint Phase 2 (preview removal) executed; Phase 4 5-tab shell implemented; CI verification of compile fix + Phase 2 commit pending.**
+- **Sync Status:** Working tree contains Phase 2 cleanup + compile fix pending commit/push; verify `git status` and `origin/main` after push.
+- **Local Toolchain Reality:** Python `3.12.3`, Node `v24.23.0` present. **JDK 17, Android SDK 36, `adb`, `android` CLI, `/dev/kvm` ABSENT locally.** Native Gradle/Robolectric/Lint/emulator verification runs only on GitHub Actions CI.
 
-## 1. Completed in Current Session (`2026-12-26`)
+## 1. Completed
 
-1. **Canonical Context-Recovery System (`docs/context/`):** Created complete recovery suite (`START_HERE.md`, `CURRENT_STATE.md`, `MASTER_REQUIREMENTS.md`, `DECISIONS.md`, `SESSION_LOG.md`, `ARCHITECTURE.md`, `DATA_AND_MIGRATIONS.md`, `BUGS_AND_QA.md`, `ARTIFACT_INDEX.md`, `RECOVERY_GUIDE.md`, `RECOVERY_ACCEPTANCE.md`, `project-state.json`, and `CAIRN_BLUEPRINT/`). Includes the original foundational prompt (archived in `CAIRN_SOURCE_PROMPT/` with a provenance note; recovered, not guaranteed byte-identical) **and** the complete Blueprint Bundle + explicit **Prompt-vs-Blueprint Gap & Nuance Matrix**.
-2. **Root-Cause Fix — Robolectric 217-Test CI Outage (`native/app/build.gradle.kts`, `native/gradle/libs.versions.toml`):** Proven via Robolectric `4.14.1` primary source (`SandboxManager.java:65`, `DefaultSdkProvider.java:78`): `SandboxManager.getAndroidSandbox()` **always** resolves `sdkCollection.getMaxSupportedSdk()` (API 35: `15-robolectric-12650502-i7.jar`) as `compileSdk` even when every test specifies `@Config(sdk = [34])` and `robolectric.properties` pins `sdk=34`. Confirmed Maven Central returns `HTTP/2 200` (`199,527,464` bytes). Restored `robolectric-android-all-sdk35` alongside `sdk34` in `robolectricSdk`. *(CI re-run pending push.)*
-3. **In-Progress / Queued Next:** See subagent findings for (a) wiring `VaultHubScreen.kt` as the approved 5th root tab (`Today · Plan · Learn · Vault · You`), (b) fixing API 34 `font 1.6` failures (`insightsAllSixTabs...` timeout + `inAppCaptureFromQuickActions...`), (c) porting unique `src/data/lifeSkillsPlaybook.ts` entries into native Cairn before preview deletion, (d) cozy UI/UX refinements guided by `ui-ux-pro-max` + Blueprint `04_VISUAL_REFERENCE_PROMPTS.md`.
+1. **Context-Recovery System:** full `docs/context/` package, top-level `CAIRN_BLUEPRINT/` (verbatim Blueprint) and `CAIRN_SOURCE_PROMPT/` (recovered source prompt), `docs/audit/PHASE_0_AUDIT_REPORT.md`.
+2. **Robolectric SDK 35 fix (`194c131`):** CI verified PASS on prior baseline.
+3. **5-Tab Shell + Vault Route (DEC-005, `a929185`):** `Today · Plan · Learn · Vault · You`; 15 canonical routes; Vault hub with Overview/Journal/Notes/Playbooks/Records/Mind Map/Resources sections; obsolete `vault` aliasing removed; contracts/QA scripts updated to 15 routes.
+4. **Native Playbooks Migration:** 8 playbook categories + 16 guides with metadata/steps/scripts/recall; `VaultSection.PLAYBOOKS` UI using `englishPracticeStudio.completedPlaybookIds`; `LifeSkillsPlaybookParityTest` added.
+5. **Blueprint Prompt 2 Preview Removal:** deleted `src/`, root JS manifests/lockfiles/Vite configs, `run-web-tests.mjs`, `.github/actions/setup-cairn-bun/`, `docs/site/`, `.github/workflows/pages.yml`, `walkthrough.md`, and local `dist/`/`node_modules/`; removed web CI/QA assumptions; updated `README.md`, `AGENTS.md`, `docs/rebuild/*`, `docs/context/*`. `OPEN-002` closed; `OPEN-001` remains owner-side browser data recovery note.
+6. **Compile Fix:** `VaultSectionViews.kt` `style.text1` → `style.text` (3 occurrences) after CI failure on `a929185`.
 
-## 2. Live CI Truth (Latest Observed Run Before Current Push — Commit `8ffce93`)
+## 2. Latest CI Truth
 
-| Workflow / Job | Status | Notes |
+| Run | Status | Notes |
 |---|---|---|
-| `Repository Checks` #123 (`51774259165`) | **PASS** | `verify-static-and-ts` + `verify-agent-skills` passed |
-| `Cairn Visual QA Lab & Emulator CI` #87 (`51778974974`) — Build App Debug APK | **PASS** | |
-| Build Instrumentation Test APK | **PASS** | |
-| Change-Impact Plan & AI Guardrails | **PASS** | |
-| Visual QA Lab & Chaos Exploration (API 31) | **PASS** | |
-| Emulator Instrumentation Tests (API 31) | **PASS** | Quick Add FAB fix verified on API 31 |
-| Nightly Compatibility Matrix (API 35 · font 0.85) | **PASS** | |
-| **Android JVM Unit Tests, Coverage & Lint** | **FAIL** | `1044 passed, 217 failed` — ALL 217 failures are `LocalDependencyResolver.java:50` missing `android-all-instrumented-15-robolectric-12650502-i7.jar`. `lintDebug` reported `lint_errors=0`. |
-| **Nightly Compatibility Matrix (API 34 · font 1.6)** | **FAIL** | `82 passed, 11 failed`: 1 timeout (`insightsAllSixTabsAndDeepAnalyticsSubTabsCycleCleanly`, 240s) → 9 cascading `IllegalStateException: Already interrogating!`, plus 1 `inAppCaptureFromQuickActionsAndIdempotentReimport` timeout waiting for `Review Staged Import`. |
-| Publish HTML QA Lab & Quality Gate | **FAIL** | Intentionally failed because required upstream lanes failed. |
-| Deploy HTML QA Lab to GitHub Pages | **PASS** | |
-| `Native Android APK` #146 (`51774259161`) — `build-native-apk` | **FAIL** | Same 217 Robolectric SDK 35 failures (`LocalDependencyResolver.java:50`). |
-| `Verify Instrumentation Test Compilation` | **PASS** | |
+| `194c131` — `Repository Checks`, `Native Android APK`, `Cairn Visual QA Lab & Emulator CI` | **PASS** | Verified Robolectric SDK 34+35 fix baseline |
+| `a929185` — `Repository Checks` | **PASS** | Static checks pass |
+| `a929185` — `Native Android APK` / `Cairn QA Lab` | **FAIL** | `VaultSectionViews.kt:989,1031,1047 Unresolved reference 'text1'` — fixed locally, re-run pending push |
+| Phase 2 commit — all workflows | **NOT RUN YET** | Push required |
 
 ## 3. Open Blockers & Owner-Gated Actions
 
-1. **Browser `localStorage` export (`BLOCKED / OWNER ACTION REQUIRED`):** Before deleting `src/`, owner must inspect and export `cairn_unified_state_v28`, `cairn_unified_state_v27`, and any `*_corrupt_backup_*` keys from every browser/device where the web preview was used.
-2. **Golden Room v5 backup fixture (`P3-GATE-04`):** Needed before any Room `v5 → v6` destructive/schema cutover.
-3. **Release signing keystore (`TD-02` / `P3-GATE-03`):** Owner-held canonical release keystore must stay outside Git.
-4. **Device verification (`BLOCKED` locally):** Real TalkBack, hardware biometrics, Direct Boot reboot, exact alarms, Doze, SAF round-trips, and real microphone/voice checks require physical/emulator hardware.
-5. **Decision reconciliation (`docs/context/DECISIONS.md`):** Confirm `docs/site/` retention vs retirement separately from React `src/`; confirm voice recording manifest permission (`RECORD_AUDIO`) timing; confirm `.cxext`/plugin IDE retirement timing after exporting user plugin data.
+1. **`OPEN-001` browser `localStorage` export (owner-side):** preview source was deleted per owner Prompt 2 instruction, but any real user data (`cairn_unified_state_v28`, `v27`, `*_corrupt_backup_*`) can only be exported from the owner's original browser profile. Never recreate preview to recover it.
+2. **`OPEN-003`** golden Room v5 `.scb` backup fixture before any schema cutover.
+3. **`OPEN-004`** `RECORD_AUDIO` manifest permission timing.
+4. **`OPEN-005`** `.cxext`/plugin IDE retirement + export format.
+5. **`OPEN-006`** `F-06` fail-closed corrupt vault UX, `F-07` Keystore cipher, `F-09` Gemini model IDs.
+6. **`OPEN-007`** canonical release keystore continuity.
+7. **Native runtime verification BLOCKED locally** (no JDK 17 / Android SDK 36 / adb / KVM).
+8. **Remaining known defects:** API 34 font 1.6 matrix timeouts (`insightsAllSixTabs...`, `inAppCaptureFromQuickActions...` + cascading `Already interrogating!`); Phase 2 seed/empty-state cleanup and duplicate AI/plugin panels deferred to Phase 5/9.
 
 ## 4. Exact Next Authorized Action
 
-1. Finish wiring the approved **5-tab navigation shell (`Today · Plan · Learn · Vault · You`)** and fixing the **API 34 `font 1.6` test/app root causes** once explore subagents report back.
-2. Run all runnable local static/syntax/inventory/QA/web checks.
-3. Commit and push to `origin/main` so GitHub Actions verifies **JVM Robolectric (SDK 34 + SDK 35)**, **API 31**, **API 34**, and **API 35**.
-4. Continue incrementally: port unique `src/data/lifeSkillsPlaybook.ts` content into native Vault/Playbooks, apply cozy UI/UX refinements, and run the clean-clone context-recovery acceptance check (`docs/context/RECOVERY_ACCEPTANCE.md`).
+1. Run local QA tier 1; commit and push Phase 2 cleanup + `style.text1` compile fix to `origin/main`.
+2. Poll GitHub Actions and fix any remaining compile/Robolectric/instrumentation test failures (5-tab route expectations, `VaultSectionViews`, `LifeSkillsPlaybookParityTest`).
+3. After green CI, continue Blueprint phases: Prompt 5 shared foundations/Global Capture/Vault capture triage + honest empty states, API 34 font 1.6 root-cause fix, Prompt 3 ownership map, Prompt 9 legacy AI/plugin cleanup, Prompt 10 final QA.

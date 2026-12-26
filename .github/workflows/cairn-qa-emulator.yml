@@ -48,8 +48,6 @@ permissions:
   contents: read
   issues: write
   pull-requests: write
-  pages: write
-  id-token: write
 
 # Cancel stale PR commits only; preserve main/scheduled/manual full runs.
 concurrency:
@@ -67,8 +65,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Node 22, Bun 1.4.5 & verify bun.lock parity
-        uses: ./.github/actions/setup-cairn-bun
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
       - name: Generate Change-Impact & Untested-New-Changes Plan
         shell: bash
@@ -104,7 +104,7 @@ jobs:
             --strict
           cat qa-lab-meta/guardrails.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Run QA Lab v2 self-tests & Web Companion checks
+      - name: Run QA Lab v2 & Native Static Self-Tests
         shell: bash
         run: |
           set -euo pipefail
@@ -126,9 +126,6 @@ jobs:
           python3 scripts/quality/run-android-instrumentation-fast.py --self-test
           bash scripts/quality/run-aggressive-emulator-chaos.test.sh
           node --test scripts/quality/sync-bugs-to-github-issues.test.js scripts/quality/upsert-pr-comment.test.js
-          bun run lint
-          bun run test
-          bun run build
 
       - name: Upload plan & guardrails JSON
         if: always()
@@ -621,8 +618,6 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    outputs:
-      pages_uploaded: ${{ steps.upload-pages.outputs.uploaded }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -637,7 +632,6 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site/qa-lab
-          cp -r docs/site/* _site/ 2>/dev/null || true
 
           find_first() {
             local dir="$1"
@@ -680,10 +674,9 @@ jobs:
             cp -r "$SHOTS_DIR" _site/qa-lab/screenshots
           fi
 
-          PAGES_BASE="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/qa-lab"
           BUILDER_ARGS=(
             --run-label "ci-${{ github.run_id }}-${{ github.sha }}"
-            --artifact-url "${PAGES_BASE}/qa-lab-report.html (run #${{ github.run_id }})"
+            --artifact-url "GitHub Actions run #${{ github.run_id }} artifact cairn-qa-lab-html-${{ github.run_id }} (https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})"
             --output-html _site/qa-lab/qa-lab-report.html
             --output-pr-comment _site/qa-lab/pr-comment.md
           )
@@ -771,22 +764,6 @@ jobs:
               });
             }
 
-      - name: Configure GitHub Pages (main / nightly / dispatch only)
-        if: github.event_name != 'pull_request'
-        uses: actions/configure-pages@v5
-
-      - name: Upload GitHub Pages artifact (main / nightly / dispatch only)
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-      - name: Record Pages artifact upload status
-        id: upload-pages
-        if: github.event_name != 'pull_request'
-        shell: bash
-        run: echo "uploaded=true" >> "$GITHUB_OUTPUT"
-
       - name: Enforce truthful quality gate
         shell: bash
         env:
@@ -820,21 +797,4 @@ jobs:
             FAILED=1
           fi
           exit "$FAILED"
-
-  deploy-pages-qa-lab:
-    name: Deploy HTML QA Lab & latest JSON to GitHub Pages
-    needs: [publish-qa-lab]
-    if: always() && github.event_name != 'pull_request' && needs.publish-qa-lab.outputs.pages_uploaded == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy QA Lab bundle to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
 

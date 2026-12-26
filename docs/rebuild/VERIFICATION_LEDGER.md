@@ -1,0 +1,60 @@
+# Cairn — Rebuild Verification Ledger
+
+> Truthful per-phase record of **PASS**, **FAIL**, **NOT RUN**, and **BLOCKED** checks.
+> Local host has **no JDK 17, Android SDK 36, `adb`, `android` CLI, or `/dev/kvm`**; all Gradle/Robolectric/Lint/emulator verification runs on GitHub Actions CI.
+
+## Toolchain Boundary
+
+| Capability | Local host | Where verified |
+|---|---|---|
+| Python 3 static QA / self-tests | Available | Local shell + CI `Repository Checks` |
+| Node 22 QA-script self-tests | Available | Local shell + CI `Repository Checks` |
+| Kotlin syntax/static-quality/inventory checks | Available (static only) | Local shell + CI `Repository Checks` |
+| JDK 17 / Gradle compile / JUnit / Robolectric / Lint / APK | **BLOCKED locally** | GitHub Actions (`Native Android APK`, `Cairn Visual QA Lab & Emulator CI`) |
+| API 31 / 34 / 35 emulator instrumentation & chaos exploration | **BLOCKED locally** | GitHub Actions (`Cairn Visual QA Lab & Emulator CI`) |
+| Physical-device biometrics, Direct Boot reboot, OEM Doze, SAF picker | **BLOCKED** | Owner device manual verification |
+
+## Phase 2 — Preview Removal and Repository Cleanup (`2026-12-26`)
+
+### Removed / migrated
+
+- Removed `src/`, `package.json`, `bun.lock`, `index.html`, `metadata.json`, `tsconfig.json`, `vite.config.ts`, `scripts/quality/run-web-tests.mjs`, `.github/actions/setup-cairn-bun/`, `.github/workflows/pages.yml`, `docs/site/`, `walkthrough.md`, and local untracked `dist/`/`node_modules/`.
+- Ported/verified the 8 playbook categories and 16 playbooks in native `EnglishFlagshipCurriculumCatalog.kt`, wired `VaultSection.PLAYBOOKS` into `VaultHubScreen`/`VaultSectionViews`, and added `LifeSkillsPlaybookParityTest`.
+- Removed web build/test/Pages steps and Bun assumptions from workflows and `scripts/quality/`.
+
+### Local verification (run in this container)
+
+| Check | Result | Evidence |
+|---|---|---|
+| `python3 native/scripts/check_kotlin_syntax.py native/app/src` | **PASS** | 0 traps across 392 Kotlin files |
+| `python3 native/scripts/check_static_quality.py` | **PASS** | 0 violations across 247 main / 130 unit / 15 androidTest files |
+| `python3 scripts/quality/validate-test-inventory.py` | **PASS** | 130 unit files / 1,265 `@Test`; 15 androidTest files / 93 `@Test` discovered |
+| `python3 scripts/quality/change_impact_planner.py --self-test` | **PASS** | Native lane routing + untested-change detection |
+| `python3 scripts/quality/agent_guardrails.py --self-test` | **PASS** | Workflow anti-cheat / test-suppression / invariants |
+| `python3 scripts/quality/agent_guardrails.py --strict` | **PASS** | 0 blocking, 0 review-required |
+| `python3 .github/scripts/verify_agent_skills.py` | **PASS** | 16 skill files, 4 license files, workflow docs/links |
+| `node --test scripts/quality/sync-bugs-to-github-issues.test.js scripts/quality/upsert-pr-comment.test.js` | **PASS** | QA issue/comment tooling tests |
+| `bash scripts/quality/run-qa.sh --tier 1` | **PASS** | Full Tier 1 runner (see latest local run; includes mock-adb chaos tests) |
+| `git ls-files` deletion/reference audit | **PASS** | Zero tracked preview/web config/site paths; zero live imports/references |
+
+### CI verification (GitHub Actions)
+
+| Commit / Workflow | Result | Notes |
+|---|---|---|
+| `194c131` — `Repository Checks` | **PASS** | Pre-Phase-2 baseline |
+| `194c131` — `Cairn Visual QA Lab & Emulator CI` | **PASS** | Robolectric SDK 34+35 fix verified on prior baseline |
+| `a929185` — `Repository Checks` | **PASS** | Static checks passed |
+| `a929185` — `Native Android APK` / `Cairn QA Lab` | **FAIL** | Compile error: `VaultSectionViews.kt` used nonexistent `style.text1` (fixed to `style.text`; re-run pending push) |
+| Post-fix commit — all workflows | **NOT RUN YET** | Pending push of compile fix + Phase 2 cleanup |
+
+### Blocked / deferred
+
+| Item | Status | Reason / next step |
+|---|---|---|
+| `OPEN-001` browser `localStorage` export (`v28`, `v27`, `*_corrupt_backup_*`) | **BLOCKED (owner action)** | No browser profile/device accessible from container; owner must export any real preview data from original browser before discarding it |
+| Native Gradle compile / JVM / Robolectric / Lint / APK | **NOT RUN locally** | No JDK 17 / Android SDK 36 locally; verified on CI only |
+| API 31/34/35 emulator instrumentation & chaos | **NOT RUN locally** | No adb / KVM locally; verified on CI only |
+| Phase 2 fake MP4 sample resources | **PASS (already absent)** | Native repo has zero `.mp4`/sample-bucket URLs; `SeedDefaultsAndVideoHonestyTest` enforces approved YouTube links and rejects `gtv-videos-bucket`/`BigBuckBunny` |
+| Phase 2 misleading demo seed cleanup | **PARTIAL / DEFERRED** | `SeedDataFactory.createInitialState()` still seeds demo book progress/streak/profile values; changing seed semantics touches user onboarding + many test fixtures and belongs with Phase 5 honest empty states / Phase 3 data ownership |
+| Duplicate AI/plugin/developer panels | **DEFERRED to Prompt 9** | Requires dependency/caller mapping and safe user plugin data export; not deleted blindly here |
+| `docs/site/` + `pages.yml` retirement | **DONE (owner Prompt 2 instruction)** | Removed obsolete showcase/Pages deploy; QA Lab now uploads downloadable artifacts; `OPEN-002` closed by owner-directed Phase 2 execution |

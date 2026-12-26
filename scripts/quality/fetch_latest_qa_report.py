@@ -2,9 +2,8 @@
 """Fetch latest Cairn QA Lab v2 report bundle automatically for bug fixing.
 
 Supports pulling from:
-  1. Published GitHub Pages URL (default pattern: https://<owner>.github.io/<repo>/qa-lab/qa-lab-latest.json)
-     — zero auth needed for public repos, ideal for AI agents & developers.
-  2. Local file path (for offline verification / self-test).
+  1. An explicit HTTP(S) URL (for example, a QA Lab JSON artifact hosted by the owner).
+  2. A local file path (CI artifact download or offline verification / self-test).
 
 Saves the machine-readable JSON bundle, visual defects, Bug Radar entries, and optionally
 downloads failing screenshot PNGs locally so an engineer or agent can inspect them directly.
@@ -76,9 +75,9 @@ def _run_self_test() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Pull latest Cairn QA Lab v2 report JSON from GitHub Pages or local file.")
+    ap = argparse.ArgumentParser(description="Pull latest Cairn QA Lab v2 report JSON from a URL or local file.")
     ap.add_argument("--source", default="", help="Full URL or local path to qa-lab-latest.json")
-    ap.add_argument("--repo", default="", help="GitHub owner/repo shorthand (builds Pages URL automatically)")
+    ap.add_argument("--repo", default="", help="GitHub owner/repo shorthand (legacy Pages lookup disabled; run artifacts are used instead)")
     ap.add_argument("--output-json", default="")
     ap.add_argument("--download-screenshots-dir", default="")
     ap.add_argument("--self-test", action="store_true")
@@ -88,11 +87,15 @@ def main(argv: list[str] | None = None) -> int:
         return _run_self_test()
 
     source = args.source
-    if not source and args.repo and "/" in args.repo:
-        owner, repo = args.repo.split("/", 1)
-        source = f"https://{owner.lower()}.github.io/{repo}/qa-lab/qa-lab-latest.json"
+    if not source and args.repo:
+        print(
+            "ERROR: GitHub Pages QA publishing was retired in Blueprint Phase 2. "
+            "Download the cairn-qa-lab-html-<run_id> artifact from GitHub Actions and pass its qa-lab-latest.json path or URL via --source.",
+            file=sys.stderr,
+        )
+        return 2
     if not source:
-        ap.error("Provide --source <url-or-path> or --repo <owner/repo>.")
+        ap.error("Provide --source <url-or-path>.")
 
     try:
         bundle = fetch_json_from_source(source)

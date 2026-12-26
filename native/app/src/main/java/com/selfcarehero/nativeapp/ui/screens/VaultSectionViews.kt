@@ -986,7 +986,7 @@ fun LazyListScope.vaultPlaybooksSection(
                                 text = guide.title,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = style.text1
+                                color = style.text
                             )
                             Text(
                                 text = "${guide.categoryLabel} · ${guide.durationMinutes} min · ${guide.blockCategory.replace('-', ' ')}",
@@ -1028,7 +1028,7 @@ fun LazyListScope.vaultPlaybooksSection(
                                             text = script.label,
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Medium,
-                                            color = style.text1
+                                            color = style.text
                                         )
                                         Text(
                                             text = script.text,
@@ -1044,7 +1044,7 @@ fun LazyListScope.vaultPlaybooksSection(
                             text = guide.recallPrompt,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = style.text1
+                            color = style.text
                         )
                         Text(
                             text = guide.recallAnswer,

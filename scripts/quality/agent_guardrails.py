@@ -3,16 +3,15 @@
 
 Designed specifically for this GitHub Actions + AI-agent workflow to catch the
 failure modes agents commonly introduce when unable to execute JDK/emulator locally:
-  1. package.json <-> bun.lock drift (exact missing packages, not opaque frozen-lockfile exit 1).
-  2. Required workflow jobs weakened with `continue-on-error: true`, missing `timeout-minutes`,
+  1. Required workflow jobs weakened with `continue-on-error: true`, missing `timeout-minutes`,
      or expensive emulator workflows missing `concurrency:` cancellation.
-  3. Protected invariant edits (`5.json`, `AndroidManifest.xml`, security/Keystore, alarms)
+  2. Protected invariant edits (`5.json`, `AndroidManifest.xml`, security/Keystore, alarms)
      flagged loudly for mandatory human security review.
-  4. Test-cheating patterns (`@Ignore`, `@Disabled`, empty `@Test`, `Thread.sleep` outside
-     testutil/, `.skip(` / `.only(` in JS/TS tests) in addition to native check_static_quality.
-  5. Honest Capability Boundary Matrix explicitly recording what CAN vs CANNOT be verified
+  3. Test-cheating patterns (`@Ignore`, `@Disabled`, empty `@Test`, `Thread.sleep` outside
+     testutil/, `.skip(` / `.only(` in QA script tests) in addition to native check_static_quality.
+  4. Honest Capability Boundary Matrix explicitly recording what CAN vs CANNOT be verified
      in the current execution environment (AI container vs GitHub runner vs physical device).
-  6. Stale route/config consistency check between `qa_lab_config.json` and `run-aggressive-emulator-chaos.sh`.
+  5. Stale route/config consistency check between `qa_lab_config.json` and `run-aggressive-emulator-chaos.sh`.
 
 Pure Python stdlib — zero external dependencies.
 """
@@ -51,7 +50,6 @@ def detect_environment_capabilities() -> dict[str, Any]:
     has_sdk = bool(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT"))
     has_adb = bool(shutil.which("adb"))
     has_kvm = Path("/dev/kvm").exists()
-    has_bun = bool(shutil.which("bun"))
     has_node = bool(shutil.which("node"))
     has_git = (ROOT / ".git").exists() and bool(shutil.which("git"))
     in_ci = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -62,65 +60,12 @@ def detect_environment_capabilities() -> dict[str, Any]:
         "has_android_sdk": has_sdk,
         "has_adb": has_adb,
         "has_kvm": has_kvm,
-        "has_bun": has_bun,
         "has_node": has_node,
         "has_git_history": has_git,
         "can_run_gradle_jvm": has_java and has_sdk,
         "can_run_emulator": has_adb and has_kvm,
         "environment_kind": "github_actions_runner" if in_ci else ("local_android_workstation" if (has_java and has_sdk) else "restricted_container_no_android"),
     }
-
-
-def check_bun_lock_drift(repo_root: Path) -> list[dict[str, Any]]:
-    findings: list[dict[str, Any]] = []
-    pkg_path = repo_root / "package.json"
-    lock_path = repo_root / "bun.lock"
-    if not pkg_path.is_file():
-        return findings
-    if not lock_path.is_file():
-        findings.append({
-            "id": "BUN_LOCK_MISSING",
-            "severity": "HIGH",
-            "category": "lockfile_drift",
-            "file": "bun.lock",
-            "message": "bun.lock is missing. Run 'bun install' and commit bun.lock.",
-        })
-        return findings
-    try:
-        pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError) as exc:
-        findings.append({
-            "id": "PACKAGE_JSON_INVALID",
-            "severity": "CRITICAL",
-            "category": "lockfile_drift",
-            "file": "package.json",
-            "message": f"Failed to parse package.json: {exc}",
-        })
-        return findings
-    lock_text = lock_path.read_text(encoding="utf-8", errors="replace")
-    deps: dict[str, str] = {}
-    for section in ("dependencies", "devDependencies"):
-        for k, v in (pkg.get(section) or {}).items():
-            deps[k] = str(v)
-    missing = [name for name in sorted(deps) if f'"{name}"' not in lock_text]
-    if missing:
-        findings.append({
-            "id": "BUN_LOCK_DRIFT",
-            "severity": "HIGH",
-            "category": "lockfile_drift",
-            "file": "bun.lock",
-            "message": f"bun.lock is missing {len(missing)} package(s) declared in package.json: {', '.join(missing[:10])}. Run 'bun install' and commit bun.lock.",
-        })
-    # Check stale npm lockfile re-introduced alongside bun.lock
-    if (repo_root / "package-lock.json").is_file():
-        findings.append({
-            "id": "DUAL_LOCKFILE",
-            "severity": "MEDIUM",
-            "category": "lockfile_drift",
-            "file": "package-lock.json",
-            "message": "Both package-lock.json and bun.lock exist; repo standardized on bun.lock.",
-        })
-    return findings
 
 
 def check_workflows(repo_root: Path) -> list[dict[str, Any]]:
@@ -197,7 +142,7 @@ def check_workflows(repo_root: Path) -> list[dict[str, Any]]:
 
 def check_js_ts_test_suppression(repo_root: Path) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
-    search_roots = [repo_root / "src", repo_root / "scripts" / "quality"]
+    search_roots = [repo_root / "scripts" / "quality"]
     for root in search_roots:
         if not root.is_dir():
             continue
@@ -303,7 +248,6 @@ def run_guardrails(
     config = load_config(config_path)
     caps = detect_environment_capabilities()
     findings: list[dict[str, Any]] = []
-    findings.extend(check_bun_lock_drift(repo_root))
     findings.extend(check_workflows(repo_root))
     findings.extend(check_js_ts_test_suppression(repo_root))
     findings.extend(check_kotlin_test_shortcuts(repo_root))
@@ -335,7 +279,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "### AI-Agent Limitation & Anti-Cheat Guardrails",
         "",
         f"- **Status:** `{report['status']}` (`blocking={report['blocking_count']}`, `review_required={report['review_required_count']}`, `warnings={report['warning_count']}`)",
-        f"- **Environment:** `{caps['environment_kind']}` · JDK=`{caps['has_jdk']}` · SDK=`{caps['has_android_sdk']}` · ADB=`{caps['has_adb']}` · KVM=`{caps['has_kvm']}` · Bun=`{caps['has_bun']}`",
+        f"- **Environment:** `{caps['environment_kind']}` · JDK=`{caps['has_jdk']}` · SDK=`{caps['has_android_sdk']}` · ADB=`{caps['has_adb']}` · KVM=`{caps['has_kvm']}`",
         "",
     ]
     if report["findings"]:
@@ -345,7 +289,7 @@ def render_markdown(report: dict[str, Any]) -> str:
             msg = str(f["message"]).replace("|", "\\|")
             lines.append(f"| **{f['severity']}** | `{f['category']}` | `{f['file']}` | {msg} |")
     else:
-        lines.append("All guardrail checks passed (zero lockfile drift, zero test suppression, zero unsafe workflow bypasses).")
+        lines.append("All guardrail checks passed (zero test suppression, zero unsafe workflow bypasses).")
     if report.get("known_limitations"):
         lines.extend(["", "**Explicit Verification Boundaries (Cannot Be Auto-Verified Here):**"])
         for lim in report["known_limitations"]:
@@ -356,20 +300,15 @@ def render_markdown(report: dict[str, Any]) -> str:
 def _run_self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         fake = Path(tmp)
-        (fake / "package.json").write_text(
-            json.dumps({"dependencies": {"react": "^19.0.0", "zod": "^3.0.0"}}),
-            encoding="utf-8",
-        )
-        (fake / "bun.lock").write_text('{"packages":{"react":["react@19.0.0"]}}', encoding="utf-8")
         wf_dir = fake / ".github" / "workflows"
         wf_dir.mkdir(parents=True)
         (wf_dir / "bad.yml").write_text(
             "name: Bad\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Run tests\n        continue-on-error: true\n        run: echo hi\n      - uses: reactivecircus/android-emulator-runner@v2\n",
             encoding="utf-8",
         )
-        ts_dir = fake / "src"
-        ts_dir.mkdir(parents=True)
-        (ts_dir / "demo.test.ts").write_text("it.skip('hidden', () => {});\n", encoding="utf-8")
+        qa_dir = fake / "scripts" / "quality"
+        qa_dir.mkdir(parents=True)
+        (qa_dir / "demo.test.js").write_text("it.skip('hidden', () => {});\n", encoding="utf-8")
         kt_dir = fake / "native" / "app" / "src" / "test" / "java"
         kt_dir.mkdir(parents=True)
         (kt_dir / "DemoTest.kt").write_text("@Ignore\nfun skipped() {}\nThread.sleep(500)\n", encoding="utf-8")
@@ -388,7 +327,6 @@ def _run_self_test() -> int:
         )
         ids = {f["id"] for f in rep["findings"]}
         assert rep["status"] == "FAIL", rep
-        assert "BUN_LOCK_DRIFT" in ids, ids
         assert "EMULATOR_MISSING_CONCURRENCY" in ids, ids
         assert "WORKFLOW_CONTINUE_ON_ERROR" in ids, ids
         assert "WORKFLOW_MISSING_TIMEOUT" in ids, ids
@@ -400,12 +338,10 @@ def _run_self_test() -> int:
         # Clean repo fixture passes
         clean = Path(tmp) / "clean"
         clean.mkdir()
-        (clean / "package.json").write_text(json.dumps({"dependencies": {"react": "^19.0.0"}}), encoding="utf-8")
-        (clean / "bun.lock").write_text('{"packages":{"react":["react@19.0.0"]}}', encoding="utf-8")
         c_rep = run_guardrails(clean, config_path=cfg)
         assert c_rep["status"] == "PASS", c_rep
 
-    print("[self-test] PASS: agent_guardrails.py (lockfile drift, workflow anti-cheat, test suppression, invariants, capabilities)")
+    print("[self-test] PASS: agent_guardrails.py (workflow anti-cheat, test suppression, invariants, capabilities)")
     return 0
 
 

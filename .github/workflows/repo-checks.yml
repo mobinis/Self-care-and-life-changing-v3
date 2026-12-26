@@ -63,24 +63,17 @@ jobs:
             --strict
           cat qa-lab-out/guardrails.md >> "$GITHUB_STEP_SUMMARY"
 
-  verify-static-and-ts:
+  verify-static-qa:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up Node 22, Bun 1.4.5 & verify bun.lock parity
-        uses: ./.github/actions/setup-cairn-bun
-
-      - name: TypeScript typecheck
-        run: bun run lint
-
-      - name: Run TypeScript engine tests
-        run: bun run test
-
-      - name: Build web preview bundle
-        run: bun run build
+      - name: Set up Node 22 for QA script checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
       - name: Verify Kotlin syntax, static quality, test inventory & all QA Lab v2 self-tests
         shell: bash

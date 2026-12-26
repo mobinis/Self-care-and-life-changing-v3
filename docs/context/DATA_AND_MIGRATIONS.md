@@ -13,7 +13,7 @@
 | **DataStore Preferences** | `SettingsDataStore.kt` (`selfcare_hero_settings`) | — | Holds UI prefs + overlapping PIN/lock/darkMode/userName fields. |
 | **Direct Boot Files** | `direct_boot_alarm_snapshot.json`, `direct_boot_alarm_events.json` | — | Minimal DE-storage alarm mirror. Backup-excluded. Never store journal/PII here. |
 | **Local Plugin Stores** | `cairn_plugins_v1`, `cairn_plugins_v2` | — | Backup-excluded. Must inventory & export user data before retiring `plugins/`. |
-| **Browser `localStorage` (Web Preview)** | `src/store/AppStore.tsx` | `cairn_unified_state_v28` (fallback `v27` + `*_corrupt_backup_*`) | **Plaintext, external to Git!** Must be exported by owner from every browser/device before deleting `src/`. |
+| **Browser `localStorage` (retired Web Preview)** | `src/store/AppStore.tsx` — **deleted in Phase 2** | `cairn_unified_state_v28` (legacy `v27` + `*_corrupt_backup_*`) | **Plaintext, external to Git.** Source preview deleted per owner Prompt 2; owner must still export any real data from the original browser profile if needed (`OPEN-001`). Never recreate the preview to recover it. |
 
 ## 2. Corrupt/Locked Vault Safety Finding
 
@@ -45,11 +45,11 @@ In `SanctuaryRepository.kt:157-162`:
 | 17 | Content production | Partially inside `moneyPillar` (`MoneyContentStage`) | `ContentItem` (`Vault -> Venture/Content`) | `PERSONAL` |
 | 18 | Reminders / alarms | `rm`, `multiDayAlarms`, `alarm_reminders`, `alarm_instances`, `alarm_events`, Direct Boot | `Reminder` / `AlarmInstance` / `AlarmEvent` + minimal DE mirror | `GENERAL` (no PII on lockscreen) |
 
-## 4. Mandatory Migration & Preview-Deletion Gate
+## 4. Mandatory Migration Gate (Room v5 → v6 & Legacy Store Retirement)
 
-Before **any** Room `v5 → v6` cutover or `src/` deletion:
-1. Owner exports browser `localStorage` (`v28`, `v27`, `*_corrupt_backup_*`) from every browser/device used with the preview, checksums files, classifies user vs seed data.
-2. Port unique `src/data/lifeSkillsPlaybook.ts` entries (16 playbooks) into native Vault/Playbooks and verify with unit tests.
+Preview deletion was executed under Blueprint Prompt 2 on `2026-12-26`; unique playbook content (8 categories / 16 guides) is ported natively with `LifeSkillsPlaybookParityTest`. Before **any** Room `v5 → v6` cutover or legacy native store retirement:
+1. Owner exports any real browser `localStorage` data (`v28`, `v27`, `*_corrupt_backup_*`) from the original browser profile if needed (`OPEN-001` remains an owner-side data-recovery note; preview source is already removed by owner instruction).
+2. Native playbook/curriculum parity is already locked by `LifeSkillsPlaybookParityTest`; keep it passing.
 3. Capture verified encrypted `.scb` native backup + anonymized Room v5 fixture (`P3-GATE-04`), and prove restore parity in a clean profile.
 4. Run read-only `VaultDriftDiagnostics.inspectReadOnly()` and approve field-level conflict precedence (`TD-01`).
 5. Preserve read-only legacy `state_vault` snapshot during migration window; verify counts, IDs, links, currency invariants, journal encryption, and alarms before deleting old stores.

@@ -53,8 +53,8 @@ Observed failures (82 passed / 11 failed of 93):
 
 Owner-gated (do not touch without explicit approval; see `docs/context/DECISIONS.md` OPEN-001..OPEN-007):
 
-- OPEN-001: browser `localStorage` export (`cairn_unified_state_v28`, `v27`, `*_corrupt_backup_*`) before `src/` deletion.
-- OPEN-002: `docs/site/` + Pages workflow disposition.
+- OPEN-001: owner-side browser `localStorage` export (`cairn_unified_state_v28`, `v27`, `*_corrupt_backup_*`) from any original browser profile if real data exists; preview source already deleted per owner Prompt 2 instruction.
+- OPEN-002: **RESOLVED 2026-12-26** — `docs/site/` and `pages.yml` removed under owner-directed Phase 2 (obsolete prototype showcase; QA Lab now uses downloadable artifacts).
 - OPEN-003: golden Room v5 `.scb` backup fixture before any schema cutover.
 - OPEN-004: `RECORD_AUDIO` manifest permission timing.
 - OPEN-005: `.cxext` / legacy plugin IDE & export format.
@@ -63,11 +63,11 @@ Owner-gated (do not touch without explicit approval; see `docs/context/DECISIONS
 
 Product-phase gaps still open in code (not bugs, tracked as phases):
 
-- 5-tab shell: `VaultHubScreen.kt` exists but is not yet registered as `SanctuaryRoute.VAULT` / `BottomNavGroupId.VAULT` (approved in `DEC-005`).
+- 5-tab shell + Vault route implemented in `a929185`; compile fix (`style.text1` → `style.text`) awaiting CI verification.
 - API 34 font 1.6 matrix failures (§3.2).
 - Cozy UI/UX pass (`ui-ux-pro-max` direction: warm paper/evening palettes, calm editorial daily screens, subtle game-like learning progression).
-- Unique `src/data/lifeSkillsPlaybook.ts` content (16 playbooks) port into native Vault/Playbooks before preview deletion.
-- Web preview (`src/`) deletion after data export + playbook port.
+- Unique `src/data/lifeSkillsPlaybook.ts` content (8 categories / 16 playbooks) ported into native Vault/Playbooks with `LifeSkillsPlaybookParityTest`; web preview deleted in Phase 2.
+- Blueprint Prompt 2 cleanup executed (`docs/rebuild/DELETION_LOG.md`); remaining honest empty-state/seed cleanup, duplicate AI/plugin panel retirement deferred to Phase 5/9.
 
 ## 5. Honest Verification Status
 

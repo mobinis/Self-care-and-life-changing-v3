@@ -1,15 +1,13 @@
 # Native Android / Gradle / IDE build outputs
 .gradle/
 build/
-dist/
 captures/
 .cxx/
 .idea/
 *.iml
 local.properties
 native/local.properties
-native/dist/
-
+native/
 # Artifacts & secrets
 *.apk
 *.aab
@@ -41,5 +39,3 @@ Thumbs.db
 .aistudio/
 .playwright-cli/
 
-# Local JS dependencies
-node_modules/

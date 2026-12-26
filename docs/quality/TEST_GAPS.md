@@ -1,6 +1,8 @@
 # Cairn Test Gaps & Environment Blockers
 
-Honest record of execution checks **blocked in this container** and remaining test-coverage gaps across Native Android and Web Companion.
+Honest record of execution checks **blocked in this container** and remaining test-coverage gaps across the native-only Android repository.
+
+> **Phase 2 update (`2026-12-26`):** The React/Vite preview (`src/`), web tests, root JS manifests/lockfiles, `docs/site/`, and `pages.yml` were deleted under Blueprint Prompt 2. Historical Web Companion notes below are retained as historical evidence only and no longer describe tracked code.
 
 ---
 
@@ -43,3 +45,13 @@ Honest record of execution checks **blocked in this container** and remaining te
 5. **Chaos Harness Mock-`adb` Coverage (Added 2026-12-24):** `scripts/quality/run-aggressive-emulator-chaos.test.sh` (3/3 PASS) now verifies `14/14` routes & hubs happy path, `pm path` install-failure refusal, and preserved ADB return codes (`rc=7`, `rc=42`) offline. Real booted-emulator runs (API 31/34/35) remain blocked in this container.
 
 6. **Prototype-Consolidation & Accessibility/Layout Changes (Added 2026-12-25):** Local static/lint/web/analyzer checks pass (EL-057), while native Kotlin compilation, `:app:lintDebug`, unit/instrumentation tests, and fresh emulator visual captures for the new inset/accessibility fixes remain **CI_PENDING** because this container still has no JDK 17 / Android SDK 36 / adb / KVM. Old XML corpus re-analysis verifies analyzer logic only; it cannot prove the Kotlin fixes render correctly until CI emulator runs.
+
+
+---
+
+## 3. Phase 2 / Vault 5-Tab / Playbooks Verification Status (2026-12-26)
+
+- **Executed locally:** `check_kotlin_syntax.py` (392 files), `check_static_quality.py` (247 main / 130 unit / 15 androidTest), `validate-test-inventory.py` (130 unit / 1,265 `@Test`; 15 androidTest / 93 `@Test`), `change_impact_planner.py --self-test`, `agent_guardrails.py --strict` + `--self-test`, `verify_agent_skills.py`, QA self-tests, Node QA script tests, `run-qa.sh --tier 1`.
+- **Not run locally (BLOCKED):** `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `:app:compileDebugAndroidTestKotlin`, and all API 31/34/35 emulator suites (no JDK 17 / Android SDK 36 / adb / KVM).
+- **Latest CI failure fixed locally pending push:** `a929185` failed `:app:compileDebugKotlin` on `VaultSectionViews.kt` `style.text1` (fixed to `style.text`); `LifeSkillsPlaybookParityTest` has not yet executed on CI.
+- **Remaining gaps:** API 34 font 1.6 timeouts (`insightsAllSixTabs...`, `inAppCaptureFromQuickActions...`), Prompt 5 honest empty states (seed data still contains demo-style progress/streak/profile values), Prompt 9 duplicate AI/plugin/developer panels, and owner `OPEN-001` browser localStorage recovery.

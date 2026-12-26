@@ -30,7 +30,7 @@ This file defines persistent coding-agent workflow rules for **Cairn** (`io.gith
   - Persistence & Security: Room `2.6.1` (schema version `5` under `native/app/schemas/`), DataStore Preferences, WorkManager, Android Keystore encryption, Biometric/PIN lock, Direct Boot alarm storage, R8 enabled for release (`isMinifyEnabled = true`, `isShrinkResources = true`).
   - Existing Test & Lint Stack: JUnit 4, `kotlinx-coroutines-test`, `androidx.room:room-testing`, Robolectric `4.14.1`, `androidx.test:core`, `androidx.test.ext:junit`, and Android Lint (`abortOnError = true`, `checkReleaseBuilds = false`).
   - **Formatter/Linter Status:** Android Lint (`:app:lintDebug`) is configured. No Kotlin formatter plugin (`ktlint`, `spotless`, or `detekt`) is currently installed—preserve existing Kotlin formatting style and do **not** add Gradle plugins or dependencies without verifying AGP/Kotlin/Compose compatibility first.
-- **Root Web Preview Workspace (`src/`, `package.json`)** — Vite + React + TypeScript helper/web project (`npm run lint`, `npm run build`, `npm test`).
+- **Native-only repository (since Phase 2 preview removal):** The React/Vite preview, root JS manifests/lockfiles, web CI steps, `docs/site/`, and Pages deployment were removed per Blueprint Prompt 2. See `docs/rebuild/DELETION_LOG.md`. Do not reintroduce a web preview or root Node package.
 - **Installed Android Agent Skills (`.agents/skills/`)** — Tracked central directory containing all 12 `SKILL.md` files and 4 upstream repository licenses. See [`.agents/skills/README.md`](.agents/skills/README.md).
 
 ## 2. Build, Lint & Test Commands
@@ -54,13 +54,10 @@ cd native && ./gradlew :app:assembleDebug --no-daemon
 cd native && ./gradlew :app:assembleRelease --no-daemon
 ```
 
-For web-side and repository-wide static/inventory QA checks at repository root:
+For repository-wide static/inventory QA checks at repository root:
 
 ```bash
-bash scripts/quality/run-qa.sh
-npm run lint
-npm run build
-npm test
+bash scripts/quality/run-qa.sh --tier 1
 ```
 
 ## 3. Mandatory Common Gate (Every Code Change & Check-In)
@@ -74,7 +71,7 @@ Apply this proportionate common gate on **every** code change before considering
    - Read and apply [`.agents/skills/chrisbanes/skills/skills/simplify-changes/SKILL.md`](.agents/skills/chrisbanes/skills/skills/simplify-changes/SKILL.md) to the changed diff.
    - Check the four concerns (helper reuse, simpler logic, wasted work, and clarity of abstractions). Follow the skill's report-only default unless local cleanup edits are authorized; if edits are made, rerun focused tests immediately afterward and verify behavior is unchanged.
 2. **Formatter/Linter, Build & Focused Tests**
-   - Always run `bash scripts/quality/run-qa.sh` at repository root plus `:app:lintDebug`, `:app:assembleDebug`, and `:app:testDebugUnitTest` when JDK 17 + Android SDK are available (`npm run lint`, `npm test`, `npm run build` for web changes).
+   - Always run `bash scripts/quality/run-qa.sh --tier 1` at repository root plus `:app:lintDebug`, `:app:assembleDebug`, and `:app:testDebugUnitTest` when JDK 17 + Android SDK are available.
    - Do not add unrelated app changes, paid services, or unchecked Gradle dependencies, and never use forbidden shortcuts to make failing checks appear green.
 3. **Affected User Journeys & Device Verification**
    - Explicitly list every affected user journey (including applicable empty, loading, success, error, offline, low-energy, back-navigation, dark-theme, or font-scale states).
@@ -146,7 +143,7 @@ To make these deterministic checks mandatory before merging into `main`, configu
 
 ## 7. Persistent Project Memory (2026-12-25)
 
-- **Prototype → proper Android app:** This repository started as a prototype (React/Vite web mirror + experimental native code). The user's current goal is to turn it into a **proper, production-quality native Android app** under `native/` (Kotlin + Jetpack Compose), with `src/` kept only as a lightweight companion/preview.
+- **Native-only Android app:** This repository is now a **production-quality native Android app** under `native/` (Kotlin + Jetpack Compose). The old React/Vite preview (`src/`), root JS package files, `docs/site/`, and Pages workflows were removed in Phase 2 after porting unique playbook content natively (`LifeSkillsPlaybookParityTest`). Do not recreate a web companion.
 - **UI/UX guidance:** Use the installed `ui-ux-pro-max` skill (`/root/.agents/skills/ui-ux-pro-max`) for visual design system, accessibility, interaction, responsive, and polish decisions. Apply it alongside the repo's existing design documents and protected invariants.
 - **Repository cleanliness:** Delete verified unreferenced prototype junk/assets/screens rather than keeping dead weight; verify zero references and honest tests before removing. Do not commit local `node_modules/` or regenerated lockfiles that are not the source of truth.
 - **Verification:** Local environment lacks JDK 17 / Android SDK / Gradle; Android compile/lint/unit/instrumentation/emulator verification must run through GitHub Actions CI and be reported honestly as PARTIALLY VERIFIED until CI passes.

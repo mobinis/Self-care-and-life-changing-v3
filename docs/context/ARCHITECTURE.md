@@ -2,7 +2,7 @@
 
 > Always separate **what exists in code right now** from **what is approved as the target architecture**.
 
-## 1. Current Repository Reality (`native/`, Commit `9fb173f` base)
+## 1. Current Repository Reality (`native/`, post-Phase-2 native-only)
 
 - **Single Gradle module:** `:app` (`applicationId = "io.github.mobinis.cairn"`, `namespace = "com.selfcarehero.nativeapp"`, `versionName = "3.6.0"`, `versionCode = 37`).
 - **Toolchain:** AGP `8.7.3`, Kotlin `2.0.21`, KSP `2.0.21-1.0.28`, JDK `17`, `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`, Compose BOM `2024.12.01`, Material 3 `1.3.1`, Navigation Compose `2.8.4`, Room `2.6.1`, DataStore `1.1.1`, WorkManager `2.10.0`, Biometric `1.1.0`, `kotlinx-serialization-json 1.7.3`, Robolectric `4.14.1` (requiring **both** `sdk34` runtime jar and `sdk35` compileSdk jar per `SandboxManager.java:65`).
@@ -14,13 +14,12 @@
   - `plugins/` (13 files): legacy `.bloomplugin` / visual builder / tier-2 workspace runtime. Theme files (`Theme.kt`, `ThemePresets.kt`) currently import `PluginThemePack`/`PluginFontPack` from `plugins/`!
   - `importexport/` (1 file): `BackupSafManager.kt`.
   - `widget/` (1 file): `SelfCareHeroWidgetProvider.kt`.
-- **Current Web Preview (`src/`, 109 tracked files):** React 19 + Vite 8 + TypeScript + Tailwind v4 (`package.json`, `bun.lock`, `vite.config.ts`, `tsconfig.json`, `index.html`). Persists in browser `localStorage` (`cairn_unified_state_v28`, legacy `v27`, `*_corrupt_backup_*`). Marked **Migrate-then-Delete** (`DEC-004`).
-- **Separate Static Docs Site (`docs/site/`, 7 files):** Zero-dependency HTML/CSS/JS deployed by `.github/workflows/pages.yml`. NOT the React preview, though copy currently says "mirrored web companion".
-- **Current CI Reality:** `repo-checks.yml` (static/TS/skills), `native.yml` (APK/unit/lint/release), `cairn-qa-emulator.yml` (static QA, API 31 visual QA & instrumentation, API 34/35 matrix, HTML QA Lab, issue sync), `pages.yml` (`docs/site`).
+- **Native-only repository (Phase 2):** The React/Vite preview (`src/`), root JS manifests/lockfiles, `docs/site/`, `pages.yml`, `scripts/quality/run-web-tests.mjs`, and `.github/actions/setup-cairn-bun/` were deleted per Blueprint Prompt 2. See `docs/rebuild/DELETION_LOG.md` and `UNIQUE_CONTENT_MIGRATION_LIST.md`. Do not recreate a web companion.
+- **Current CI Reality:** `repo-checks.yml` (agent-skill links + static/native checks + QA self-tests), `native.yml` (APK/unit/lint/release), `cairn-qa-emulator.yml` (static QA, API 31 visual QA & instrumentation, API 34/35 matrix, artifact HTML QA Lab, issue sync). QA Lab reports upload as GitHub Actions artifacts; GitHub Pages deployment was retired.
 
 ## 2. Approved Target Architecture (Incremental — Not Big-Bang)
 
-- **Five-area native shell:** `Today · Plan · Learn · Vault · You` + persistent Global Capture & Universal Search.
+- **Five-area native shell:** `Today · Plan · Learn · Vault · You` + persistent Global Capture & Universal Search. (5-tab shell + Vault route implemented in `a929185`; compile fix + verification pending CI.)
 - **Logical module boundaries** (establish package discipline first, extract Gradle modules only when measured safe):
   - `core:designsystem` (warm neutral + editorial + dark/low-stim tokens, zero `plugins.*` imports!)
   - `core:persistence` / `core:database` (single canonical Room owner per record family)

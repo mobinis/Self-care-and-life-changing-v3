@@ -20,6 +20,7 @@
 | `docs/context/RECOVERY_GUIDE.md` | Clean-clone setup, backup/restore rules, checkpoint triggers, secret handling |
 | `docs/context/RECOVERY_ACCEPTANCE.md` | Clean-clone acceptance checklist |
 | `docs/context/SESSION_LOG.md` | Append-only session history |
+| `docs/rebuild/` | Phase deletion log, unique-content migration list, verification ledger |
 
 ## 2. Prompt Archive (`CAIRN_BLUEPRINT/`)
 
@@ -57,13 +58,11 @@ Original foundational prompt (recovered from session history):
 |---|---|
 | `AGENTS.md` | Repository engineering & check-in rules (authoritative for agents) |
 | `README.md` | Project overview (status claims are not proof of runtime behavior) |
-| `bun.lock` | Canonical JS dependency lockfile (do not replace with `package-lock.json`) |
-| `package.json` | Web preview companion build manifest (pending preview removal) |
-| `index.html`, `tsconfig.json`, `vite.config.ts` | React/Vite preview config (pending preview removal) |
-| `src/` | React/Vite web preview (109 tracked files) — pending browser `localStorage` export + `src/data/lifeSkillsPlaybook.ts` port before deletion |
+| ~~`bun.lock`, `package.json`, `index.html`, `tsconfig.json`, `vite.config.ts`, `src/`, `docs/site/`, `walkthrough.md`~~ | **Removed in Phase 2** (`2026-12-26`, `docs/rebuild/DELETION_LOG.md`); unique playbooks migrated natively |
 | `native/` | Native Android app (single Gradle module `:app`) |
 | `scripts/` | QA / verification tooling (`scripts/quality/`) |
-| `.github/workflows/` | `repo-checks.yml`, `native.yml`, `cairn-qa-emulator.yml`, `pages.yml` |
+| `.github/workflows/` | `repo-checks.yml`, `native.yml`, `cairn-qa-emulator.yml` (`pages.yml` removed in Phase 2) |
+| `docs/rebuild/` | `DELETION_LOG.md`, `UNIQUE_CONTENT_MIGRATION_LIST.md`, `VERIFICATION_LEDGER.md` |
 | `.github/scripts/` | `verify_agent_skills.py`, `report_gradle_errors.py` |
 | `.agents/skills/` | Installed AI skill directory |
 | `AI_SESSION_LOGS/` | Archived AI session logs (historical evidence) |
@@ -78,7 +77,7 @@ Original foundational prompt (recovered from session history):
 | `native/debug-only.keystore` | Deterministic debug keystore (the only keystore allowed in Git) |
 | `native/scripts/` | `check_kotlin_syntax.py`, `check_static_quality.py`, `prune_legacy_files.sh`, `summarize_android_tests.py`, `generate_qa_report.py` |
 | `native/app/src/main/java/com/selfcarehero/nativeapp/` | 247 main Kotlin files (data/, domain/, ui/, alarms/, plugins/, importexport/, widget/) |
-| `native/app/src/test/java/com/selfcarehero/nativeapp/` | 129 unit test files (~1,261 `@Test`) |
+| `native/app/src/test/java/com/selfcarehero/nativeapp/` | 130 unit test files (1,265 `@Test`, incl. `LifeSkillsPlaybookParityTest`) |
 | `native/app/src/androidTest/java/com/selfcarehero/nativeapp/` | 15 instrumentation test files (~93 `@Test`) |
 
 ## 6. QA Tooling (`scripts/quality/`)

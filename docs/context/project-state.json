@@ -2,9 +2,9 @@
   "branch": "main",
   "lastUpdated": "2026-12-26",
   "baseCommit": "9fb173ff47dbe0e996ba172621ee8e6a027326ec",
-  "currentCommit": "9fb173ff47dbe0e996ba172621ee8e6a027326ec",
-  "syncStatus": "PENDING_OWNER_SYNC (working tree contains uncommitted sdk35 Robolectric restoration and docs/context completion)",
-  "currentPhase": "Foundation & Context Recovery + CI Blocker Fix + 5-Tab Shell Alignment",
+  "currentCommit": "a929185 (Phase 2 cleanup + compile fix pending commit/push)",
+  "syncStatus": "PENDING_OWNER_SYNC (working tree contains Phase 2 preview removal, scripts/docs updates, and VaultSectionViews compile fix)",
+  "currentPhase": "Phase 2 preview removal executed; 5-tab shell implemented; CI verification pending",
   "localToolchain": {
     "python": "3.12.3",
     "node": "v24.23.0",
@@ -15,7 +15,7 @@
     "devKvm": "ABSENT"
   },
   "ciBaseline": {
-    "latestObservedRun": "on commit 8ffce93ef86aa34bcb112d8f73ca6d3e448e9083",
+    "latestObservedRun": "on commit a929185 (Repository Checks PASS; Native APK + QA Lab FAIL on VaultSectionViews style.text1; fixed locally)",
     "jvmUnitTests": "FAIL (1044 passed, 217 failed; all 217 = missing SDK 35 android-all jar)",
     "api34Font16Matrix": "FAIL (82 passed, 11 failed)",
     "api35Font085Matrix": "PASS",
@@ -24,21 +24,19 @@
     "htmlQaLabGate": "FAIL (upstream lanes failed by design)"
   },
   "openBlockers": [
-    "browser localStorage export (cairn_unified_state_v28/v27, *_corrupt_backup_*) before src/ deletion (OPEN-001)",
+    "OPEN-001 browser localStorage recovery from original browser profile is owner-side; preview source deleted per Prompt 2",
     "golden Room v5 backup fixture before schema cutover (OPEN-003)",
     "release keystore continuity (OPEN-007)",
     "RECORD_AUDIO manifest permission timing (OPEN-004)",
     ".cxext / plugin IDE retirement + export format (OPEN-005)",
-    "F-06 SanctuaryRepository fail-closed corrupt vault UX, F-07 AndroidKeystoreJournalCipher, F-09 Gemini model IDs (OPEN-006)",
-    "docs/site/ disposition (OPEN-002)"
+    "F-06 SanctuaryRepository fail-closed corrupt vault UX, F-07 AndroidKeystoreJournalCipher, F-09 Gemini model IDs (OPEN-006)"
   ],
   "nextActions": [
-    "push sdk35 Robolectric restoration + completed docs/context suite and verify JVM unit tests on CI",
-    "wire VaultHubScreen as SanctuaryRoute.VAULT / BottomNavGroupId.VAULT (5-tab shell, DEC-005)",
-    "fix API 34 font 1.6 matrix failures (insights sub-tab cycle; Quick Actions capture flow)",
-    "port unique src/data/lifeSkillsPlaybook.ts content into native Vault/Playbooks",
-    "apply cozy UI/UX pass (warm paper/evening palettes, calm editorial daily screens, game-like learning progression)",
-    "execute web preview removal phase (Stage A/B) only after data export + playbook port"
+    "commit and push Phase 2 cleanup + style.text1 compile fix; verify CI green",
+    "fix any remaining 5-tab/Vault/Robolectric compile or test failures on CI",
+    "root-cause API 34 font 1.6 failures (insights sub-tab cycle; Quick Actions capture flow)",
+    "execute Prompt 5 shared foundations (Global Capture durable inbox/triage, honest empty states) and Prompt 3 ownership verification",
+    "execute Prompt 9 AI/plugin/developer panel cleanup and Prompt 10 final QA"
   ],
-  "notes": "Native Android runtime verification is BLOCKED in this container; CI is the verification path. The foundational prompt archive file is a session-history recovery reconstruction (see provenance note in CAIRN_SOURCE_PROMPT/PROMPT-SRC-001_foundational_whole_life_prompt.md)."
+  "notes": "Native Android runtime verification is BLOCKED locally; CI is the verification path. Prompt 2 deleted the React/Vite preview and docs/site after porting 8 categories / 16 playbooks natively (LifeSkillsPlaybookParityTest)."
 }

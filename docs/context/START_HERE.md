@@ -35,7 +35,7 @@ Cairn (`io.github.mobinis.cairn`) is a private, offline-first **native Android**
 
 ## 5. Non-Negotiable Safety & Honesty Rules
 
-- **Never delete `src/` (React/Vite preview)** until browser `localStorage` (`cairn_unified_state_v28`, `v27`, `*_corrupt_backup_*`) has been exported, checksummed, classified, and safely migrated or waived by the owner, AND unique content (`src/data/lifeSkillsPlaybook.ts`) is ported and tested natively.
+- **Do not reintroduce a web preview/companion or root JS package.** The React/Vite preview (`src/`, root JS manifests/lockfiles, `docs/site/`, `pages.yml`, preview CI) was deleted in Blueprint Phase 2 after porting unique playbook content natively (`LifeSkillsPlaybookParityTest`). `OPEN-001` remains an owner-side data-recovery note: any real browser `localStorage` data from the old preview must be exported by the owner from the original browser profile; never recreate `src/` to do so.
 - **Never weaken/delete/skip failing tests**, add silent `catch` blocks, insert arbitrary sleeps, suppress lint/compiler/CI gates, or fabricate progress/media/citations/test results.
 - **Never claim `VERIFIED` / `FIXED` / `COMPLETE`** for Android code changes without real JDK 17 Gradle + emulator/device evidence. Report `PASS`, `FAIL`, `NOT RUN`, and `BLOCKED` separately.
 - **Never commit secrets**, API keys, passwords, signing keystores (other than the existing deterministic `native/debug-only.keystore`), OAuth tokens, or private journal content.

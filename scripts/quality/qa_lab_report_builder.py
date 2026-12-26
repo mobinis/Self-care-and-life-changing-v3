@@ -404,7 +404,7 @@ const gf = gr.findings || [];
 const lims = gr.known_limitations || [];
 const caps = gr.capabilities || {{}};
 document.getElementById('guardrails-content').innerHTML = `
-  <div class="sub" style="margin-bottom:12px">Environment: <code>${{esc(caps.environment_kind||'unknown')}}</code> · JDK=<code>${{esc(caps.has_jdk)}}</code> · SDK=<code>${{esc(caps.has_android_sdk)}}</code> · ADB=<code>${{esc(caps.has_adb)}}</code> · KVM=<code>${{esc(caps.has_kvm)}}</code> · Bun=<code>${{esc(caps.has_bun)}}</code></div>
+  <div class="sub" style="margin-bottom:12px">Environment: <code>${{esc(caps.environment_kind||'unknown')}}</code> · JDK=<code>${{esc(caps.has_jdk)}}</code> · SDK=<code>${{esc(caps.has_android_sdk)}}</code> · ADB=<code>${{esc(caps.has_adb)}}</code> · KVM=<code>${{esc(caps.has_kvm)}}</code></div>
   ${{gf.length ? `<table><thead><tr><th>Severity</th><th>Category</th><th>File</th><th>Finding</th></tr></thead><tbody>${{
     gf.map(f => `<tr><td><span class="tag t-${{esc(f.severity)}}">${{esc(f.severity)}}</span></td><td><code>${{esc(f.category)}}</code></td><td><code>${{esc(f.file)}}</code></td><td>${{esc(f.message)}}</td></tr>`).join('')
   }}</tbody></table>` : '<div class="empty">All AI-agent &amp; anti-cheat guardrails passed cleanly.</div>'}}
