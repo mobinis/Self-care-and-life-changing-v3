@@ -180,8 +180,13 @@ fun VaultHubScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(VaultSection.entries, key = { it.id }) { section ->
+                        val label = if (section == VaultSection.INBOX && snapshot.inbox.counts.inbox > 0) {
+                            "${section.label} (${snapshot.inbox.counts.inbox})"
+                        } else {
+                            section.label
+                        }
                         CairnSelectChip(
-                            label = section.label,
+                            label = label,
                             selected = activeSection == section,
                             onClick = { activeSectionId = section.id },
                             isEmberHighlight = activeSection == section

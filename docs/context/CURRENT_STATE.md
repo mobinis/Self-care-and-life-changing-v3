@@ -4,8 +4,8 @@
 
 - **Last Updated:** `2026-12-26`
 - **Branch:** `main`
-- **Latest Pushed Commit:** `65a208b` (Phase 2 cleanup + `style.text1` compile fix)
-- **Current Working Tree:** Phase 5 Global Capture Inbox implementation + two stale-test contract fixes (`EL-060`) pending commit/push.
+- **Latest Pushed Commit:** `fd11150` (Global Capture Inbox + stale 5-tab test fixes + visual-QA geometry mismatch guard + Today inline capture default)
+- **Current Working Tree:** clean after `fd11150` push; CI re-run pending for latest pushed commits.
 - **Current Phase:** **Blueprint Prompt 2 complete (CI verified compile/static); Prompt 5 shared foundations in progress (durable Global Capture Inbox implemented); Prompt 3/4/6–10 partially complete or pending.**
 - **Sync Status:** Local changes unpushed; CI verification pending push.
 - **Local Toolchain Reality:** Python `3.12.3`, Node `v24.23.0` present. **JDK 17, Android SDK 36, `adb`, `android` CLI, `/dev/kvm` ABSENT locally.** Native Gradle/Robolectric/Lint/emulator verification runs only on GitHub Actions CI.
@@ -28,7 +28,9 @@
 | `65a208b` — `Repository Checks` | **PASS** | Static QA + skills |
 | `65a208b` — `Native Android APK` | **FAIL** | JVM 1,264/1,265 PASS; 1 stale `Back to Home` assertion after Learn→Vault → fixed locally to `Back to Learn` + click-through (`EL-060`, `N-VAULT-BACKLABEL-01`) |
 | `65a208b` — `Cairn Visual QA Lab & Emulator CI` | **FAIL** | API 31 instrumentation 92/93 PASS; 1 stale Growth `Courses & Library Studio` expectation after 5-tab Vault routing → fixed locally to Vault → Resources (`EL-060`, `N-VAULT-RESOURCES-TEST-01`) |
-| Pending push (Phase 5 Inbox + `EL-060` fixes) | **NOT RUN YET** | Local static checks PASS; CI re-run required |
+| `e8e8be9` — `Native Android APK` / JVM / Lint / Instrumentation API 31 | **PASS** | 5-tab stale-contract fixes verified; build/lint/unit/instrumentation green |
+| `e8e8be9` — Visual QA Lab & Chaos Exploration (API 31) | **FAIL** | False HIGH `horizontal_overflow` from dump/screenshot geometry mismatch on `profile_phone_narrow_360` (`EL-062`); no app regression evidenced |
+| `fd11150` — all workflows | **NOT RUN YET** | Visual-QA geometry guard + Today inline capture default pushed; CI pending |
 
 ## 3. Open Blockers & Owner-Gated Actions
 
