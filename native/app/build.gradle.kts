@@ -90,7 +90,16 @@ val hasReleaseSigning = missingReleaseSigningFields.isEmpty()
 //   - sdk35: compileSdk required by Robolectric 4.14.1's SandboxManager.getAndroidSandbox(),
 //            which always resolves sdkCollection.getMaxSupportedSdk() (API 35) even when
 //            every test runs at runtimeSdk = 34.
-val robolectricSdk = configurations.create("robolectricSdk") {
+// Keep two separate configurations: Gradle's conflict resolution treats the
+// android-all-instrumented artifacts as one module per configuration and would
+// silently keep only the higher sdk35 version if both were added to the same
+// configuration (leaving offline Robolectric unable to find the sdk34 jar).
+val robolectricSdk34 = configurations.create("robolectricSdk34") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+val robolectricSdk35 = configurations.create("robolectricSdk35") {
     isCanBeConsumed = false
     isCanBeResolved = true
     isTransitive = false
@@ -99,7 +108,8 @@ val robolectricDepsDir = layout.buildDirectory.dir("robolectric-deps")
 val prepareRobolectricDeps = tasks.register<Sync>("prepareRobolectricDeps") {
     group = "verification"
     description = "Copies Gradle-resolved Robolectric android-all-instrumented JARs for offline, race-free unit tests."
-    from(robolectricSdk)
+    from(robolectricSdk34)
+    from(robolectricSdk35)
     into(robolectricDepsDir)
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
@@ -260,8 +270,8 @@ dependencies {
     testImplementation(libs.androidx.room.testing)
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.robolectric)
-    add(robolectricSdk.name, libs.robolectric.android.all.sdk34)
-    add(robolectricSdk.name, libs.robolectric.android.all.sdk35)
+    add(robolectricSdk34.name, libs.robolectric.android.all.sdk34)
+    add(robolectricSdk35.name, libs.robolectric.android.all.sdk35)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(platform(libs.androidx.compose.bom))
