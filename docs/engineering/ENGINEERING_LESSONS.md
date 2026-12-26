@@ -1200,3 +1200,96 @@ When a new meaningful defect is discovered and fixed, append an entry containing
   7. **Regression Prevention:** Any analyzer geometry logic must define window origin from the UI hierarchy root, not from top-level overlay nodes.
   8. **Related:** `EL-062`, `scripts/quality/visual_qa_lab.py`, `docs/quality/BUG_REGISTER.md`.
 - **Reusable Prevention Rule:** Define "window root" as the top-level node whose bounds contain the screen origin; treat all other top nodes as overlays for overflow purposes only when no origin root exists.
+
+---
+
+### EL-066 — Fail-Closed Vault Mapping: No Seeded/Stale State Substitution on Corrupt Vault (`2026-12-26`)
+
+- **Identifiers & Date:** EL-066; F-06; `2026-12-26`.
+- **11-Point Root-Cause Analysis:**
+  1. **Observed vs Expected:** `SanctuaryRepository.mapVaultLoadStateToAppState()` fell back to `SeedDataFactory.createInitialState()` on `VaultLoadState.LockedOrCorrupt` when `lastValidAppState == null`, silently substituting a fresh demo seed for an unreadable/corrupt encrypted vault and risking silent data loss.
+  2. **Root Cause:** The `else` branch treated an unreadable vault as a "first run" condition and seeded default state instead of failing closed.
+  3. **Impact:** Corrupt or tampered vault could be silently replaced with empty state; user data appears lost; app fails open instead of presenting recovery UI.
+  4. **Correct Fix:** On `VaultLoadState.LockedOrCorrupt` with no healthy existing state, return `Result.failure(VaultReplacementBlockedException(...))` without substituting any seed state; `CancellationException` is rethrown (never swallowed or mislabeled as `LockedOrCorrupt`). Recovery UI (`"Encrypted Vault Attention Needed"` → `"Open Backups"` / `"Retry Restore"`) handles the failure path.
+  5. **Verification:** Local `check_kotlin_syntax.py`, `check_static_quality.py`, `validate-test-inventory.py` PASS; full Android compile/test/lint requires JDK 17 + Android SDK 36 via CI (`BLOCKED` locally).
+  6. **Consequence if Unfixed:** Silent vault replacement/data loss on corruption; no recovery path surfaced to user.
+  7. **Scope:** `data/SanctuaryRepository.kt` (`mapVaultLoadStateToAppState`, `commitValidatedImport` else branch).
+  8. **Correct Fix & Alternatives Considered:** Seeding a stale `lastValidAppState` was rejected (could resurrect stale/inconsistent state); silent substitution rejected (data loss). Fail-closed with recovery dialog is the only safe option.
+  9. **Verification:** New/existing JVM tests assert corrupt vault maps to failure, not seed substitution; CI compile + unit test run pending.
+  10. **Regression Prevention:** Any vault load failure path must never instantiate `SeedDataFactory.createInitialState()` as a substitute; treat unreadable vault as blocked, not empty.
+  11. **Related:** `EL-018` (empty-vault PIN wipe), `EL-019` (populated-vault split-brain), `CAIRN_REQUIREMENTS_TRACEABILITY.md` REQ-12, `BUG_REGISTER.md` N-BUG-33.
+- **Reusable Prevention Rule:** An unreadable encrypted vault is a blocked state, not a first-run state; never seed default data over a corrupt vault.
+
+---
+
+### EL-067 — Fail-Closed Keystore Encryption: No Plaintext Fallback on Production Android (`2026-12-26`)
+
+- **Identifiers & Date:** EL-067; F-07; `2026-12-26`.
+- **11-Point Root-Cause Analysis:**
+  1. **Observed vs Expected:** `AndroidKeystoreJournalCipher` could pass through plaintext on production Android when the Keystore provider was unavailable or a key was invalidated, exposing encrypted journal data in plaintext.
+  2. **Root Cause:** The cipher had a fallback path that accepted/wrote plaintext when Keystore operations failed, instead of refusing and failing closed.
+  3. **Impact:** Journal entries and vault data could be stored unencrypted on device if Keystore is misconfigured or unavailable, violating the fail-closed privacy guarantee.
+  4. **Correct Fix:** `AndroidKeystoreJournalCipher.decrypt()`/`encrypt()` throw `SecurityException` (including `KeyPermanentlyInvalidatedException`) on any Keystore failure on production Android. Plaintext pass-through is permitted only behind an explicit `isHostUnitTestEnvironment()` guard for hermetic unit tests, with a `"refusing plaintext fallback"` log statement.
+  5. **Verification:** Unit tests assert decrypt of malformed/truncated ciphertext fails; source assertion tests confirm `isHostUnitTestEnvironment` and `refusing plaintext fallback` are present. CI instrumentation/emulator run pending (`BLOCKED` locally).
+  6. **Consequence if Unfixed:** Plaintext journal/vault data at rest on compromised or misconfigured devices.
+  7. **Scope:** `data/AndroidKeystoreJournalCipher.kt`.
+  8. **Correct Fix & Alternatives Considered:** Catching all exceptions and returning empty plaintext was rejected (silent data exposure); failing closed with `SecurityException` is the only safe option.
+  9. **Verification:** `CairnSecurityPrivacyAndBackupQaSuiteTest.cairnSec008_keystoreCipherFailsClosedWhenAndroidKeyStoreProviderPresent` asserts failure on invalid input; new `SecurityHardeningRound3Test.keystoreCipherRejectsPlaintextFallbackOutsideHostTestEnvironment`.
+  10. **Regression Prevention:** Any cipher implementation must never emit plaintext outside an explicitly-gated host-test environment; review all decrypt/encrypt call sites for plaintext leakage.
+  11. **Related:** `CAIRN_REQUIREMENTS_TRACEABILITY.md` REQ-12, `docs/product/ARCHITECTURE_MIGRATION_CONSIDERATIONS.md` ("fail-closed privacy!").
+- **Reusable Prevention Rule:** Cryptographic fail-closed means throwing on any Keystore failure on production Android; plaintext fallback is never a production code path.
+
+---
+
+### EL-068 — Production Gemini Model IDs Replace Fictional `gemini-4-*` Catalog (F-09) (`2026-12-26`)
+
+- **Identifiers & Date:** EL-068; F-09; REQ-19; `2026-12-26`.
+- **11-Point Root-Cause Analysis:**
+  1. **Observed vs Expected:** `CloudAiHubEngine.kt` and `AiContextGraphBuilder.kt` used fictional model IDs (`gemini-4-hydrogen`, `gemini-helium`, `gemini-3.5-flash-lite`, `gemini-4-neon`, `gemini-4-carbon`) that do not exist in the Google Gemini API, causing `404`/`429` errors at runtime.
+  2. **Root Cause:** Model IDs were invented during development instead of referencing the production Gemini model catalog.
+  3. **Impact:** All AI requests using these IDs would fail with model-not-found or quota errors; free-plan users could not use AI features; paid models were not correctly labeled.
+  4. **Correct Fix:** Replaced all fictional IDs with production catalog: default `gemini-2.5-flash`, free `gemini-2.5-flash-lite` + `gemini-2.0-flash`, paid `gemini-2.5-pro` labeled `(Paid Key)`. Updated all test assertions and URL-building expectations accordingly.
+  5. **Verification:** Local `check_kotlin_syntax.py`, `check_static_quality.py`, `validate-test-inventory.py` PASS; test assertions updated (`CairnAgentHarnessAndGeminiTest`, `CloudAiHubEngineTest`, `ProviderModelCatalogAndSafetyTest`, `CairnDomainQaSuiteTest`, `CairnAggressiveWholeAppFuzzAndStressTest`, instrumentation suites). CI compile + unit test run pending (`BLOCKED` locally).
+  6. **Consequence if Unfixed:** AI features broken at runtime; free-plan users see errors; no paid-model labeling.
+  7. **Scope:** `domain/CloudAiHubEngine.kt`, `domain/AiContextGraphBuilder.kt`, plus test files.
+  8. **Correct Fix & Alternatives Considered:** Keeping fictional IDs with client-side mapping was rejected (adds indirection, still hits 404 at the API); direct production IDs are correct.
+  9. **Verification:** URL-building tests assert `gemini-2.5-flash:generateContent`; catalog tests assert presence of `gemini-2.0-flash` and `gemini-2.5-pro` with Paid label.
+  10. **Regression Prevention:** Any new model ID must be validated against the production provider catalog before being committed; no invented IDs in source.
+  11. **Related:** `CAIRN_REQUIREMENTS_TRACEABILITY.md` REQ-10/REQ-19, `CAIRN_DECISION_LOG.md` D-02.
+- **Reusable Prevention Rule:** Model IDs in source must match real provider catalog entries; fictional/invented IDs are a critical runtime defect.
+
+---
+
+### EL-069 — Backup Portability: Device PIN/Lock Material Stripped from Exports; Import Preserves Local PIN (`2026-12-26`)
+
+- **Identifiers & Date:** EL-069; `2026-12-26`.
+- **11-Point Root-Cause Analysis:**
+  1. **Observed vs Expected:** `PinSecurityAndBackupEngine.createExportPayload()` / `sanitizePortableState()` included device-specific PIN hash and lock configuration (`pinHash`, `pinLockEnabled`, `lockAppLaunch`, etc.) in portable backup JSON, and `validateAndPrepareImport()` could overwrite the importing device's lock configuration with the exported device's values.
+  2. **Root Cause:** Backup export did not separate user data from device-bound security material; import did not preserve the target device's existing PIN/lock state.
+  3. **Impact:** A backup taken on Device A could carry Device A's PIN hash/lock config to Device B, either exposing PIN material in the backup file or locking Device B with Device A's PIN.
+  4. **Correct Fix:** `sanitizePortableState()` strips `pinHash`, `pinLockEnabled`, `lockAppLaunch`, `lockJournal`, `lockUrges`, `lockReviews`, `biometricUnlockEnabled` from every portable export while preserving user data (coins, learned items, journal, etc.). `createExportPayload()` uses sanitized state. `validateAndPrepareImport()` / `commitValidatedImport()` rebuild the security template from the local `SettingsDataStore` via `BackupEngine.withDeviceSecurity(sanitized, localSecurityTemplate)`, so the importing device keeps its own PIN/lock config.
+  5. **Verification:** New `SecurityHardeningRound3Test.portableExportsStripDevicePinMaterialAndImportsPreserveDeviceLock` asserts exported JSON never contains the device PIN hash and import preserves local `pinLockEnabled`/`pinHash`. Local syntax/static/inventory checks PASS.
+  6. **Consequence if Unfixed:** PIN hash leakage in backup files; cross-device PIN/lock configuration overwrite.
+  7. **Scope:** `domain/PinSecurityAndBackupEngine.kt` (`sanitizePortableState`, `createExportPayload`, `validateAndPrepareImport`, `withDeviceSecurity`), `data/SanctuaryRepository.kt` (import else branch).
+  8. **Correct Fix & Alternatives Considered:** Including PIN material encrypted under a backup passphrase was rejected (still device-bound, complicates portability); stripping all lock material and rebuilding from local settings is the safe approach.
+  9. **Regression Prevention:** Every export path must run through `sanitizePortableState()`; every import path must preserve target-device security config via `withDeviceSecurity`; no `pinHash` may appear in portable JSON.
+  10. **Related:** `CAIRN_REQUIREMENTS_TRACEABILITY.md` REQ-13, `docs/quality/BUG_REGISTER.md`.
+- **Reusable Prevention Rule:** Portable backups must never contain device-bound security material (PIN hash, lock flags, biometric config); import always rebuilds security from the local device's own settings.
+
+---
+
+### EL-070 — PIN Rate-Limit Race: `pinVerificationMutex` Serializes Checks With Fresh DataStore Snapshot (`2026-12-26`)
+
+- **Identifiers & Date:** EL-070; `2026-12-26`.
+- **11-Point Root-Cause Analysis:**
+  1. **Observed vs Expected:** `SanctuaryViewModel.verifyPinWithRateLimit()` could allow concurrent PIN verification attempts to race, potentially bypassing rate-limit enforcement by reading stale rate-limit state.
+  2. **Root Cause:** Rate-limit checks read from DataStore without holding a lock, so concurrent calls could all pass the "attempts remaining" check before any of them wrote the incremented attempt count.
+  3. **Impact:** Brute-force PIN guessing via parallel verification calls; rate-limit ineffective under concurrency.
+  4. **Correct Fix:** Wrapped `verifyPinWithRateLimit()` body in `pinVerificationMutex.withLock { ... }` and read a fresh `settingsStore.getSnapshot()` inside the lock, so each check sees the latest attempt count and timestamp before incrementing.
+  5. **Verification:** Local `check_kotlin_syntax.py`, `check_static_quality.py` PASS; JVM unit test run pending via CI (`BLOCKED` locally). Related existing test `N-BUG-39` covers `try/finally { verifyingPin = false }` pairing.
+  6. **Consequence if Unfixed:** Concurrent PIN brute-force; rate-limit bypass under race conditions.
+  7. **Scope:** `ui/SanctuaryViewModel.kt` (`verifyPinWithRateLimit`, `pinVerificationMutex`).
+  8. **Correct Fix & Alternatives Considered:** Relying on `verifyingPin` boolean flag alone was rejected (not atomic, doesn't serialize DataStore reads/writes); a Kotlin `Mutex` with fresh snapshot reads is correct.
+  9. **Regression Prevention:** Any rate-limit or attempt-counting logic that reads/writes persisted state must hold a mutex across the read-check-write sequence and read fresh state inside the lock.
+  10. **Related:** `BUG_REGISTER.md` N-BUG-38/N-BUG-39, `EL-023`.
+- **Reusable Prevention Rule:** Rate-limit/attempt-counting against persisted state requires a mutex held across the full read-check-write cycle, with fresh state reads inside the lock.

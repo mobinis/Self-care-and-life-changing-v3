@@ -89,3 +89,44 @@
 ### `6bd27ca` CI failure (compile shadow) — `2026-12-26`
 
 - CI `6bd27ca`: `:app:compileDebugKotlin` FAILED on `CaptureInboxEngine.kt:250/264` duplicate `task` declaration; downstream build/unit/lint/instrumentation failed or skipped. Fixed locally (`rawTask` binding + `runCaptureMutation` no-op toast fix); CI re-run pending. Recorded as `EL-063` / `N-CAPTURE-SHADOW-01` (PARTIALLY VERIFIED pending CI).
+
+## Phase 3 — Security Hardening of Formerly Protected Subsystems (`2026-12-26`)
+
+### Implemented (commit `75bd775`, pushed to `main`)
+
+- **F-06 Vault fail-closed:** `mapVaultLoadStateToAppState` no longer substitutes seed/stale state on corrupt vault; `CancellationException` rethrown, never mislabeled as `LockedOrCorrupt`.
+- **F-07 Keystore fail-closed:** `AndroidKeystoreJournalCipher` throws `SecurityException` on any Keystore failure on production Android; plaintext pass-through only behind explicit `isHostUnitTestEnvironment()` guard.
+- **F-09 Production Gemini model IDs:** Replaced fictional `gemini-4-hydrogen`/`gemini-helium`/`gemini-3.5-flash-lite`/`gemini-4-neon`/`gemini-4-carbon` with `gemini-2.5-flash` (default), `gemini-2.5-flash-lite` + `gemini-2.0-flash` (free), `gemini-2.5-pro` (paid).
+- **Backup portability:** `sanitizePortableState()` strips device PIN/lock material from every export; imports preserve local PIN via `withDeviceSecurity`; sync-token state sanitized of lock config.
+- **PIN rate-limit mutex:** `verifyPinWithRateLimit()` serialized via `pinVerificationMutex` with fresh DataStore snapshot inside lock.
+- **OAuth:** `MainActivity` parses `cairn://auth/callback` → `handleOpenRouterOAuthCallback`.
+- **Share boundary:** `file://` URIs rejected in `ShareIntentResourceExtractor`.
+- **Theme:** System dark mode not overridden by default `isDarkMode=false` on first run.
+- **Widget:** Habit/streak/coin stats withheld when PIN lock enabled.
+- **Manifest/BootReceiver:** Obsolete `QUICKBOOT_POWERON` custom actions removed; SelfTest treats them as optional.
+- **Honest first-run seed:** No fabricated learned cards, explorations, or demo book/video library; `coins`/`restDayTokens` default 0.
+
+### Local verification (run in this container)
+
+| Check | Result | Evidence |
+|---|---|---|
+| `python3 native/scripts/check_kotlin_syntax.py native/app/src` | **PASS** | 0 traps across 395 Kotlin files |
+| `python3 native/scripts/check_static_quality.py` | **PASS** | 0 violations across 248 main / 132 unit / 15 androidTest files |
+| `python3 scripts/quality/validate-test-inventory.py` | **PASS** | 132 unit files / 1,278 `@Test`; 15 androidTest files / 93 `@Test` discovered |
+| `python3 .github/scripts/verify_agent_skills.py` | **PASS** | 16 skill files, 4 license files, 3 workflow docs |
+
+### CI verification (GitHub Actions)
+
+| Commit / Workflow | Result | Notes |
+|---|---|---|
+| `75bd775` — `Repository Checks` | **CI_PENDING** | Static QA + agent skills verification on `main` |
+| `75bd775` — `Native Android APK` | **BLOCKED locally / CI_PENDING** | `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:lintDebug` require JDK 17 + Android SDK 36 via CI |
+| `75bd775` — `Cairn QA & Cloud Android Emulator Lab` | **BLOCKED locally / CI_PENDING** | API 31/34/35 emulator instrumentation require adb/KVM via CI |
+
+### Blocked / deferred
+
+| Item | Status | Reason / next step |
+|---|---|---|
+| Native Gradle compile / JVM / Robolectric / Lint / APK | **NOT RUN locally** | No JDK 17 / Android SDK 36 locally; CI run pending on `main` |
+| API 31/34/35 emulator instrumentation & chaos | **NOT RUN locally** | No adb / KVM locally; CI run pending on `main` |
+| Physical-device biometrics, Direct Boot reboot, OEM Doze, SAF picker | **BLOCKED** | Owner device manual verification |
