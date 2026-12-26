@@ -83,9 +83,13 @@ val missingReleaseSigningFields = buildList {
 val hasReleaseSigning = missingReleaseSigningFields.isEmpty()
 
 // Resolve Robolectric's pre-instrumented android-all JARs through Gradle so parallel
-// unit test forks never race downloading 151 MB from Maven Central outside Gradle's cache.
-// Keep in sync with the sdk pinned by native/app/src/test/resources/robolectric.properties
-// and any @Config(sdk = [...]) annotations under app/src/test/.
+// unit test forks never race downloading 150-200 MB from Maven Central outside Gradle's cache.
+// Keep BOTH:
+//   - sdk34: runtimeSdk pinned by native/app/src/test/resources/robolectric.properties
+//            and @Config(sdk = [34]) on all 22 Robolectric test classes.
+//   - sdk35: compileSdk required by Robolectric 4.14.1's SandboxManager.getAndroidSandbox(),
+//            which always resolves sdkCollection.getMaxSupportedSdk() (API 35) even when
+//            every test runs at runtimeSdk = 34.
 val robolectricSdk = configurations.create("robolectricSdk") {
     isCanBeConsumed = false
     isCanBeResolved = true
@@ -257,6 +261,7 @@ dependencies {
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.robolectric)
     add(robolectricSdk.name, libs.robolectric.android.all.sdk34)
+    add(robolectricSdk.name, libs.robolectric.android.all.sdk35)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(platform(libs.androidx.compose.bom))
