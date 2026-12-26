@@ -247,7 +247,7 @@ object CaptureInboxEngine {
         }
         val record = (capture as CaptureCheck.Ready).record
         val summary = summaryTitle(record.text)
-        val (task, linkedBlock) = RelationshipEngine.createQuickAddTask(
+        val (rawTask, linkedBlock) = RelationshipEngine.createQuickAddTask(
             params = QuickAddTaskParams(
                 title = summary,
                 description = record.text.takeIf { it.isNotBlank() && it != summary },
@@ -260,8 +260,8 @@ object CaptureInboxEngine {
             nowMs = nowMs
         )
         val existingIds = state.connectedTasks.orEmpty().map { it.id }.toSet()
-        val taskId = if (task.id in existingIds) uniqueId("task", existingIds, nowMs) else task.id
-        val task = task.copy(id = taskId)
+        val taskId = if (rawTask.id in existingIds) uniqueId("task", existingIds, nowMs) else rawTask.id
+        val task = rawTask.copy(id = taskId)
         val existingBlockIds = state.connectedTimeBlocks.orEmpty().map { it.id }.toSet()
         val targetBlock = if (linkedBlock != null) {
             val blockId = if (linkedBlock.id in existingBlockIds) uniqueId("block", existingBlockIds, nowMs) else linkedBlock.id

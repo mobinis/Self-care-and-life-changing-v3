@@ -78,3 +78,7 @@
 |---|---|---|
 | Kotlin syntax / static quality / test inventory / agent guardrails / skills | **PASS** | 394 Kotlin files, 0 traps; 248 main / 131 unit / 15 androidTest, 0 violations; 1,274 `@Test` unit + 93 instrumentation; 0 blocking guardrails |
 | `:app:compileDebugKotlin`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, emulator suites | **NOT RUN locally — BLOCKED** | No JDK 17 / Android SDK 36 / adb / KVM; CI re-run pending push of these changes |
+
+### `6bd27ca` CI failure (compile shadow) — `2026-12-26`
+
+- CI `6bd27ca`: `:app:compileDebugKotlin` FAILED on `CaptureInboxEngine.kt:250/264` duplicate `task` declaration; downstream build/unit/lint/instrumentation failed or skipped. Fixed locally (`rawTask` binding + `runCaptureMutation` no-op toast fix); CI re-run pending. Recorded as `EL-063` / `N-CAPTURE-SHADOW-01` (PARTIALLY VERIFIED pending CI).

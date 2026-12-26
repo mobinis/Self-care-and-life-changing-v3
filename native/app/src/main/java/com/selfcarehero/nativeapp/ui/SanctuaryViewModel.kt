@@ -3587,12 +3587,17 @@ class SanctuaryViewModel(
             var outcome: CaptureInboxMutation? = null
             // transform returns null when the pure engine rejects the mutation;
             // updateStateLocked then leaves the committed state untouched.
-            updateStateLocked { state ->
+            val committed = updateStateLocked { state ->
                 val result = mutation(state)
                 outcome = result
                 result.nextState
             }
-            outcome?.let { showToast(it.message) }
+            val result = outcome ?: return@launch
+            if (committed != null && committed.first != committed.second) {
+                showToast(result.message)
+            } else if (result.nextState == null) {
+                showToast(result.message)
+            }
         }
     }
 

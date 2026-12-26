@@ -1160,3 +1160,19 @@ When a new meaningful defect is discovered and fixed, append an entry containing
   7. **Regression Prevention:** Any analyzer using screenshot dimensions must validate dump geometry consistency; impossible geometry becomes inconclusive evidence, not a fake app defect.
   8. **Related:** `scripts/quality/visual_qa_lab.py`, `run-aggressive-emulator-chaos.sh`.
 - **Reusable Prevention Rule:** When automated visual evidence sources disagree on geometry (dump vs screenshot), report capture mismatch explicitly; never convert measurement incoherence into a HIGH app defect.
+
+---
+
+### EL-063 — Local variable shadowing caused Kotlin compile failure in capture→task conversion (`2026-12-26`)
+
+- **Identifiers & Date:** EL-063; CI `6bd27ca` run, jobs `160528359271`/`160528359343`/`160528359248`/`160528359217`/`160528358903`; `2026-12-26`.
+- **11-Point Root-Cause Analysis:**
+  1. **Observed vs. Expected:** CI `:app:compileDebugKotlin` FAILED with `CaptureInboxEngine.kt:250:14 Conflicting declarations` and `CaptureInboxEngine.kt:264:13 Conflicting declarations`; expected compilation success.
+  2. **Root Cause & Mechanism:** Commit `6bd27ca` destructured the `createQuickAddTask` result into `val (task, linkedBlock)`, then declared another `val task = task.copy(...)` in the same block. Kotlin disallows same-scope redeclaration; Python syntax checker does not resolve Kotlin types/names.
+  3. **Impact & Scope:** All Gradle build/unit/instrumentation/lint jobs failed at compile; visual QA/instrumentation skipped downstream. No runtime behavior defect existed yet.
+  4. **Correct Fix & Alternatives:** Renamed initial destructured value to `rawTask`, then create collision-safe `val task = rawTask.copy(id = taskId)`. Rejected weakening compiler checks or adding `@Suppress`.
+  5. **Verification:** Local `check_kotlin_syntax.py` / `check_static_quality.py` / `validate-test-inventory.py` PASS; CI compile re-run required.
+  6. **Consequence if unfixed:** Entire app cannot compile or ship.
+  7. **Regression Prevention:** Avoid same-scope `val` redeclaration after destructuring; run `./gradlew :app:compileDebugKotlin` via CI before merging structural changes, and inspect compiler diagnostics instead of trusting syntax-only checks.
+  8. **Related:** `6bd27ca`, `CaptureInboxEngine.kt`, `runCaptureMutation` toast fix in same commit.
+- **Reusable Prevention Rule:** When transforming a destructured tuple, name raw inputs distinctly (`rawTask`) before creating derived immutable copies; syntax-only checkers do not catch Kotlin duplicate declarations.
