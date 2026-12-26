@@ -3518,88 +3518,81 @@ class SanctuaryViewModel(
         text: String,
         kindHint: String = CaptureInboxEngine.KIND_UNSORTED
     ) {
-        runCaptureMutation { state, now ->
+        runCaptureMutation { state ->
             CaptureInboxEngine.addCapture(
                 state = state,
                 text = text,
                 kindHint = kindHint,
-                sourceSurface = "quick_add",
-                nowMs = now
+                sourceSurface = "quick_add"
             )
         }
     }
 
     fun reclassifyCapture(captureId: String, kindHint: String) {
-        runCaptureMutation { state, now ->
-            CaptureInboxEngine.reclassify(state = state, captureId = captureId, kindHint = kindHint, nowMs = now)
+        runCaptureMutation { state ->
+            CaptureInboxEngine.reclassify(state = state, captureId = captureId, kindHint = kindHint)
         }
     }
 
     fun convertCaptureToTask(captureId: String) {
         val today = DateTimeUtils.todayStr()
-        runCaptureMutation { state, now ->
-            CaptureInboxEngine.convertToTask(state = state, captureId = captureId, dateStr = today, nowMs = now)
+        runCaptureMutation { state ->
+            CaptureInboxEngine.convertToTask(state = state, captureId = captureId, dateStr = today)
         }
     }
 
     fun convertCaptureToGoal(captureId: String) {
-        runCaptureMutation { state, now ->
-            CaptureInboxEngine.convertToGoal(state = state, captureId = captureId, nowMs = now)
+        runCaptureMutation { state ->
+            CaptureInboxEngine.convertToGoal(state = state, captureId = captureId)
         }
     }
 
     fun convertCaptureToNote(captureId: String) {
         val today = DateTimeUtils.todayStr()
-        runCaptureMutation { state, now ->
-            CaptureInboxEngine.convertToNote(state = state, captureId = captureId, dateStr = today, nowMs = now)
+        runCaptureMutation { state ->
+            CaptureInboxEngine.convertToNote(state = state, captureId = captureId, dateStr = today)
         }
     }
 
     fun archiveCapture(captureId: String) {
-        runCaptureMutation { state, now ->
-            CaptureInboxEngine.archive(state = state, captureId = captureId, nowMs = now)
+        runCaptureMutation { state ->
+            CaptureInboxEngine.archive(state = state, captureId = captureId)
         }
     }
 
     fun trashCapture(captureId: String) {
-        runCaptureMutation { state, now ->
-            CaptureInboxEngine.trash(state = state, captureId = captureId, nowMs = now)
+        runCaptureMutation { state ->
+            CaptureInboxEngine.trash(state = state, captureId = captureId)
         }
     }
 
     fun restoreCapture(captureId: String) {
-        runCaptureMutation { state, now ->
-            CaptureInboxEngine.restore(state = state, captureId = captureId, nowMs = now)
+        runCaptureMutation { state ->
+            CaptureInboxEngine.restore(state = state, captureId = captureId)
         }
     }
 
     fun deleteCapturePermanently(captureId: String) {
         // Runs against the latest committed state inside updateStateLocked so a stale UI copy can
         // never remove a capture that was converted after the screen rendered.
-        runCaptureMutation { state, _ ->
+        runCaptureMutation { state ->
             CaptureInboxEngine.deletePermanently(state = state, captureId = captureId)
         }
     }
 
     private fun runCaptureMutation(
-        mutation: (AppState, Long) -> CaptureInboxMutation
+        mutation: (AppState) -> CaptureInboxMutation
     ) {
-        val now = System.currentTimeMillis()
         viewModelScope.launch(Dispatchers.IO) {
-            var result: CaptureInboxMutation? = null
-            val committed = updateStateLocked { state ->
-                val outcome = mutation(state, now)
-                result = outcome
-                outcome.nextState?.takeIf { it != state }
+            var outcome: CaptureInboxMutation? = null
+            // transform returns null when the pure engine rejects the mutation;
+            // updateStateLocked then leaves the committed state untouched.
+            updateStateLocked { state ->
+                val result = mutation(state)
+                outcome = result
+                result.nextState
             }
-            val outcome = result
-            if (outcome != null) {
-                if (committed != null && committed.first != committed.second) {
-                    showToast(outcome.message)
-                } else if (outcome.nextState == null) {
-                    showToast(outcome.message)
-                }
-            }
+            outcome?.let { showToast(it.message) }
         }
     }
 

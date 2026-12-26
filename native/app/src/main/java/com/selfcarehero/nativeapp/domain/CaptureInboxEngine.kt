@@ -247,7 +247,7 @@ object CaptureInboxEngine {
         }
         val record = (capture as CaptureCheck.Ready).record
         val summary = summaryTitle(record.text)
-        val raw = RelationshipEngine.createQuickAddTask(
+        val (task, linkedBlock) = RelationshipEngine.createQuickAddTask(
             params = QuickAddTaskParams(
                 title = summary,
                 description = record.text.takeIf { it.isNotBlank() && it != summary },
@@ -258,9 +258,17 @@ object CaptureInboxEngine {
                 notes = fullCaptureNote(record)
             ),
             nowMs = nowMs
-        ).first
+        )
         val existingIds = state.connectedTasks.orEmpty().map { it.id }.toSet()
-        val task = if (raw.id in existingIds) raw.copy(id = uniqueId("task", existingIds, nowMs)) else raw
+        val taskId = if (task.id in existingIds) uniqueId("task", existingIds, nowMs) else task.id
+        val task = task.copy(id = taskId)
+        val existingBlockIds = state.connectedTimeBlocks.orEmpty().map { it.id }.toSet()
+        val targetBlock = if (linkedBlock != null) {
+            val blockId = if (linkedBlock.id in existingBlockIds) uniqueId("block", existingBlockIds, nowMs) else linkedBlock.id
+            linkedBlock.copy(id = blockId)
+        } else {
+            null
+        }
         val updatedCapture = record.copy(
             status = CaptureStatus.CONVERTED.id,
             convertedKind = "task",
@@ -269,6 +277,7 @@ object CaptureInboxEngine {
         )
         val next = state.copy(
             connectedTasks = state.connectedTasks.orEmpty() + task,
+            connectedTimeBlocks = if (targetBlock != null) state.connectedTimeBlocks.orEmpty() + targetBlock else state.connectedTimeBlocks.orEmpty(),
             captureInbox = replaceCapture(captures(state), updatedCapture)
         )
         return CaptureInboxMutation(next, "Capture converted to a task", record.id, task.id)
@@ -297,7 +306,8 @@ object CaptureInboxEngine {
             nowMs = nowMs
         )
         val existingIds = state.connectedGoals.orEmpty().map { it.id }.toSet()
-        val goal = if (raw.id in existingIds) raw.copy(id = uniqueId("goal", existingIds, nowMs)) else raw
+        val goalId = if (raw.id in existingIds) uniqueId("goal", existingIds, nowMs) else raw.id
+        val goal = raw.copy(id = goalId)
         val updatedCapture = record.copy(
             status = CaptureStatus.CONVERTED.id,
             convertedKind = "goal",
