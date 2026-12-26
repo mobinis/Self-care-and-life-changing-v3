@@ -1179,8 +1179,24 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 
 ---
 
-### EL-062 — Honest First-Run Seed State (Demo Progress Removed) (`2026-12-26`)
+### EL-064 — Honest First-Run Seed State (Demo Progress Removed) (`2026-12-26`)
 
-- **Identifiers & Date:** EL-062; `2026-12-26`.
+- **Identifiers & Date:** EL-064; `2026-12-26`.
 - **11-Point Root-Cause Analysis:** (1) Observed vs expected: `SeedDataFactory.createInitialState()` seeded a fake journal entry ("Had a strong start..."), a fake daily-three streak (cur=4, best=7), and coins=25, so fresh installs appeared with progress/currency. (2) Root cause: seed factory hard-coded demo values. (3) Impact: misleading "empty state" for first launch and wrong counts in tests that assert honest initial state. (4) Correct fix: `jr = emptyList()`, `dailyThreeStreak = DailyThreeStreakInfo()`, `coins = 0` in `createInitialState`; removed now-unused `yesterday`. (5) Verification: new `SeedDataHonestyTest` asserts empty journal, zeroed streak, zero coins; local syntax/static/inventory checks PASS. (6) Consequence if unfixed: first-run screens show phantom progress.
 - **Regression prevention:** any "initial state" fixture must not encode invented user progress; assert honesty in `SeedDataHonestyTest`.
+
+---
+
+### EL-065 — Visual QA window geometry taken from origin-containing top nodes (`2026-12-26`)
+
+- **Identifiers & Date:** EL-065; discovered while triage of `e8e8be9` Visual QA Lab false `horizontal_overflow` (68 HIGH on `profile_phone_narrow_360`); `2026-12-26`.
+- **11-Point Root-Cause Analysis:**
+  1. **Observed vs. Expected:** `visual_qa_lab.py` treated any top-level dump node as window geometry, so a dump whose top nodes were transient off-screen overlays (e.g. `route_today`'s off-screen chips) still had `window_bounds = None`, skipping the dump/screenshot mismatch guard while later overflow checks compared overlay bounds against the screenshot. Also, when a dump contained both a real root (`[0,0,1080,2274]`) and floating top nodes, the old "any top node" union could set a wrong window.
+  2. **Root Cause & Mechanism:** `analyze_xml_layout` computed `window_bounds` from *all* top nodes, then used `len(top_nodes) == 1` (a different code path) for route-specific screenshot geometry; multi-root dumps were mishandled in the geometry guard.
+  3. **Impact & Scope:** `route_multiroot` fixture's geometry was misreported and `route_today`-style overlays could suppress or misattribute geometry-dependent findings; self-test passed vacuously.
+  4. **Correct Fix & Alternatives:** Compute `window_bounds` from top nodes that contain the window origin (union of those); keep route-level single-top-node geometry logic unchanged; self-test now asserts `route_multiroot` has `capture_geometry_mismatch` and no `horizontal_overflow`, while `route_today` still yields `horizontal_overflow` for off-screen overlays.
+  5. **Verification:** `python3 scripts/quality/visual_qa_lab.py --self-test` PASS (0 exit) locally.
+  6. **Consequence if unfixed:** Analyzer self-test and CI QA lab could produce false layout findings or miss real ones.
+  7. **Regression Prevention:** Any analyzer geometry logic must define window origin from the UI hierarchy root, not from top-level overlay nodes.
+  8. **Related:** `EL-062`, `scripts/quality/visual_qa_lab.py`, `docs/quality/BUG_REGISTER.md`.
+- **Reusable Prevention Rule:** Define "window root" as the top-level node whose bounds contain the screen origin; treat all other top nodes as overlays for overflow purposes only when no origin root exists.

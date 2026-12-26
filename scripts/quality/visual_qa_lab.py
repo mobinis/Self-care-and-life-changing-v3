@@ -501,10 +501,23 @@ def analyze_xml_layout(
     parent_map = {child: parent for parent in root.iter("node") for child in parent}
     window_bounds = None
     top_nodes = root.findall("node")
-    if len(top_nodes) == 1:
-        wb = _parse_bounds(top_nodes[0].attrib.get("bounds"))
-        if wb and wb[2] > wb[0] and wb[3] > wb[1]:
-            window_bounds = wb
+    parsed_top = [
+        wb
+        for wb in (_parse_bounds(n.attrib.get("bounds")) for n in top_nodes)
+        if wb is not None and wb[2] > wb[0] and wb[3] > wb[1]
+    ]
+    # Only top-level nodes that contain the window origin are real window
+    # roots; other top-level nodes are transient overlays floating over the
+    # main window (e.g. route_today's offscreen chips). Union the real roots
+    # so a multi-root dump reports one effective window geometry.
+    origin_top = [wb for wb in parsed_top if wb[0] <= 0 and wb[1] <= 0]
+    if origin_top:
+        window_bounds = (
+            min(wb[0] for wb in origin_top),
+            min(wb[1] for wb in origin_top),
+            max(wb[2] for wb in origin_top),
+            max(wb[3] for wb in origin_top),
+        )
     clickable_nodes: list[dict[str, Any]] = []
     label_counts: dict[str, list[tuple[tuple[int, int, int, int], ET.Element]]] = {}
 
@@ -1089,6 +1102,25 @@ def _run_self_test() -> int:
             encoding="utf-8",
         )
 
+        # 3d. Multi-root dump where one top-level root exceeds the screenshot
+        # geometry: must emit capture_geometry_mismatch and skip geometry-based
+        # overflow/clipping findings (previously the oversized root was ignored
+        # and overflow checks ran against the wrong screen size).
+        (dumps / "route_multiroot.xml").write_text(
+            '<hierarchy>'
+            '<node package="io.github.mobinis.cairn" class="android.widget.FrameLayout" text="" content-desc="" clickable="false" enabled="true" bounds="[0,0][720,1600]">'
+            '<node package="io.github.mobinis.cairn" class="android.widget.TextView" text="Root A" clickable="false" enabled="true" bounds="[10,30][200,60]" />'
+            '</node>'
+            '<node package="io.github.mobinis.cairn" class="android.widget.FrameLayout" text="" content-desc="" clickable="false" enabled="true" bounds="[0,0][1080,2274]">'
+            '<node package="io.github.mobinis.cairn" class="android.widget.TextView" text="Root B oversized" clickable="false" enabled="true" bounds="[10,30][400,60]" />'
+            '</node>'
+            '</hierarchy>',
+            encoding="utf-8",
+        )
+
+        # Screenshot geometry for the multi-root dump (720x1600); root B (1080x2274) exceeds it.
+        encode_png_rgb(shots / "route_multiroot.png", 720, 1600, bytes([18, 24, 38]) * (720 * 1600))
+
         # 4. XML with overlap, overflow, truncation, tiny target, status-bar clipping, unlabeled button, duplicate label
         (dumps / "route_today.xml").write_text(
             '<hierarchy>'
@@ -1164,6 +1196,11 @@ def _run_self_test() -> int:
         assert not any(k == "horizontal_overflow" for k, _ in land_kinds), land_kinds
         assert not any(k == "status_bar_clipping" for k, _ in land_kinds), land_kinds
         assert any(k == "nav_bar_clipping" and b == [2320, 700, 2390, 820] for k, b in land_kinds), land_kinds
+
+        multiroot_scr = next(s for s in report["screens"] if s["id"] == "route_multiroot")
+        mr_kinds = [f["kind"] for f in multiroot_scr["findings"]]
+        assert any(k == "capture_geometry_mismatch" for k in mr_kinds), mr_kinds
+        assert not any(k == "horizontal_overflow" for k in mr_kinds), mr_kinds
 
         transient_scr = next(s for s in report["screens"] if s["id"] == "route_transient")
         transient_kinds = {f["kind"] for f in transient_scr["findings"]}

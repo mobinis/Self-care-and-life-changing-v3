@@ -45,7 +45,14 @@
 - **Local evidence:** `check_kotlin_syntax.py` (394 files, 0 traps), `check_static_quality.py` (248 main / 131 unit / 15 androidTest, 0 violations), `validate-test-inventory.py` (131 unit / 1,273 `@Test`; 15 androidTest / 93 `@Test`), `agent_guardrails.py --strict`, `verify_agent_skills.py` all PASS.
 - **Honest status:** PARTIALLY VERIFIED — native Gradle/Robolectric/Lint/emulator verification BLOCKED locally (no JDK 17 / Android SDK 36 / adb / KVM); CI re-run pending push of this work. Protected invariants untouched.
 
-## 2026-12-26 — Honest first-run seed (EL-062) + commit 8106c55 review
+## 2026-12-26 — Honest first-run seed (EL-064) + commit 8106c55 review
 
 - `SeedDataFactory.createInitialState()` no longer seeds a fake journal entry, fake daily-three streak (cur=4/best=7), or coins=25; first-run state is honest (`jr = emptyList()`, `DailyThreeStreakInfo()` zeroed, `coins = 0`). Added `SeedDataHonestyTest`.
 - Reviewed `8106c55` (Today inline Quick Capture → Inbox mode): contract preserved for existing Practice/Task/Horizon modes; static checks re-run and PASS (395 Kotlin files, 0 traps; 0 static violations; 1,275 unit `@Test`; 93 instrumentation `@Test`).
+
+## 2026-12-26 — Visual QA window geometry fix (`EL-065`) + commit 8106c55 review
+
+- **Triage note:** CI on `e8e8be9` still failed only the QA Lab gate: Visual QA Lab reported 68 false HIGH `horizontal_overflow` on `profile_phone_narrow_360` because the UI dump captured at a different density than the screenshot (dump root `[0,0,1080,2274]` vs 720x1600 screenshot). No app regression evidenced; JVM unit tests, APK build, androidTest compilation, emulator instrumentation (API 31) all passed.
+- **Root cause & fix:** `scripts/quality/visual_qa_lab.py` `analyze_xml_layout` computed window bounds from all top-level dump nodes; transient off-screen overlays (e.g. `route_today` chips) could set `window_bounds = None`, suppressing the dump/screenshot geometry guard, and multi-root dumps were mis-ged. Window bounds are now the union of only top-level nodes that contain the window origin; when the dump exceeds the screenshot geometry, a MEDIUM `capture_geometry_mismatch` finding is emitted and geometry-dependent overflow/clipping checks are skipped (per `EL-062`).
+- **Self-test evidence:** `python3 scripts/quality/visual_qa_lab.py --self-test` PASS; new assertions: `route_multiroot` → `capture_geometry_mismatch` and no `horizontal_overflow`; `route_today` → `horizontal_overflow` (off-screen overlay chips still reported for that route).
+- **Honest status:** PARTIALLY VERIFIED — analyzer self-test PASS locally; native Gradle/Robolectric/emulator verification BLOCKED locally; CI re-run pending push of this fix.

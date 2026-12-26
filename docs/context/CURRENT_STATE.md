@@ -29,7 +29,7 @@
 | `65a208b` — `Native Android APK` | **FAIL** | JVM 1,264/1,265 PASS; 1 stale `Back to Home` assertion after Learn→Vault → fixed locally to `Back to Learn` + click-through (`EL-060`, `N-VAULT-BACKLABEL-01`) |
 | `65a208b` — `Cairn Visual QA Lab & Emulator CI` | **FAIL** | API 31 instrumentation 92/93 PASS; 1 stale Growth `Courses & Library Studio` expectation after 5-tab Vault routing → fixed locally to Vault → Resources (`EL-060`, `N-VAULT-RESOURCES-TEST-01`) |
 | `e8e8be9` — `Native Android APK` / JVM / Lint / Instrumentation API 31 | **PASS** | 5-tab stale-contract fixes verified; build/lint/unit/instrumentation green |
-| `e8e8be9` — Visual QA Lab & Chaos Exploration (API 31) | **FAIL** | False HIGH `horizontal_overflow` from dump/screenshot geometry mismatch on `profile_phone_narrow_360` (`EL-062`); no app regression evidenced |
+| `e8e8be9` — Visual QA Lab & Chaos Exploration (API 31) | **FAIL** | False HIGH `horizontal_overflow` from dump/screenshot geometry mismatch on `profile_phone_narrow_360` (fixed locally via origin-root window geometry, `EL-062`/`EL-065`) |
 | `fd11150` — all workflows | **NOT RUN YET** | Visual-QA geometry guard + Today inline capture default pushed; CI pending |
 
 ## 3. Open Blockers & Owner-Gated Actions
