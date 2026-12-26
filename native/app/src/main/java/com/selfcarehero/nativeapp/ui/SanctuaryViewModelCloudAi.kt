@@ -135,7 +135,7 @@ fun SanctuaryViewModel.removeCustomCloudPlatform(providerId: String) {
         prev.copy(
             customPlatforms = nextPlatforms,
             selectedProviderId = if (fallbackSelected) "google_gemini" else prev.selectedProviderId,
-            selectedModelId = if (fallbackSelected) "gemini-4-hydrogen" else prev.selectedModelId
+            selectedModelId = if (fallbackSelected) "gemini-2.5-flash" else prev.selectedModelId
         )
     }
 }

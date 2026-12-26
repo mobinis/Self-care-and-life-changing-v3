@@ -71,7 +71,8 @@ object EncryptedBackupCodec {
     ): EncryptedCloudPayload {
         require(passphrase.length >= 4) { "Encryption passphrase must be at least 4 characters" }
 
-        val rawJson = SanctuaryJson.encodeToString(state)
+        val portable = BackupEngine.sanitizePortableState(state)
+        val rawJson = SanctuaryJson.encodeToString(portable)
         val plaintextBytes = rawJson.toByteArray(StandardCharsets.UTF_8)
 
         val rng = SecureRandom()
@@ -140,7 +141,9 @@ object EncryptedBackupCodec {
             }
         }
         val plaintext = String(plaintextBytes, StandardCharsets.UTF_8)
-        return BackupEngine.migrateToLatest(SanctuaryJson.decodeFromString(AppState.serializer(), plaintext))
+        return BackupEngine.sanitizePortableState(
+            BackupEngine.migrateToLatest(SanctuaryJson.decodeFromString(AppState.serializer(), plaintext))
+        )
     }
 
     fun exportSyncToken(payload: EncryptedCloudPayload): String {

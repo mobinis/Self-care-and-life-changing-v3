@@ -168,4 +168,56 @@ class SecurityHardeningRound3Test {
         assertTrue(PluginArchiveValidator.inspectZipCentralDirectory(byteArrayOf(1, 2, 3, 4)).isFailure)
         assertTrue(PluginArchiveValidator.validateZipArchive(ByteArray(64) { 0x50 }).isFailure)
     }
+    @Test
+    fun portableExportsStripDevicePinMaterialAndImportsPreserveDeviceLock() {
+        val storedHash = PinSecurity.hashPin("2468")
+        val deviceState = com.selfcarehero.nativeapp.domain.AppState(
+            pinLockEnabled = true,
+            pinHash = storedHash,
+            lockAppLaunch = true,
+            lockJournal = true,
+            lockUrges = true,
+            lockReviews = true,
+            biometricUnlockEnabled = true,
+            coins = 432
+        )
+
+        val portable = BackupEngine.sanitizePortableState(deviceState)
+        assertFalse(portable.pinLockEnabled)
+        assertEquals("", portable.pinHash)
+        assertFalse(portable.lockAppLaunch)
+        assertFalse(portable.lockJournal)
+        assertFalse(portable.lockUrges)
+        assertFalse(portable.lockReviews)
+        assertFalse(portable.biometricUnlockEnabled)
+        assertEquals(432, portable.coins)
+
+        val payload = BackupEngine.createExportPayload(deviceState, nowMs = 1L)
+        val exportedJson = com.selfcarehero.nativeapp.domain.SanctuaryJson.encodeToString(payload)
+        assertFalse("Backup JSON must never contain the device PIN hash", exportedJson.contains(storedHash))
+
+        // Import of a portable backup must not change this device's lock configuration.
+        val imported = BackupEngine.validateAndPrepareImport(exportedJson, deviceState)
+        assertTrue(imported.valid)
+        assertEquals(true, imported.parsedState?.pinLockEnabled)
+        assertEquals(storedHash, imported.parsedState?.pinHash)
+    }
+
+    @Test
+    fun keystoreCipherRejectsPlaintextFallbackOutsideHostTestEnvironment() {
+        val src = File("native/app/src/main/java/com/selfcarehero/nativeapp/data/AndroidKeystoreJournalCipher.kt")
+        val text = src.readText()
+        assertTrue(text.contains("isHostUnitTestEnvironment"))
+        assertTrue(text.contains("refusing plaintext fallback"))
+    }
+
+    @Test
+    fun appLaunchSeedContainsNoDemoLibraryOrFabricatedProgress() {
+        val seed = com.selfcarehero.nativeapp.domain.SeedDataFactory.createInitialState()
+        assertTrue(seed.bookResources.isEmpty())
+        assertTrue(seed.videoResources.isEmpty())
+        assertTrue(seed.explorationItems.orEmpty().isEmpty())
+        assertTrue(seed.learnedItems.orEmpty().isEmpty())
+        assertEquals(0, seed.coins)
+    }
 }

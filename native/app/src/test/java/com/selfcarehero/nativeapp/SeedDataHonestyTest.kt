@@ -15,5 +15,9 @@ class SeedDataHonestyTest {
  assertEquals(DailyThreeStreakInfo(), seed.dailyThreeStreak)
  assertEquals(0, seed.coins)
  assertEquals("", seed.dailyThreeStreak.lastCompletedDate)
+ assertTrue(seed.learnedItems.orEmpty().isEmpty())
+ assertTrue(seed.explorationItems.orEmpty().isEmpty())
+ assertTrue(seed.bookResources.isEmpty())
+ assertTrue(seed.videoResources.isEmpty())
  }
 }

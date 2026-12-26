@@ -260,6 +260,6 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
         val hash = PinSecurity.hashPin("4826")
         assertTrue(PinSecurity.verifyPin("4826", hash))
         assertFalse(PinSecurity.verifyPin("0000", hash))
-        assertEquals("gemini-4-hydrogen", ProviderModelCatalog.sanitizeModelForProvider("meta-llama/llama-3.3-70b-instruct:free", DirectAiProviderKind.GOOGLE_GEMINI))
+        assertEquals("gemini-2.5-flash", ProviderModelCatalog.sanitizeModelForProvider("meta-llama/llama-3.3-70b-instruct:free", DirectAiProviderKind.GOOGLE_GEMINI))
     }
 }

@@ -1197,11 +1197,11 @@ class CairnDomainQaSuiteTest {
         val gemini = catalog.providers.firstOrNull { it.id == "google_gemini" }
         assertNotNull(gemini)
         val ids = gemini!!.models.map { it.id }.toSet()
-        assertTrue(ids.contains("gemini-4-hydrogen"))
-        assertTrue(ids.contains("gemini-helium"))
-        assertTrue(ids.contains("gemini-3.5-flash-lite"))
-        val neon = gemini.models.firstOrNull { it.id == "gemini-4-neon" }
-        assertTrue(neon == null || neon.label.contains("Paid", ignoreCase = true))
+        assertTrue(ids.contains("gemini-2.5-flash"))
+        assertTrue(ids.contains("gemini-2.5-flash-lite"))
+        assertTrue(ids.contains("gemini-2.0-flash"))
+        val pro = gemini.models.firstOrNull { it.id == "gemini-2.5-pro" }
+        assertTrue(pro == null || pro.label.contains("Paid", ignoreCase = true))
     }
 
     /** CAIRN-DOM-107 */

@@ -40,9 +40,9 @@ class CairnAgentHarnessAndGeminiTest {
     fun geminiPayloadAndHeadersKeepKeyOutOfUrlAndUseLowercaseSchemas() {
         val url = DirectAiTransportClient.buildGeminiUrl(
             baseUrl = "https://generativelanguage.googleapis.com/",
-            modelId = "gemini-4-hydrogen"
+            modelId = "gemini-2.5-flash"
         )
-        assertEquals("https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent", url)
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", url)
         assertFalse("API key must never appear in query URL", url.contains("key="))
 
         val headers = DirectAiTransportClient.buildGeminiHeaders("secret-gem-key-123")
@@ -72,14 +72,14 @@ class CairnAgentHarnessAndGeminiTest {
             flightMode = AgentFlightMode.FREEFALL,
             providerKind = DirectAiProviderKind.GOOGLE_GEMINI,
             baseUrl = "https://generativelanguage.googleapis.com",
-            modelId = "gemini-4-hydrogen",
+            modelId = "gemini-2.5-flash",
             apiKey = "test-gem-key",
             contextBundle = bundle,
             priorConversation = emptyList(),
             todayStr = "2026-12-18",
             httpExecutor = { url, headers, _, _ ->
                 assertEquals("test-gem-key", headers["x-goog-api-key"])
-                assertTrue(url.contains("gemini-4-hydrogen:generateContent"))
+                assertTrue(url.contains("gemini-2.5-flash:generateContent"))
                 val step = callCount.incrementAndGet()
                 if (step == 1) {
                     Result.success(
@@ -142,7 +142,7 @@ class CairnAgentHarnessAndGeminiTest {
             flightMode = AgentFlightMode.SPACEDIVE,
             providerKind = DirectAiProviderKind.GOOGLE_GEMINI,
             baseUrl = "https://generativelanguage.googleapis.com",
-            modelId = "gemini-4-neon",
+            modelId = "gemini-2.5-pro",
             apiKey = "test-key",
             contextBundle = bundle,
             priorConversation = emptyList(),

@@ -49,7 +49,7 @@ enum class DirectAiProviderKind(
         id = "google_gemini",
         label = "Google Gemini",
         defaultBaseUrl = "https://generativelanguage.googleapis.com",
-        defaultModelId = "gemini-4-hydrogen",
+        defaultModelId = "gemini-2.5-flash",
         requiresApiKey = true
     ),
     OPENROUTER(
@@ -91,7 +91,7 @@ enum class DirectAiProviderKind(
         id = "cairn_gateway",
         label = "Cairn Gateway",
         defaultBaseUrl = "",
-        defaultModelId = "gemini-4-hydrogen",
+        defaultModelId = "gemini-2.5-flash",
         requiresApiKey = false
     ),
     OFFLINE_PLANNER(
@@ -150,11 +150,10 @@ data class AiContextGraphBundle(
 object AiContextGraphBuilder {
 
     val GEMINI_RECOMMENDED_MODELS: List<Pair<String, String>> = listOf(
-        "gemini-4-hydrogen" to "Gemini 4 Hydrogen (Free Tier · Default)",
-        "gemini-helium" to "Gemini Helium (Free Tier · Fast)",
-        "gemini-3.5-flash-lite" to "Gemini 3.5 Flash Lite (Free Tier · Low Latency)",
-        "gemini-4-neon" to "Gemini 4 Neon (Paid Key · Deep Planning)",
-        "gemini-4-carbon" to "Gemini 4 Carbon (Paid Key · Max Reasoning)"
+        "gemini-2.5-flash" to "Gemini 2.5 Flash (Free Tier · Default)",
+        "gemini-2.5-flash-lite" to "Gemini 2.5 Flash Lite (Free Tier · Fast)",
+        "gemini-2.0-flash" to "Gemini 2.0 Flash (Free Tier · Broad Compatibility)",
+        "gemini-2.5-pro" to "Gemini 2.5 Pro (Paid Key · Deep Planning)"
     )
 
     fun describeActiveDestination(routeId: String, growthHubId: String?): String {

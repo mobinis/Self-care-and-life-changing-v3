@@ -71,15 +71,16 @@ class ProviderModelCatalogAndSafetyTest {
     @Test
     fun googleGeminiCatalogPreservesRequiredFreeTierModels() {
         val ids = ProviderModelCatalog.modelsFor(DirectAiProviderKind.GOOGLE_GEMINI).map { it.id }
-        assertTrue(ids.contains("gemini-4-hydrogen"))
-        assertTrue(ids.contains("gemini-helium"))
-        assertTrue(ids.contains("gemini-3.5-flash-lite"))
+        assertTrue(ids.contains("gemini-2.5-flash"))
+        assertTrue(ids.contains("gemini-2.5-flash-lite"))
+        assertTrue(ids.contains("gemini-2.0-flash"))
+        assertTrue(ids.contains("gemini-2.5-pro"))
     }
 
     @Test
     fun sanitizeModelClearsStaleOpenRouterAndCrossProviderSelections() {
         assertEquals(
-            "gemini-4-hydrogen",
+            "gemini-2.5-flash",
             ProviderModelCatalog.sanitizeModelForProvider(
                 modelId = "meta-llama/llama-3.3-70b-instruct:free",
                 kind = DirectAiProviderKind.GOOGLE_GEMINI
@@ -95,7 +96,7 @@ class ProviderModelCatalogAndSafetyTest {
         assertEquals(
             "qwen3:8b",
             ProviderModelCatalog.sanitizeModelForProvider(
-                modelId = "gemini-4-hydrogen",
+                modelId = "gemini-2.5-flash",
                 kind = DirectAiProviderKind.LOCAL_OLLAMA
             )
         )

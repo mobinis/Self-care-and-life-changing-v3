@@ -218,8 +218,9 @@ class AlarmAndProtectedHardeningTest {
                 nowMs
             ).status
         )
+        // Quickboot actions are optional OEM compatibility extras, not required for PASS.
         assertEquals(
-            SelfTestStatus.FAIL,
+            SelfTestStatus.PASS,
             SelfTestEngine.evaluateReceiversAndDirectBoot(
                 fullManifest.copy(hasQuickbootPowerOn = false),
                 null,

@@ -236,7 +236,7 @@ class CairnAiProvidersAndAdversarialInstrumentationTest {
                 )
             }
         assertEquals(
-            "gemini-4-hydrogen",
+            "gemini-2.5-flash",
             ProviderModelCatalog.sanitizeModelForProvider(
                 modelId = "meta-llama/llama-3.3-70b-instruct:free",
                 kind = DirectAiProviderKind.GOOGLE_GEMINI

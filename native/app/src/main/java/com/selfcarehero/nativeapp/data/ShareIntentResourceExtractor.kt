@@ -170,7 +170,7 @@ object ShareIntentResourceExtractor {
 
     internal fun extractUriSafely(context: Context, uri: Uri, state: AppState): ImportStagePreview {
         val scheme = uri.scheme?.lowercase(Locale.ROOT).orEmpty()
-        if (scheme != "content" && scheme != "file") {
+        if (scheme != "content") {
             return ImportStagePreview(
                 format = "file_text",
                 errors = listOf("Blocked unsupported shared URI scheme \"$scheme\"."),

@@ -65,17 +65,19 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
 
                 appWidgetIds.forEach { widgetId ->
                     val views = RemoteViews(appContext.packageName, R.layout.widget_self_care_hero)
+                    val locked = state.pinLockEnabled
                     views.setTextViewText(
                         R.id.widget_title,
-                        "Cairn • Lvl ${prog.level}"
+                        if (locked) "Cairn • Locked" else "Cairn • Lvl ${prog.level}"
                     )
                     views.setTextViewText(
                         R.id.widget_stats,
-                        "Habits: $doneCount/$totalCount • Streak: ${state.dailyThreeStreak.cur}d • ${state.coins} 🪙"
+                        if (locked) "Open Cairn and unlock to view your progress."
+                        else "Habits: $doneCount/$totalCount • Streak: ${state.dailyThreeStreak.cur}d • ${state.coins} 🪙"
                     )
                     views.setTextViewText(
                         R.id.widget_xp,
-                        "${prog.currentXp}/100 XP (${prog.rankTitle})"
+                        if (locked) "Private — PIN protected" else "${prog.currentXp}/100 XP (${prog.rankTitle})"
                     )
                     views.setOnClickPendingIntent(R.id.widget_root, launchPending)
                     appWidgetManager.updateAppWidget(widgetId, views)

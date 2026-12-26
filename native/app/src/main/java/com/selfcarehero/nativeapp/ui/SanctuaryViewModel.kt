@@ -582,6 +582,7 @@ class SanctuaryViewModel(
     val pendingCreateTimeBlockSlot: StateFlow<String?> = _pendingCreateTimeBlockSlot.asStateFlow()
 
     internal val stateMutationMutex = Mutex()
+    internal val pinVerificationMutex = Mutex()
 
     private val _encryptedSyncToken = MutableStateFlow("")
     val encryptedSyncToken: StateFlow<String> = _encryptedSyncToken.asStateFlow()
@@ -953,48 +954,50 @@ class SanctuaryViewModel(
     }
 
     suspend fun verifyPinWithRateLimit(inputPin: String): Boolean = withContext(Dispatchers.Default) {
-        val snap = prefs.value
-        val lockout = com.selfcarehero.nativeapp.domain.PinLockoutState(
-            failedAttempts = snap.pinFailedAttempts,
-            lockedUntilEpochMs = snap.pinLockedUntilEpochMs
-        )
-        if (com.selfcarehero.nativeapp.domain.PinAttemptLimiter.isLockedOut(lockout)) {
-            return@withContext false
-        }
-        val stored = appState.value.pinHash
-        val ok = com.selfcarehero.nativeapp.domain.PinSecurity.verifyPin(inputPin, stored)
-        if (ok) {
-            if (snap.pinFailedAttempts > 0 || snap.pinLockedUntilEpochMs > 0L) {
-                withContext(Dispatchers.IO) {
-                    repository.settingsStore.resetPinAttempts()
-                }
+        pinVerificationMutex.withLock {
+            val snap = withContext(Dispatchers.IO) { repository.settingsStore.getSnapshot() }
+            val lockout = com.selfcarehero.nativeapp.domain.PinLockoutState(
+                failedAttempts = snap.pinFailedAttempts,
+                lockedUntilEpochMs = snap.pinLockedUntilEpochMs
+            )
+            if (com.selfcarehero.nativeapp.domain.PinAttemptLimiter.isLockedOut(lockout)) {
+                return@withLock false
             }
-            if (com.selfcarehero.nativeapp.domain.PinSecurity.isLegacyHash(stored)) {
-                val upgradedHash = com.selfcarehero.nativeapp.domain.PinSecurity.hashPin(inputPin)
-                val committed = withContext(Dispatchers.IO) {
-                    updateStateLocked { s -> s.copy(pinHash = upgradedHash) }
-                }
-                if (committed != null) {
-                    val after = committed.second
+            val stored = appState.value.pinHash
+            val ok = com.selfcarehero.nativeapp.domain.PinSecurity.verifyPin(inputPin, stored)
+            if (ok) {
+                if (snap.pinFailedAttempts > 0 || snap.pinLockedUntilEpochMs > 0L) {
                     withContext(Dispatchers.IO) {
-                        repository.settingsStore.setPin(
-                            rawPin = inputPin,
-                            lockApp = after.lockAppLaunch,
-                            lockJournal = after.lockJournal,
-                            lockUrges = after.lockUrges,
-                            lockReviews = after.lockReviews == true,
-                            biometricEnabled = after.biometricUnlockEnabled == true,
-                            precomputedHash = upgradedHash
-                        )
+                        repository.settingsStore.resetPinAttempts()
                     }
                 }
+                if (com.selfcarehero.nativeapp.domain.PinSecurity.isLegacyHash(stored)) {
+                    val upgradedHash = com.selfcarehero.nativeapp.domain.PinSecurity.hashPin(inputPin)
+                    val committed = withContext(Dispatchers.IO) {
+                        updateStateLocked { s -> s.copy(pinHash = upgradedHash) }
+                    }
+                    if (committed != null) {
+                        val after = committed.second
+                        withContext(Dispatchers.IO) {
+                            repository.settingsStore.setPin(
+                                rawPin = inputPin,
+                                lockApp = after.lockAppLaunch,
+                                lockJournal = after.lockJournal,
+                                lockUrges = after.lockUrges,
+                                lockReviews = after.lockReviews == true,
+                                biometricEnabled = after.biometricUnlockEnabled == true,
+                                precomputedHash = upgradedHash
+                            )
+                        }
+                    }
+                }
+            } else {
+                withContext(Dispatchers.IO) {
+                    repository.settingsStore.recordPinFailure()
+                }
             }
-        } else {
-            withContext(Dispatchers.IO) {
-                repository.settingsStore.recordPinFailure()
-            }
+            ok
         }
-        ok
     }
 
     fun lockSession() {
@@ -1232,7 +1235,8 @@ class SanctuaryViewModel(
                 stateMutationMutex.withLock {
                     val nextDark = repository.withStateLock {
                         val curr = repository.getCurrentAppStateSync()
-                        val targetDark = !(prefs.value.isDarkMode ?: curr.isDarkMode)
+                        val currentPref = prefs.value.isDarkMode
+                        val targetDark = !(currentPref ?: curr.isDarkMode)
                         repository.persistFullState(curr.copy(isDarkMode = targetDark))
                         targetDark
                     }

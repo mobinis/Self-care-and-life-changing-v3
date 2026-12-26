@@ -1415,8 +1415,6 @@ class DeviceSelfTestRunner(
             val signals = SelfTestEngine.ReceiverManifestSignals(
                 hasBootCompleted = hasBootReceiverForAction(Intent.ACTION_BOOT_COMPLETED),
                 hasLockedBootCompleted = hasBootReceiverForAction(Intent.ACTION_LOCKED_BOOT_COMPLETED),
-                hasQuickbootPowerOn = hasBootReceiverForAction("android.intent.action.QUICKBOOT_POWERON"),
-                hasHtcQuickbootPowerOn = hasBootReceiverForAction("com.htc.intent.action.QUICKBOOT_POWERON"),
                 hasTimeSet = hasBootReceiverForAction(Intent.ACTION_TIME_CHANGED),
                 hasTimezoneChanged = hasBootReceiverForAction(Intent.ACTION_TIMEZONE_CHANGED),
                 hasLocaleChanged = hasBootReceiverForAction(Intent.ACTION_LOCALE_CHANGED),

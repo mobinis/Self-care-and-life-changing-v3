@@ -130,14 +130,18 @@ class GrowthScienceAndVirtueTest {
     @Test
     fun seedDataFactorySeedsLatestBooksVideosExplorationsAndLearnedItems() {
         val initial = com.selfcarehero.nativeapp.domain.SeedDataFactory.createInitialState()
-        assertEquals(4, initial.bookResources.size)
-        assertEquals(7, initial.videoResources.size)
-        assertEquals(1, initial.explorationItems.orEmpty().size)
-        assertTrue(initial.learnedItems.orEmpty().isNotEmpty())
+        assertTrue(initial.bookResources.isEmpty())
+        assertTrue(initial.videoResources.isEmpty())
+        assertTrue(initial.explorationItems.orEmpty().isEmpty())
+        assertTrue(initial.learnedItems.orEmpty().isEmpty())
         assertTrue(initial.systems.orEmpty().isNotEmpty())
 
-        val prunedBooks = com.selfcarehero.nativeapp.domain.LibraryResourceEngine.removeSeededSampleBooks(initial.bookResources)
-        val prunedVideos = com.selfcarehero.nativeapp.domain.LibraryResourceEngine.removeSeededSampleVideos(initial.videoResources)
+        val prunedBooks = com.selfcarehero.nativeapp.domain.LibraryResourceEngine.removeSeededSampleBooks(
+            com.selfcarehero.nativeapp.domain.SeedDataFactory.initialBooks()
+        )
+        val prunedVideos = com.selfcarehero.nativeapp.domain.LibraryResourceEngine.removeSeededSampleVideos(
+            com.selfcarehero.nativeapp.domain.SeedDataFactory.initialVideos()
+        )
         assertEquals(0, prunedBooks.size)
         assertEquals(0, prunedVideos.size)
     }

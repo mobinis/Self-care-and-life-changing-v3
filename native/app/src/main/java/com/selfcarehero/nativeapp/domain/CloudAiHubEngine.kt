@@ -260,7 +260,7 @@ data class CloudAiHubSessionState(
     val schemaVersion: Int = 1,
     val gatewayBaseUrl: String = "",
     val selectedProviderId: String = "google_gemini",
-    val selectedModelId: String = "gemini-4-hydrogen",
+    val selectedModelId: String = "gemini-2.5-flash",
     val contextPolicy: CloudContextSharePolicy = CloudContextSharePolicy(),
     val messages: List<CloudChatMessage> = emptyList(),
     val proposals: List<AgentToolProposal> = emptyList(),
@@ -345,11 +345,10 @@ object CloudAiHubEngine {
                     status = "not_configured",
                     statusDetail = statusDetail,
                     models = listOf(
-                        CloudModelSpec("gemini-4-hydrogen", "google_gemini", "Gemini 4 Hydrogen (Free Tier)", true, true, 1_000_000, "Balanced agentic default"),
-                        CloudModelSpec("gemini-helium", "google_gemini", "Gemini Helium (Free Tier)", true, true, 1_000_000, "Fast everyday text & Q&A"),
-                        CloudModelSpec("gemini-3.5-flash-lite", "google_gemini", "Gemini 3.5 Flash Lite (Free Tier)", true, true, 1_000_000, "Low-latency lightweight tier"),
-                        CloudModelSpec("gemini-4-neon", "google_gemini", "Gemini 4 Neon (Paid Key)", true, true, 1_000_000, "Deep reasoning (requires paid API key)"),
-                        CloudModelSpec("gemini-2.5-flash", "google_gemini", "Gemini 2.5 Flash (Legacy)", true, true, 1_000_000, "Legacy Gemini 2.5")
+                        CloudModelSpec("gemini-2.5-flash", "google_gemini", "Gemini 2.5 Flash (Free Tier)", true, true, 1_000_000, "Balanced agentic default"),
+                        CloudModelSpec("gemini-2.5-flash-lite", "google_gemini", "Gemini 2.5 Flash Lite (Free Tier)", true, true, 1_000_000, "Fast everyday text & Q&A"),
+                        CloudModelSpec("gemini-2.0-flash", "google_gemini", "Gemini 2.0 Flash (Free Tier)", true, true, 1_000_000, "Broad compatibility tier"),
+                        CloudModelSpec("gemini-2.5-pro", "google_gemini", "Gemini 2.5 Pro (Paid Key)", true, true, 1_000_000, "Deep reasoning (requires paid API key)")
                     )
                 ),
                 CloudProviderSpec(

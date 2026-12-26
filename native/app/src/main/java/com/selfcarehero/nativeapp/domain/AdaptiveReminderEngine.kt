@@ -604,7 +604,8 @@ object AlarmNextTriggerCalculator {
         nowEpochMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault(),
         minLeadMs: Long = 0L,
-        allowHardAlarms: Boolean = true
+        allowHardAlarms: Boolean = true,
+        advancedReminders: List<AdvancedReminder> = emptyList()
     ): List<ScheduledAlarmInstance> {
         val scheduled = mutableListOf<ScheduledAlarmInstance>()
         fun resolveMode(requested: String?): String {
@@ -631,6 +632,34 @@ object AlarmNextTriggerCalculator {
                     soundPreset = alarm.soundPreset ?: "chime",
                     customAudioUrl = alarm.customAudioUrl,
                     vibrationPattern = alarm.vibrationPattern ?: "pulse"
+                )
+            )
+        }
+
+        advancedReminders.forEach { reminder ->
+            if (reminder.status == "dismissed" || reminder.status == "completed" || reminder.scheduledTime <= 0L) return@forEach
+            val nowCutoff = nowEpochMs + minLeadMs.coerceAtLeast(0L)
+            if (reminder.scheduledTime <= nowCutoff) return@forEach
+            val key = "adv:${reminder.id}"
+            val mode = resolveMode(reminder.deliveryMode)
+            val soundPreset = reminder.soundPreset.ifBlank { "chime" }
+            val customAudioUrl = reminder.customAudioUrl ?: reminder.customAudioKey
+            val vibrationPattern = reminder.vibrationPattern.ifBlank { if (mode == "hard" || mode == "intrusive") "continuous" else "pulse" }
+            scheduled.add(
+                ScheduledAlarmInstance(
+                    uniqueKey = key,
+                    sourceId = reminder.id,
+                    sourceType = "advanced_reminder",
+                    requestCode = stableRequestCode(key),
+                    title = reminder.title.ifBlank { "Reminder" },
+                    message = reminder.reason?.takeIf { it.isNotBlank() } ?: "Scheduled reminder",
+                    triggerAtEpochMs = reminder.scheduledTime,
+                    deliveryMode = mode,
+                    snoozeDurationMinutes = (reminder.snoozeDurationMinutes ?: 10).coerceAtLeast(1),
+                    category = reminder.linkedEntityType.ifBlank { "custom" },
+                    soundPreset = soundPreset,
+                    customAudioUrl = customAudioUrl,
+                    vibrationPattern = vibrationPattern
                 )
             )
         }

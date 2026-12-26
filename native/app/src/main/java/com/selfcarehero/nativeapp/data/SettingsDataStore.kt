@@ -27,8 +27,8 @@ data class UserPreferencesSnapshot(
     val isDarkMode: Boolean? = null,
     val mvdModeEnabled: Boolean = false,
     val lowEnergyMode: Boolean = false,
-    val coins: Int = 25,
-    val restDayTokens: Int = 1,
+    val coins: Int = 0,
+    val restDayTokens: Int = 0,
     val dailyThreeCur: Int = 0,
     val dailyThreeBest: Int = 0,
     val dailyThreeLastDate: String = "",
@@ -100,8 +100,8 @@ class SettingsDataStore(context: Context) {
             isDarkMode = if (prefs[Keys.HAS_DARK_PREF] == true) prefs[Keys.IS_DARK_MODE] else null,
             mvdModeEnabled = prefs[Keys.MVD_MODE_ENABLED] ?: false,
             lowEnergyMode = prefs[Keys.LOW_ENERGY_MODE] ?: false,
-            coins = prefs[Keys.COINS] ?: 25,
-            restDayTokens = prefs[Keys.REST_DAY_TOKENS] ?: 1,
+            coins = prefs[Keys.COINS] ?: 0,
+            restDayTokens = prefs[Keys.REST_DAY_TOKENS] ?: 0,
             dailyThreeCur = prefs[Keys.DAILY_THREE_CUR] ?: 0,
             dailyThreeBest = prefs[Keys.DAILY_THREE_BEST] ?: 0,
             dailyThreeLastDate = prefs[Keys.DAILY_THREE_LAST_DATE] ?: "",
@@ -255,8 +255,12 @@ class SettingsDataStore(context: Context) {
             prefs[Keys.ALLOW_HARD_ALARMS] = rem?.allowHardAlarms ?: true
             prefs[Keys.QUIET_HOURS_START] = rem?.quietHoursStart ?: "22:30"
             prefs[Keys.QUIET_HOURS_END] = rem?.quietHoursEnd ?: "07:00"
-            prefs[Keys.HAS_DARK_PREF] = true
-            prefs[Keys.IS_DARK_MODE] = state.isDarkMode
+            // Only persist an explicit theme preference when the vault has an actual theme setting;
+            // first-run system dark mode must not be overwritten by AppState's default false.
+            if (state.isDarkMode) {
+                prefs[Keys.HAS_DARK_PREF] = true
+                prefs[Keys.IS_DARK_MODE] = true
+            }
             (state.userSettings?.get("name") as? JsonPrimitive)?.contentOrNull
                 ?.takeIf { it.isNotBlank() }
                 ?.let { prefs[Keys.USER_NAME] = it }

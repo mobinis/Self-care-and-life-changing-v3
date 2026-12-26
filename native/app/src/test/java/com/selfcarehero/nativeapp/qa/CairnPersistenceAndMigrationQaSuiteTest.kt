@@ -199,7 +199,8 @@ class CairnPersistenceAndMigrationQaSuiteTest {
     /** CAIRN-DB-011 */
     @Test
     fun cairnDb011_reviewFirstDueLearnedItemUpdatesSm2AndPersists() = runBlocking {
-        repo.ensureInitialized()
+        val initial = repo.ensureInitialized()
+        repo.persistFullState(initial.copy(learnedItems = SeedDataFactory.initialLearnedItems(fixedClock)), nowMs = nowMs)
         val (st, out) = repo.reviewFirstDueLearnedItem(grade = 4)
         assertNotNull(out)
         assertEquals(st.learnedItems?.size, repo.getCurrentAppStateSync().learnedItems?.size)

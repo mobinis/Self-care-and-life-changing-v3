@@ -99,7 +99,7 @@ class CloudAiHubEngineTest {
     fun `mid-chat switching preserves visible messages and cancels in-flight task with honest notice`() {
         val initial = CloudAiHubSessionState(
             selectedProviderId = "google_gemini",
-            selectedModelId = "gemini-4-hydrogen",
+            selectedModelId = "gemini-2.5-flash",
             inFlightRequestId = "req_99",
             messages = listOf(CloudChatMessage(id = "m1", role = "user", text = "Hello", timestamp = 1L)),
             draftPrompt = "Draft waiting"

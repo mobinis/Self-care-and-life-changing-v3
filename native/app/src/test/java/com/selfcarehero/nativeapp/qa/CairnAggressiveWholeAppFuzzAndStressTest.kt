@@ -181,7 +181,7 @@ class CairnAggressiveWholeAppFuzzAndStressTest {
             "", "   ", "https://api.openai.com", "https://custom.example.com/v1", "not-a-url", "http://10.0.2.2:11434"
         )
         val adversarialModels = hostileStrings + openRouterIds + listOf(
-            "gemini-4-hydrogen", "gpt-4o-mini", "claude-3-7-sonnet-latest", "qwen3:8b", "opencode-default", "llama-3.3-70b-versatile"
+            "gemini-2.5-flash", "gpt-4o-mini", "claude-3-7-sonnet-latest", "qwen3:8b", "opencode-default", "llama-3.3-70b-versatile"
         )
         DirectAiProviderKind.entries.forEach { kind ->
             presetUrls.forEach { url ->

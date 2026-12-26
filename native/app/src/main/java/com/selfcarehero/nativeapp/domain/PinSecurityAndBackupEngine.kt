@@ -292,18 +292,53 @@ object BackupEngine {
         variantId: String = "native",
         nowMs: Long = System.currentTimeMillis()
     ): ExportPayload {
-        val inventory = getAppStateInventory(state)
-        val stateStr = SanctuaryJson.encodeToString(state)
+        val portableState = sanitizePortableState(state)
+        val inventory = getAppStateInventory(portableState)
+        val stateStr = SanctuaryJson.encodeToString(portableState)
         val checksum = computeDeterministicChecksum(stateStr)
         return ExportPayload(
             version = 2,
-            schemaVersion = if (state.v > 0) state.v else STORAGE_VERSION,
+            schemaVersion = if (portableState.v > 0) portableState.v else STORAGE_VERSION,
             appVariant = variantId.ifBlank { "native" },
             exportTimestamp = nowMs,
             exportDate = Instant.ofEpochMilli(nowMs).toString(),
             checksum = checksum,
             inventory = inventory,
-            state = state
+            state = portableState
+        )
+    }
+
+    /**
+     * Removes device-local authentication material and lock preferences before a backup leaves
+     * the device. PIN hashes are device-bound secrets and must never be present in exported JSON,
+     * encrypted sync tokens, or cloud/file backups.
+     */
+    fun sanitizePortableState(state: AppState): AppState = state.copy(
+        pinLockEnabled = false,
+        pinHash = "",
+        lockAppLaunch = false,
+        lockJournal = false,
+        lockUrges = false,
+        lockReviews = false,
+        biometricUnlockEnabled = false
+    )
+
+    /**
+     * Applies only the device-local PIN/lock configuration from [template] onto a portable
+     * imported state, so restoring a backup can never change or lock the user's device PIN.
+     */
+    fun withDeviceSecurity(state: AppState, template: AppState): AppState {
+        val hasValidPin = template.pinLockEnabled &&
+            template.pinHash.isNotBlank() &&
+            PinSecurity.isValidStoredHashFormat(template.pinHash)
+        return state.copy(
+            pinLockEnabled = hasValidPin,
+            pinHash = if (hasValidPin) template.pinHash else "",
+            lockAppLaunch = hasValidPin && template.lockAppLaunch,
+            lockJournal = hasValidPin && template.lockJournal,
+            lockUrges = hasValidPin && template.lockUrges,
+            lockReviews = hasValidPin && template.lockReviews == true,
+            biometricUnlockEnabled = hasValidPin && template.biometricUnlockEnabled == true
         )
     }
 
@@ -416,7 +451,8 @@ object BackupEngine {
             else -> null to "unverified"
         }
 
-        val migrated = migrateToLatest(decodedState, clock)
+        val portableMigrated = sanitizePortableState(migrateToLatest(decodedState, clock))
+        val migrated = currentState?.let { withDeviceSecurity(portableMigrated, it) } ?: portableMigrated
         val incomingInv = getAppStateInventory(migrated)
 
         val diff = if (currentState != null) {
@@ -447,7 +483,7 @@ object BackupEngine {
             sourceFormat = sourceFormat,
             checksumVerified = checksumVerified,
             integritySource = integritySource,
-            payload = wrappedPayload,
+            payload = wrappedPayload?.copy(state = migrated),
             parsedState = migrated,
             incomingInventory = incomingInv,
             inventoryDiff = diff
@@ -1046,8 +1082,9 @@ object SeedDataFactory {
             lastVisitDate = today,
             coins = 0,
             circadianConfig = CircadianConfig(),
-            videoResources = initialVideos(),
-            bookResources = initialBooks(),
+            // Honest first-run state: no seeded demo library; users add their own books/videos.
+            videoResources = emptyList(),
+            bookResources = emptyList(),
             adaptiveReminderSettings = AdaptiveReminderEngine.DEFAULT_SETTINGS,
             multiDayAlarms = initialMultiDayAlarms(clock),
             connectedDomains = RelationshipEngine.createInitialTransformationDomains(now),
@@ -1066,7 +1103,8 @@ object SeedDataFactory {
                     allowedCategories = listOf("emergency")
                 )
             ),
-            explorationItems = initialExplorations(clock),
+            // Honest first-run state: no fabricated exploration or learned-card progress.
+            explorationItems = emptyList(),
             mvdModeEnabled = false,
             mvdEssentialTaskIds = listOf("w", "m1", "j"),
             userSettings = buildJsonObject { put("name", JsonPrimitive("Cairn Explorer")) },
@@ -1074,7 +1112,7 @@ object SeedDataFactory {
                 put("coreStatement", JsonPrimitive("I build disciplined, mindful momentum one small win at a time."))
             },
             sprintGoal = buildJsonObject { put("title", JsonPrimitive("90-Day Mindful Health & Consistency Sprint")) },
-            learnedItems = initialLearnedItems(clock),
+            learnedItems = emptyList(),
             futureHorizonPlans = emptyList(),
             systems = initialLifeSystems(clock),
             rewardShop = GamificationAndRewardEngine.starterRewardsCatalog(),

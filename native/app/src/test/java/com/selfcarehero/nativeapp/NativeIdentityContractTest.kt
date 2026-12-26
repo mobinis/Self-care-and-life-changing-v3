@@ -357,6 +357,7 @@ class NativeIdentityContractTest {
                 )
             )
         )
+        assertFalse("Obsolete QUICKBOOT_POWERON action must not be exported", "QUICKBOOT_POWERON" in manifest)
     }
 
     @Test

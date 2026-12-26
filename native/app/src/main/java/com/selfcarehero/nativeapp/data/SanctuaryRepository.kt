@@ -147,6 +147,8 @@ class SanctuaryRepository(
                     val decoded = SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
                     lastValidAppState = decoded
                     VaultLoadState.Ready(decoded)
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
                 } catch (err: Exception) {
                     VaultLoadState.LockedOrCorrupt(err)
                 }
@@ -157,8 +159,10 @@ class SanctuaryRepository(
     internal fun mapVaultLoadStateToAppState(loadState: VaultLoadState): AppState = when (loadState) {
         is VaultLoadState.Ready -> loadState.state
         is VaultLoadState.Missing -> SeedDataFactory.createInitialState().also { lastValidAppState = it }
-        is VaultLoadState.LockedOrCorrupt -> lastValidAppState ?: SeedDataFactory.createInitialState()
-        is VaultLoadState.Loading -> lastValidAppState ?: SeedDataFactory.createInitialState()
+        // Fail closed: never present synthetic seed progress or stale cached data when the encrypted
+        // vault is unreadable; UI recovery screens key off VaultLoadState.LockedOrCorrupt + stateLoadError.
+        is VaultLoadState.LockedOrCorrupt -> AppState()
+        is VaultLoadState.Loading -> lastValidAppState ?: AppState()
     }
 
     val appStateFlow: Flow<AppState> = vaultLoadStateFlow.map(::mapVaultLoadStateToAppState)
@@ -643,6 +647,7 @@ class SanctuaryRepository(
             )
         }
         val existingVault = dao.getPrimaryVaultSync()
+        var existingHealthyState: AppState? = null
         val safeguard: VaultSafeguardStatus = if (existingVault == null) {
             VaultSafeguardStatus.NoPriorVault
         } else {
@@ -651,6 +656,9 @@ class SanctuaryRepository(
             try {
                 val decodedJson = atRestCipher.decrypt(existingVault.fullStateJson)
                 healthyState = SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
+                existingHealthyState = healthyState
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
             } catch (err: Exception) {
                 readFailure = err
             }
@@ -719,8 +727,22 @@ class SanctuaryRepository(
                 preserved
             }
         }
-        persistFullState(nextState, importSource = importSource, nowMs = nowMs)
-        Result.success(GuardedReplaceResult(restoredState = nextState, safeguard = safeguard))
+        val settings = settingsStore.getSnapshot()
+        val securityTemplate = existingHealthyState?.let { healthy ->
+            healthy
+        } ?: AppState(
+            pinLockEnabled = settings.pinLockEnabled,
+            pinHash = settings.pinHash,
+            lockAppLaunch = settings.lockAppLaunch,
+            lockJournal = settings.lockJournal,
+            lockUrges = settings.lockUrges,
+            lockReviews = settings.lockReviews,
+            biometricUnlockEnabled = settings.biometricUnlockEnabled
+        )
+        val portableNext = BackupEngine.sanitizePortableState(nextState)
+        val securedNext = BackupEngine.withDeviceSecurity(portableNext, securityTemplate)
+        persistFullState(securedNext, importSource = importSource, nowMs = nowMs)
+        Result.success(GuardedReplaceResult(restoredState = securedNext, safeguard = safeguard))
     }
 
     suspend fun commitValidatedImport(
@@ -748,10 +770,13 @@ class SanctuaryRepository(
         } else {
             writeMutex.withLock {
                 val existingVault = dao.getPrimaryVaultSync()
+                var healthyExisting: AppState? = null
                 if (existingVault != null) {
                     try {
                         val decodedJson = atRestCipher.decrypt(existingVault.fullStateJson)
-                        SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
+                        healthyExisting = SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
+                    } catch (ce: kotlinx.coroutines.CancellationException) {
+                        throw ce
                     } catch (err: Exception) {
                         return@withLock Result.failure(
                             VaultReplacementBlockedException(
@@ -761,8 +786,19 @@ class SanctuaryRepository(
                         )
                     }
                 }
-                persistFullState(parsed, importSource = validation.sourceFormat)
-                Result.success(parsed)
+                val settings = settingsStore.getSnapshot()
+                val securityTemplate = healthyExisting ?: AppState(
+                    pinLockEnabled = settings.pinLockEnabled,
+                    pinHash = settings.pinHash,
+                    lockAppLaunch = settings.lockAppLaunch,
+                    lockJournal = settings.lockJournal,
+                    lockUrges = settings.lockUrges,
+                    lockReviews = settings.lockReviews,
+                    biometricUnlockEnabled = settings.biometricUnlockEnabled
+                )
+                val secured = BackupEngine.withDeviceSecurity(BackupEngine.sanitizePortableState(parsed), securityTemplate)
+                persistFullState(secured, importSource = validation.sourceFormat)
+                Result.success(secured)
             }
         }
     }

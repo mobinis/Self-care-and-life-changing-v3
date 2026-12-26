@@ -577,7 +577,8 @@ class NativeAlarmScheduler(
             defaultDeliveryMode = adaptive.defaultDeliveryMode ?: settings.defaultDeliveryMode,
             nowEpochMs = nowMs,
             minLeadMs = minLeadMs,
-            allowHardAlarms = allowHard
+            allowHardAlarms = allowHard,
+            advancedReminders = state.advancedReminders.orEmpty()
         ).filterNot { it.uniqueKey in excludeFiredKeys }
 
         val activeSnoozes = AlarmInstanceStateMachine.mergeActiveSnoozes(
@@ -722,7 +723,8 @@ class NativeAlarmScheduler(
             horizonPlans = state.futureHorizonPlans.orEmpty(),
             defaultDeliveryMode = adaptive.defaultDeliveryMode ?: settings.defaultDeliveryMode,
             nowEpochMs = nowMs,
-            allowHardAlarms = allowHard
+            allowHardAlarms = allowHard,
+            advancedReminders = state.advancedReminders.orEmpty()
         )
         val snoozeInstances = AlarmInstanceStateMachine.mergeActiveSnoozes(
             roomRecords = persistedRecords,

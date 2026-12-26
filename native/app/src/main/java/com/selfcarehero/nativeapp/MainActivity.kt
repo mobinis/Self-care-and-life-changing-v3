@@ -69,6 +69,7 @@ import com.selfcarehero.nativeapp.data.ShareIntentResourceExtractor
 import com.selfcarehero.nativeapp.data.VaultLoadState
 import com.selfcarehero.nativeapp.domain.AgentHostEffect
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.harness.OpenRouterOAuthHelper
 import com.selfcarehero.nativeapp.domain.GlobalSearchActionKind
 import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
@@ -172,6 +173,7 @@ class MainActivity : FragmentActivity() {
     private val pendingOpenRoute = mutableStateOf<String?>(null)
     private val pendingOpenHub = mutableStateOf<String?>(null)
     private val pendingOpenNonce = mutableStateOf(0)
+    private val pendingAuthCallbackUri = mutableStateOf<String?>(null)
     private val pendingShareIntent = mutableStateOf<Intent?>(null)
     private val pendingShareNonce = mutableStateOf(0)
 
@@ -184,6 +186,9 @@ class MainActivity : FragmentActivity() {
         }
         pendingOpenRoute.value = sanitizeNavExtra(intent?.getStringExtra(EXTRA_OPEN_ROUTE))
         pendingOpenHub.value = sanitizeNavExtra(intent?.getStringExtra(EXTRA_OPEN_HUB))
+        pendingAuthCallbackUri.value = intent?.dataString?.takeIf {
+            OpenRouterOAuthHelper.parseCallbackCode(it) != null
+        }
         if (pendingOpenRoute.value != null) {
             pendingOpenNonce.value = pendingOpenNonce.value + 1
         }
@@ -197,6 +202,7 @@ class MainActivity : FragmentActivity() {
             val pendingRoute by pendingOpenRoute
             val pendingHub by pendingOpenHub
             val pendingRouteNonce by pendingOpenNonce
+            val pendingAuthUri by pendingAuthCallbackUri
             val shareIntent by pendingShareIntent
             val shareNonce by pendingShareNonce
             SanctuaryAppRoot(
@@ -204,6 +210,8 @@ class MainActivity : FragmentActivity() {
                 pendingRoute = pendingRoute,
                 pendingHub = pendingHub,
                 pendingRouteNonce = pendingRouteNonce,
+                pendingAuthCallbackUri = pendingAuthUri,
+                onConsumePendingAuthCallback = { pendingAuthCallbackUri.value = null },
                 onConsumePendingRoute = {
                     pendingOpenRoute.value = null
                     pendingOpenHub.value = null
@@ -220,6 +228,9 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        intent.dataString?.takeIf { OpenRouterOAuthHelper.parseCallbackCode(it) != null }?.let { uri ->
+            pendingAuthCallbackUri.value = uri
+        }
         sanitizeNavExtra(intent.getStringExtra(EXTRA_OPEN_ROUTE))?.let { route ->
             pendingOpenRoute.value = route
             pendingOpenHub.value = sanitizeNavExtra(intent.getStringExtra(EXTRA_OPEN_HUB))
@@ -247,6 +258,8 @@ internal fun SanctuaryAppRoot(
     pendingRoute: String? = null,
     pendingHub: String? = null,
     pendingRouteNonce: Int = 0,
+    pendingAuthCallbackUri: String? = null,
+    onConsumePendingAuthCallback: () -> Unit = {},
     onConsumePendingRoute: () -> Unit = {},
     pendingShareIntent: Intent? = null,
     pendingShareNonce: Int = 0,
@@ -405,6 +418,17 @@ internal fun SanctuaryAppRoot(
             if (incomingShare != null && !requiresAppLaunchPin) {
                 onConsumePendingShare()
                 viewModel.stageSharedIntent(incomingShare)
+            }
+        }
+
+        LaunchedEffect(pendingAuthCallbackUri, requiresAppLaunchPin, isStateLoading) {
+            val uri = pendingAuthCallbackUri
+            if (!uri.isNullOrBlank() && !requiresAppLaunchPin && !isStateLoading) {
+                onConsumePendingAuthCallback()
+                OpenRouterOAuthHelper.parseCallbackCode(uri)?.let { code ->
+                    viewModel.handleOpenRouterOAuthCallback(code)
+                    viewModel.requestVaultSection(VaultSection.OVERVIEW.id)
+                }
             }
         }
 

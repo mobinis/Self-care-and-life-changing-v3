@@ -48,10 +48,24 @@ class AndroidKeystoreJournalCipher(
         true
     }.getOrDefault(false)
 
+    /**
+     * Host-JVM unit tests (Robolectric/JUnit) do not provide AndroidKeyStore. Only that
+     * explicitly detected test environment may use plaintext pass-through; production
+     * Android builds fail closed on any Keystore/provider error.
+     */
+    private fun isHostUnitTestEnvironment(): Boolean =
+        runCatching { Class.forName("org.robolectric.Robolectric") }.isSuccess
+
     override fun encrypt(plainText: String): String {
         if (plainText.isEmpty()) return ""
         val keystoreAvailable = hasAndroidKeyStoreProvider()
         return try {
+            if (!keystoreAvailable && isHostUnitTestEnvironment()) {
+                return plainText
+            }
+            if (!keystoreAvailable) {
+                throw IllegalStateException("AndroidKeyStore provider unavailable; refusing plaintext fallback.")
+            }
             val key = getOrCreateKey()
             // AndroidKeyStore requires generating IV inside Cipher when randomizedEncryptionRequired = true
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -66,7 +80,7 @@ class AndroidKeystoreJournalCipher(
         } catch (inv: KeyPermanentlyInvalidatedException) {
             throw SecurityException("AndroidKeyStore key '$keyAlias' was permanently invalidated by the OS lock screen.", inv)
         } catch (t: Throwable) {
-            if (!keystoreAvailable) {
+            if (!keystoreAvailable && isHostUnitTestEnvironment()) {
                 // Host JVM test environments lack AndroidKeyStore; allow unit-test pass-through
                 plainText
             } else {

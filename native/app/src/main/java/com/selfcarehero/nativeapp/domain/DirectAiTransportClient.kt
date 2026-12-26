@@ -167,7 +167,7 @@ object DirectAiTransportClient {
 
     fun buildGeminiUrl(baseUrl: String, modelId: String): String {
         val cleanBase = baseUrl.trim().trimEnd('/').ifBlank { "https://generativelanguage.googleapis.com" }
-        val cleanModel = modelId.trim().ifBlank { "gemini-4-hydrogen" }
+        val cleanModel = modelId.trim().ifBlank { "gemini-2.5-flash" }
         if (!SAFE_MODEL_ID_REGEX.matches(cleanModel) || cleanModel.contains("..")) {
             throw IllegalArgumentException("Invalid model identifier format.")
         }

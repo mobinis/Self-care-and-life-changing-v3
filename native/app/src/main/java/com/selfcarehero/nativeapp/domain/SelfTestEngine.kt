@@ -1338,8 +1338,8 @@ object SelfTestEngine {
         val ringingServiceDirectBootAware: Boolean,
         val hardActivityDirectBootAware: Boolean,
         val hasExactAlarmStateChanged: Boolean = true,
-        val hasQuickbootPowerOn: Boolean = true,
-        val hasHtcQuickbootPowerOn: Boolean = true,
+        val hasQuickbootPowerOn: Boolean = false,
+        val hasHtcQuickbootPowerOn: Boolean = false,
         val hasLocaleChanged: Boolean = true,
         val internalComponentsNotExported: Boolean = true,
         val ringingServiceMediaPlaybackFgs: Boolean = true
@@ -1363,8 +1363,6 @@ object SelfTestEngine {
         val missing = buildList {
             if (!signals.hasBootCompleted) add("BOOT_COMPLETED")
             if (!signals.hasLockedBootCompleted) add("LOCKED_BOOT_COMPLETED")
-            if (!signals.hasQuickbootPowerOn) add("QUICKBOOT_POWERON")
-            if (!signals.hasHtcQuickbootPowerOn) add("HTC_QUICKBOOT_POWERON")
             if (!signals.hasTimeSet) add("TIME_SET")
             if (!signals.hasTimezoneChanged) add("TIMEZONE_CHANGED")
             if (!signals.hasLocaleChanged) add("LOCALE_CHANGED")
@@ -1383,7 +1381,7 @@ object SelfTestEngine {
                 10,
                 "Receivers & Direct Boot flags",
                 SelfTestStatus.PASS,
-                "All 9 system actions, 4 directBootAware flags, mediaPlayback FGS type & non-exported internal guards confirmed.",
+                "All standard boot/time actions, 4 directBootAware flags, mediaPlayback FGS type & non-exported internal guards confirmed.",
                 nowMs
             )
         } else {
