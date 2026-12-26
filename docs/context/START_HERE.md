@@ -26,8 +26,8 @@ Cairn (`io.github.mobinis.cairn`) is a private, offline-first **native Android**
 
 ## 4. Authority Hierarchy (When Documents Conflict)
 
-1. **Owner-approved latest explicit instructions** (see `docs/context/DECISIONS.md` & `docs/context/PROMPT_ARCHIVE/`).
-2. **Union of Original Foundational Prompt + Cairn Blueprint Bundle** (`docs/context/MASTER_REQUIREMENTS.md`, archived in `docs/context/PROMPT_ARCHIVE/`).
+1. **Owner-approved latest explicit instructions** (see `docs/context/DECISIONS.md` & `CAIRN_BLUEPRINT/`).
+2. **Union of Original Foundational Prompt + Cairn Blueprint Bundle** (`docs/context/MASTER_REQUIREMENTS.md`, archived in `CAIRN_BLUEPRINT/`).
 3. **Verified current source code, schemas, and data contracts** (never trust stale README/governance claims over live code).
 4. **Protected engineering & security invariants** (Room v5 schema until approved migration, Keystore/PIN/biometrics, Direct Boot alarms, `io.github.mobinis.cairn` identity, fail-closed release signing).
 5. **Older repository proposal/audit docs** (`docs/product/phase_2_5/`, `docs/product/integration_v4/`, `docs/governance/`, `docs/redesign/`) — preserved as historical evidence, **not** overriding newer owner decisions.

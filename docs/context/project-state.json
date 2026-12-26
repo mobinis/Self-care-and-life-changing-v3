@@ -40,5 +40,5 @@
     "apply cozy UI/UX pass (warm paper/evening palettes, calm editorial daily screens, game-like learning progression)",
     "execute web preview removal phase (Stage A/B) only after data export + playbook port"
   ],
-  "notes": "Native Android runtime verification is BLOCKED in this container; CI is the verification path. The foundational prompt archive file is a session-history recovery reconstruction (see provenance note in docs/context/PROMPT_ARCHIVE/PROMPT-SRC-001_foundational_whole_life_prompt.md)."
+  "notes": "Native Android runtime verification is BLOCKED in this container; CI is the verification path. The foundational prompt archive file is a session-history recovery reconstruction (see provenance note in CAIRN_SOURCE_PROMPT/PROMPT-SRC-001_foundational_whole_life_prompt.md)."
 }

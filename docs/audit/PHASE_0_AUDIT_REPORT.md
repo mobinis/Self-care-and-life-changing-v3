@@ -310,7 +310,7 @@ Create under `docs/context/` only after separate implementation authorization:
 - `docs/context/BUGS_AND_QA.md` — defect register, root causes, test/CI evidence, pass/fail/not-run/skipped status, evidence links.
 - `docs/context/ARTIFACT_INDEX.md` — immutable artifact paths/hashes and locations for Blueprint, visual references, screen contracts, prompts, precedent docs, fixtures.
 - `docs/context/RECOVERY_GUIDE.md` — clean-clone/new-device/new-agent recovery, secure backup/restore procedures without credentials, context update triggers.
-- `docs/context/PROMPT_ARCHIVE/` — exact user/owner prompts, supplements and corrections; one file per prompt ID/version with source metadata and SHA-256; never summaries in place of exact text.
+- `CAIRN_BLUEPRINT/` — exact user/owner prompts, supplements and corrections; one file per prompt ID/version with source metadata and SHA-256; never summaries in place of exact text.
 - `docs/context/project-state.json` — machine-readable state manifest.
 - Recommended extra: `docs/context/RECOVERY_ACCEPTANCE.md` — clean-clone test procedure/results.
 

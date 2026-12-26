@@ -20,5 +20,5 @@
 
 ## 2026-12-26 — Context-recovery system bootstrap (in progress)
 
-- **Scope:** create the full `docs/context/` recovery package: `START_HERE.md`, `CURRENT_STATE.md`, `MASTER_REQUIREMENTS.md`, `DECISIONS.md`, `ARCHITECTURE.md`, `DATA_AND_MIGRATIONS.md`, `BUGS_AND_QA.md`, `ARTIFACT_INDEX.md`, `RECOVERY_GUIDE.md`, `RECOVERY_ACCEPTANCE.md`, `project-state.json`, `SESSION_LOG.md`, and `PROMPT_ARCHIVE/` (Blueprint Bundle originals + foundational prompt archive).
+- **Scope:** create the full `docs/context/` recovery package: `START_HERE.md`, `CURRENT_STATE.md`, `MASTER_REQUIREMENTS.md`, `DECISIONS.md`, `ARCHITECTURE.md`, `DATA_AND_MIGRATIONS.md`, `BUGS_AND_QA.md`, `ARTIFACT_INDEX.md`, `RECOVERY_GUIDE.md`, `RECOVERY_ACCEPTANCE.md`, `project-state.json`, `SESSION_LOG.md`, extra top-level `CAIRN_BLUEPRINT/` (Blueprint Bundle originals) and `CAIRN_SOURCE_PROMPT/` (foundational prompt archive).
 - **Provenance note:** the foundational prompt was recovered from session history (reconstructed, not byte-identical); the union in `MASTER_REQUIREMENTS.md` is authoritative. Blueprint Bundle originals were extracted verbatim.

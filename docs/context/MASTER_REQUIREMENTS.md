@@ -1,8 +1,8 @@
 # Cairn — Master Requirements (Complete Union: Foundational Prompt + Blueprint Bundle)
 
 > **Purpose:** Single, lossless, independently usable product specification uniting **every single requirement** from:
-> 1. The owner's original foundational whole-life prompt (archived in `docs/context/PROMPT_ARCHIVE/PROMPT-SRC-001_foundational_whole_life_prompt.md`; recovered from session history — see the provenance note in that file), AND
-> 2. The owner-approved **CAIRN Blueprint Bundle** (`00`..`08`, `MANIFEST.txt`, `README.md`, archived in `docs/context/PROMPT_ARCHIVE/`).
+> 1. The owner's original foundational whole-life prompt (archived in `CAIRN_SOURCE_PROMPT/PROMPT-SRC-001_foundational_whole_life_prompt.md`; recovered from session history — see the provenance note in that file), AND
+> 2. The owner-approved **CAIRN Blueprint Bundle** (`00`..`08`, `MANIFEST.txt`, `README.md`, archived in `CAIRN_BLUEPRINT/`).
 >
 > **Nothing from either document is silently dropped.** Where the two differ (e.g., 5-tab status or web preview disposition), the **Prompt-vs-Blueprint Reconciliation Table (§13)** records both and states the authoritative approved decision.
 
@@ -206,7 +206,7 @@ First-class requirement, configurable per user:
 - **14 Purposeful Visualizations:** Life wheel (overview), Skill tree (skill dev), Concept map (knowledge links), Timeline (daily activity), Calendar heatmap (weekly activity), Roadmap (goals), Kanban board (projects), Calendar & time-block view (time), Curriculum map (learning progress), Mastery profile (competence), Milestone timeline (history), Cash-flow charts & category breakdowns (money), Compact visual checklist (routines), Visual library cards (resources).
 - **Tactile interactions:** animated completion states, progress rings, expandable cards, smooth transitions (respecting reduced motion), interactive concept maps (with list alternative), drag-and-drop planning (with accessible non-drag alternative), save feedback, undo for destructive actions, optional haptics, small milestone animations.
 - **Personalization (gradual, not mandatory onboarding):** home dashboard layout, visible domains, favorite learning paths, pinned projects, preferred visualizations, theme & accent colors, information density, focus duration defaults, daily planning style, notification behavior.
-- **37 visual reference prompts:** preserved verbatim in `docs/context/PROMPT_ARCHIVE/` (Blueprint `04_VISUAL_REFERENCE_PROMPTS.md`).
+- **37 visual reference prompts:** preserved verbatim in `CAIRN_BLUEPRINT/` (Blueprint `04_VISUAL_REFERENCE_PROMPTS.md`).
 
 ---
 

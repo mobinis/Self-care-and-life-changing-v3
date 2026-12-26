@@ -1,5 +1,13 @@
 # AGENTS.md — Repository Engineering & Check-In Instructions
 
+## Owner Prompts & Blueprint Location (Top-Level, Distinguishable)
+
+- **Approved Blueprint Bundle (verbatim):** `CAIRN_BLUEPRINT/` — `00_READ_ME_FIRST.md` … `08_SCREEN_INVENTORY_AND_CONTRACTS.md`, `MANIFEST.txt`, `README.md`. Implementation phases live in `CAIRN_BLUEPRINT/05_OPENCODE_EXECUTION_PROMPTS.md`; screen contracts in `CAIRN_BLUEPRINT/08_SCREEN_INVENTORY_AND_CONTRACTS.md`.
+- **Recovered Source Prompt:** `CAIRN_SOURCE_PROMPT/PROMPT-SRC-001_foundational_whole_life_prompt.md` (reconstruction; see its provenance note).
+- **Authoritative reconciled specification:** `docs/context/MASTER_REQUIREMENTS.md`.
+- Older links using `docs/context/PROMPT_ARCHIVE/` point to these top-level directories.
+
+
 This file defines persistent coding-agent workflow rules for **Cairn** (`io.github.mobinis.cairn`). Follow these instructions on every code change, review, and check-in.
 
 ## 0. Root-Cause-First Engineering & Recursive Learning (Non-Negotiable Core Rule)

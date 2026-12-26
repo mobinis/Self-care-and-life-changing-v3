@@ -21,7 +21,7 @@
 | `docs/context/RECOVERY_ACCEPTANCE.md` | Clean-clone acceptance checklist |
 | `docs/context/SESSION_LOG.md` | Append-only session history |
 
-## 2. Prompt Archive (`docs/context/PROMPT_ARCHIVE/`)
+## 2. Prompt Archive (`CAIRN_BLUEPRINT/`)
 
 Blueprint Bundle originals (extracted verbatim from the owner-supplied bundle):
 
