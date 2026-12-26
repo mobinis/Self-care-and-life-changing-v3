@@ -67,7 +67,7 @@
 | **Plan Task Buckets** | `PlanTaskBucket` (6) | `TODAY` · `UPCOMING` · `OVERDUE` · `UNSCHEDULED` · `PRIORITY` · `COMPLETED` |
 | **Time Blocking** | `TimeBlockingMode` (3) | `NOW` · `PLAN` · `REVIEW` |
 | **Learn** | `LearnSection` (4) | `OVERVIEW` · `DOMAINS` · `PRACTICE` · `LIBRARY` (`Type`: All/Books/Courses/.clx/Videos/Explorations/Saved; `Completion`: All/In Progress/Not Started/Completed) |
-| **Vault** | `VaultSection` (6) | `OVERVIEW` · `JOURNAL` · `KNOWLEDGE` ("Notes") · `RECORDS` · `STRUCTURE` ("Mind Map") · `RESOURCES` |
+| **Vault** | `VaultSection` (8) | `OVERVIEW` · `INBOX` · `JOURNAL` · `KNOWLEDGE` ("Notes") · `PLAYBOOKS` · `RECORDS` · `STRUCTURE` ("Mind Map") · `RESOURCES` |
 | **You** | `YouSection` (6) | `OVERVIEW` · `PROFILE` · `DEVELOPMENT` · `MONEY` · `BODY` · `SETTINGS` |
 | **Money Pillar** | `MoneyWorkspaceNavigation` (4) | `overview` ("Overview") · `ledger` ("Ledger": `Transactions · Accounts · Budgets · Commitments`) · `ventures` ("Ventures" <- `ventures`, `models`) · `learn` ("Learn & Tools" <- `learn`, `programs`, `tools`) |
 

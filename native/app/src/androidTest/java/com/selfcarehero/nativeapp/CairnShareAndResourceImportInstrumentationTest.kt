@@ -50,7 +50,11 @@ class CairnShareAndResourceImportInstrumentationTest {
             CairnUiTestDriver.requireClickText(composeRule, "Commit Staged Resources")
             CairnUiTestDriver.requireTextVisible(composeRule, "Saved to Library", substring = true, timeoutMs = 8_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Open Saved Resources")
-            composeRule.waitUntilAtLeastOneExists(hasText("Courses & Library Studio"), timeoutMillis = 6_000L)
+            // Canonical 5-tab shell routes saved resources into Vault → Resources (not the old Growth Library hub).
+            composeRule.waitUntilAtLeastOneExists(hasText("Notes, records & resources"), timeoutMillis = 6_000L)
+            CairnUiTestDriver.requireClickText(composeRule, "Resources")
+            composeRule.waitUntilAtLeastOneExists(hasText("Saved Resources"), timeoutMillis = 6_000L)
+            CairnUiTestDriver.requireTextVisible(composeRule, "Shared Attention Paper", substring = true, timeoutMs = 8_000L)
         }
     }
 

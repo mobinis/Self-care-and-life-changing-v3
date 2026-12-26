@@ -1111,3 +1111,36 @@ When a new meaningful defect is discovered and fixed, append an entry containing
   7. **Regression Prevention:** Treat CI `:app:compileDebugKotlin` as the authoritative Kotlin symbol check; avoid inventing token names when adding Compose UI — verify against `SanctuaryStyleConfig`/theme source first. New Vault UI changes should be accompanied by compile verification via CI before claiming green.
   8. **Related:** Phase 2 preview removal, native Playbooks migration, `docs/rebuild/DELETION_LOG.md`.
 - **Reusable Prevention Rule:** Static lexer checks are not type checks; when adding Compose UI referencing a style token, grep the data class definition (`SanctuaryStyleConfig`) for the exact field name, and never mark a UI change verified until CI Kotlin compilation/Tests actually pass.
+
+---
+
+### EL-060 — Stale Test Contracts After 5-Tab Vault Shell & Canonical Durable Capture Inbox (`2026-12-26`)
+
+- **Identifiers & Date:** EL-060; CI checks on `65a208b2ccfc43deda59c5f7d680b1cb85e33f10` (runs `51901685248` / `51901685303`); `2026-12-26`.
+- **11-Point Root-Cause Analysis (two CI failures):**
+  1. **Observed vs. Expected:** (a) JVM `ComposeNavigationAndDeepLinkRobolectricTest.bottomBarRoutesAndMoreMenuInsightsNavigateToDistinctDestinations:129` asserted `Back to Home` was displayed after Today→Plan→Learn→Vault, while the real back destination is Learn; (b) API 31 instrumentation `CairnShareAndResourceImportInstrumentationTest.androidShareIntentOpensCaptureReviewAndPersistsToVault` timed out waiting for `Courses & Library Studio` after tapping `Open Saved Resources`. Both should have matched the approved 5-tab canonical shell.
+  2. **Root Cause & Mechanism:** `a929185` registered `Vault` as a real primary bottom tab and routed `Open Saved Resources` to `SanctuaryRoute.VAULT`, but two pre-existing test expectations still encoded the old 4-tab/Growth-Library surface. `TodayNavigationEngine.pushNavHistory` correctly records `Learn → Vault`, so `resolveBackDestination` returns `Learn` (`Back to Learn`); the app behavior was correct and the assertions were stale.
+  3. **Impact & Scope:** 1/1,265 JVM unit tests failed; 1/93 API 31 instrumentation tests failed; downstream `cairnQaReport` and QA Lab quality gate failed. No production app defect in either path. Grep of both suites confirmed these two stale expectations only.
+  4. **Correct Fix & Alternatives:** Updated the Robolectric test to assert `Back to Learn`, click it, and verify return to Learn before continuing; updated the share-intent test to assert `Vault → Resources` and the persisted `Shared Attention Paper` capture. Alternatives considered: weakening navigation history to always pop to Home (rejected — breaks correct Back stack semantics) or routing saved resources back to Growth Library (rejected — violates 5-tab canonical Vault ownership).
+  5. **Verification:** Local static syntax/quality/inventory/agent guardrails PASS; CI re-run pending this commit.
+  6. **Consequence if unfixed:** Red CI gate and false regression signal on every push.
+  7. **Regression Prevention:** Whenever a root destination or canonical owner changes, audit assertions that reference old route titles/back labels in both `src/test` and `src/androidTest`; keep back-label expectations aligned with `TodayNavigationEngine.resolveBackDestination` + `getBackButtonLabel`.
+  8. **Related:** `DEC-005`, `EL-059`, `docs/rebuild/VERIFICATION_LEDGER.md`.
+- **Reusable Prevention Rule:** A failing UI assertion after an information-architecture migration may be a stale contract rather than an app regression; prove the expected route/history from the pure navigation engine before changing either production routing or the test.
+- **Global Capture Inbox Ownership (Blueprint Prompt 5 foundation):** Added `AppState.captureInbox: List<CaptureRecord>?` as a backward-compatible optional field (Room stays v5, backups/imports remain compatible), owned exclusively by pure `CaptureInboxEngine`. `UniversalQuickAddDialog` defaults to fast `Capture` with optional label; Vault `Inbox` section offers triage (Make Task / Goal / Note, Archive, Trash, Restore, Delete forever) and conversions write to canonical `connectedTasks`, `connectedGoals`, or `learnedItems` while preserving the original capture text and `convertedRecordId` lineage. Converted captures cannot be trashed/deleted to prevent lineage loss; Global Search indexes non-trashed captures while preserving Journal lock isolation.
+
+---
+
+### EL-061 — `.gitignore` `native/` Rule Silently Ignored New Native Sources & Tests (`2026-12-26`)
+
+- **Identifiers & Date:** EL-061; repo `.gitignore`, introduced in `a012368`, discovered while adding Phase 5 `CaptureInboxEngine.kt` / `CaptureInboxEngineTest.kt`; `2026-12-26`.
+- **11-Point Root-Cause Analysis:**
+  1. **Observed vs. Expected:** New files under `native/app/src/...` did not appear in `git status --short`; `git check-ignore -v` showed `.gitignore:10:native/`. Expected all new native Kotlin sources/tests to be trackable like existing files.
+  2. **Root Cause & Mechanism:** Phase 2 commit `a012368` replaced `native/dist/` with a blanket `native/` ignore while removing web build artifacts. Git still tracks previously indexed native files, so modifications appeared normal, but newly created native files were silently ignored.
+  3. **Impact & Scope:** `CaptureInboxEngine.kt` and `CaptureInboxEngineTest.kt` (and any future native source/test/file) would be lost from commits and CI, causing phantom compile/test failures on clean clones. Existing tracked native files were unaffected.
+  4. **Correct Fix & Alternatives:** Replaced `native/` with `native/dist/`; existing `build/` and `.gradle/` patterns already cover Android/Gradle outputs at any depth. Alternatives rejected: `git add -f` per new file (masks recurrence) or un-ignoring only specific subdirectories (fragile).
+  5. **Verification:** `git check-ignore -v` no longer matches either new file; `git status --short` lists both as `??`; tracked native modifications unchanged.
+  6. **Consequence if unfixed:** Silent loss of all future native code/tests from version control.
+  7. **Regression Prevention:** After adding any new native source/test, confirm `git status --short` lists it and `git check-ignore -v <path>` does not match; never use broad top-level directory ignores for active production trees.
+  8. **Related:** `a012368`, Blueprint Phase 2, `DEC-011`.
+- **Reusable Prevention Rule:** Never add a blanket ignore for a live source root; ignore generated subdirectories (`native/dist/`, `build/`, `.gradle/`) and verify new files appear as untracked before committing.

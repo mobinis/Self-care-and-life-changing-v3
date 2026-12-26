@@ -34,6 +34,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.selfcarehero.nativeapp.domain.CaptureClass
+import com.selfcarehero.nativeapp.domain.CaptureRecord
+import com.selfcarehero.nativeapp.domain.CaptureStatus
 import com.selfcarehero.nativeapp.domain.CuratedLibraryState
 import com.selfcarehero.nativeapp.domain.EnglishFlagshipCurriculumCatalog
 import com.selfcarehero.nativeapp.domain.ResearchDiscoveryEngine
@@ -72,7 +75,8 @@ fun LazyListScope.vaultOverviewSection(
     onOpenFieldbook: (String?) -> Unit,
     onLockNow: () -> Unit,
     onNavigate: (SanctuaryRoute) -> Unit,
-    onNavigateGrowth: (GrowthHub) -> Unit
+    onNavigateGrowth: (GrowthHub) -> Unit,
+    onOpenCapture: () -> Unit = {}
 ) {
     val privacy = snapshot.privacy
     val knowledge = snapshot.knowledge
@@ -113,6 +117,61 @@ fun LazyListScope.vaultOverviewSection(
                 icon = CairnIcons.Layers,
                 modifier = Modifier.weight(1f)
             )
+        }
+    }
+
+    // A0. Capture Inbox — durable global capture triage entry
+    item(key = "vault_overview_inbox") {
+        val style = LocalSanctuaryStyle.current
+        val inbox = snapshot.inbox
+        CairnCard(borderColor = style.categoryPalette("systems").border) {
+            CairnSectionTitle(
+                title = "Capture Inbox",
+                subtitle = "Auto-saved quick captures waiting for triage",
+                categoryKey = "systems",
+                icon = CairnIcons.Inbox,
+                badgeText = "${inbox.counts.inbox} open"
+            )
+            if (inbox.counts.total == 0) {
+                Text(
+                    text = "Inbox is clear. Capture a thought from anywhere with Quick Add and sort it later.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CairnTagBadge(text = "${inbox.counts.inbox} Inbox", isEmber = inbox.counts.inbox > 0)
+                    if (inbox.counts.archived > 0) CairnTagBadge(text = "${inbox.counts.archived} Archived")
+                    if (inbox.counts.converted > 0) CairnTagBadge(text = "${inbox.counts.converted} Converted")
+                    if (inbox.counts.trashed > 0) CairnTagBadge(text = "${inbox.counts.trashed} Trash")
+                }
+                val latest = inbox.inboxItems.firstOrNull()
+                if (latest != null) {
+                    CairnSunkenBox {
+                        Text(
+                            text = latest.text.replace('\n', ' ').take(120),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CairnPrimaryButton(onClick = { onSelectSection(VaultSection.INBOX) }) {
+                    Text("Open Inbox")
+                }
+                CairnSecondaryButton(onClick = onOpenCapture) {
+                    Text("Quick Capture")
+                }
+            }
         }
     }
 
@@ -308,6 +367,222 @@ fun LazyListScope.vaultOverviewSection(
                 CairnSecondaryButton(onClick = { onNavigate(SanctuaryRoute.SETTINGS) }) {
                     Text("Backup & Lock Settings")
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+fun LazyListScope.vaultInboxSection(
+    snapshot: VaultWorkspaceSnapshot,
+    selectedStatus: CaptureStatus,
+    onSelectStatus: (CaptureStatus) -> Unit,
+    onOpenCapture: () -> Unit,
+    onConvertToTask: (String) -> Unit,
+    onConvertToGoal: (String) -> Unit,
+    onConvertToNote: (String) -> Unit,
+    onArchive: (String) -> Unit,
+    onTrash: (String) -> Unit,
+    onRestore: (String) -> Unit,
+    onDeletePermanently: (String) -> Unit
+) {
+    val inbox = snapshot.inbox
+    val counts = inbox.counts
+    val visible = inbox.itemsFor(selectedStatus)
+
+    item(key = "vault_inbox_header") {
+        val style = LocalSanctuaryStyle.current
+        CairnCard(borderColor = style.categoryPalette("systems").border) {
+            CairnSectionTitle(
+                title = "Capture Inbox",
+                subtitle = "Durable local inbox — auto-saved, classified when ready, and linked to canonical records",
+                categoryKey = "systems",
+                icon = CairnIcons.Inbox,
+                badgeText = "${counts.inbox} open"
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CaptureStatus.entries.forEach { status ->
+                    val count = when (status) {
+                        CaptureStatus.INBOX -> counts.inbox
+                        CaptureStatus.ARCHIVED -> counts.archived
+                        CaptureStatus.CONVERTED -> counts.converted
+                        CaptureStatus.TRASHED -> counts.trashed
+                    }
+                    CairnSelectChip(
+                        label = "${status.label} ($count)",
+                        selected = selectedStatus == status,
+                        onClick = { onSelectStatus(status) },
+                        isEmberHighlight = selectedStatus == status
+                    )
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CairnPrimaryButton(onClick = onOpenCapture) {
+                    Text("Quick Capture")
+                }
+            }
+        }
+    }
+
+    if (visible.isEmpty()) {
+        item(key = "vault_inbox_empty_${selectedStatus.id}") {
+            when (selectedStatus) {
+                CaptureStatus.INBOX -> CairnEmptyState(
+                    title = "Inbox is clear",
+                    message = "Capture anything from Quick Add. Every capture stays on this device until you turn it into a task, goal, or note.",
+                    icon = CairnIcons.Inbox,
+                    categoryKey = "systems",
+                    action = {
+                        CairnPrimaryButton(onClick = onOpenCapture) {
+                            Text("Quick Capture")
+                        }
+                    }
+                )
+                CaptureStatus.ARCHIVED -> CairnEmptyState(
+                    title = "Nothing archived yet",
+                    message = "Archived captures stay available here without cluttering your Inbox. Restore one anytime.",
+                    icon = CairnIcons.Archive,
+                    categoryKey = "systems"
+                )
+                CaptureStatus.CONVERTED -> CairnEmptyState(
+                    title = "No converted captures yet",
+                    message = "When you turn a capture into a task, goal, or note, its original text and destination stay linked here as history.",
+                    icon = CairnIcons.CheckCircle2,
+                    categoryKey = "systems"
+                )
+                CaptureStatus.TRASHED -> CairnEmptyState(
+                    title = "Trash is empty",
+                    message = "Moved captures wait here so you can restore them or delete them permanently.",
+                    icon = CairnIcons.Trash2,
+                    categoryKey = "systems"
+                )
+            }
+        }
+    } else {
+        items(visible, key = { "capture_${it.id}" }) { capture ->
+            CaptureInboxCard(
+                capture = capture,
+                onConvertToTask = onConvertToTask,
+                onConvertToGoal = onConvertToGoal,
+                onConvertToNote = onConvertToNote,
+                onArchive = onArchive,
+                onTrash = onTrash,
+                onRestore = onRestore,
+                onDeletePermanently = onDeletePermanently
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CaptureInboxCard(
+    capture: CaptureRecord,
+    onConvertToTask: (String) -> Unit,
+    onConvertToGoal: (String) -> Unit,
+    onConvertToNote: (String) -> Unit,
+    onArchive: (String) -> Unit,
+    onTrash: (String) -> Unit,
+    onRestore: (String) -> Unit,
+    onDeletePermanently: (String) -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val status = CaptureStatus.fromId(capture.status)
+    val cls = CaptureClass.fromId(capture.kindHint)
+    val meta = buildList {
+        add(cls.label)
+        add(capture.createdDateStr.takeIf { it.isNotBlank() } ?: "Saved locally")
+    }.joinToString(" · ")
+
+    CairnCard(borderColor = style.categoryPalette("systems").border) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = capture.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = style.text
+                )
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text3
+                )
+            }
+            CairnTagBadge(
+                text = status.label,
+                isEmber = status == CaptureStatus.INBOX
+            )
+        }
+
+        when (status) {
+            CaptureStatus.INBOX -> {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CairnPrimaryButton(onClick = { onConvertToTask(capture.id) }) {
+                        Text("Make Task")
+                    }
+                    CairnSecondaryButton(onClick = { onConvertToGoal(capture.id) }) {
+                        Text("Make Goal")
+                    }
+                    CairnSecondaryButton(onClick = { onConvertToNote(capture.id) }) {
+                        Text("Make Note")
+                    }
+                    CairnSecondaryButton(onClick = { onArchive(capture.id) }) {
+                        Text("Archive")
+                    }
+                    CairnSecondaryButton(onClick = { onTrash(capture.id) }) {
+                        Text("Trash")
+                    }
+                }
+            }
+            CaptureStatus.ARCHIVED -> {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CairnPrimaryButton(onClick = { onRestore(capture.id) }) {
+                        Text("Restore to Inbox")
+                    }
+                    CairnSecondaryButton(onClick = { onTrash(capture.id) }) {
+                        Text("Trash")
+                    }
+                }
+            }
+            CaptureStatus.TRASHED -> {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CairnPrimaryButton(onClick = { onRestore(capture.id) }) {
+                        Text("Restore")
+                    }
+                    CairnSecondaryButton(onClick = { onDeletePermanently(capture.id) }) {
+                        Text("Delete forever")
+                    }
+                }
+            }
+            CaptureStatus.CONVERTED -> {
+                val target = capture.convertedKind.orEmpty().replaceFirstChar { it.uppercase() }.ifBlank { "record" }
+                Text(
+                    text = "Converted to $target. Original text stays here as history.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
             }
         }
     }

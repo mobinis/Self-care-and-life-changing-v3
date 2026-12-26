@@ -66,6 +66,7 @@ import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BreathPhase
 import com.selfcarehero.nativeapp.domain.BreathProtocolEngine
 import com.selfcarehero.nativeapp.domain.BreathTechniqueId
+import com.selfcarehero.nativeapp.domain.CaptureClass
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FocusSessionEngine
 import com.selfcarehero.nativeapp.domain.FocusSessionOutcome
@@ -245,10 +246,10 @@ fun QuickActionSpeedDialSheet(
                                 color = style.onPrimary
                             )
                             Text(
-                                text = "Task, block, goal, habit, skill, journal, or reminder",
+                                text = "Capture to Inbox, or add a task, goal, habit, note or reminder",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = style.onPrimary.copy(alpha = 0.8f),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -1080,6 +1081,7 @@ fun UniversalQuickAddDialog(
 ) {
     val style = LocalSanctuaryStyle.current
     val kinds = listOf(
+        "inbox" to "Capture",
         "task" to "Task",
         "timeblock" to "Time Block",
         "goal" to "Goal",
@@ -1090,7 +1092,8 @@ fun UniversalQuickAddDialog(
         "experience" to "Experience",
         "reminder" to "Reminder"
     )
-    var kind by remember { mutableStateOf("task") }
+    var kind by remember { mutableStateOf("inbox") }
+    var captureClass by remember { mutableStateOf(CaptureClass.UNSORTED.id) }
     var title by remember { mutableStateOf("") }
     var titleError by remember { mutableStateOf<String?>(null) }
     var category by remember { mutableStateOf("build") }
@@ -1192,6 +1195,7 @@ fun UniversalQuickAddDialog(
                     label = {
                         Text(
                             when (kind) {
+                                "inbox" -> "What's on your mind?"
                                 "journal" -> "What's on your mind?"
                                 "experience" -> "Moment or experience"
                                 "learning" -> "Concept or takeaway"
@@ -1202,31 +1206,59 @@ fun UniversalQuickAddDialog(
                     },
                     isError = titleError != null,
                     supportingText = titleError?.let { err -> { Text(err, color = style.danger) } },
-                    singleLine = kind != "journal" && kind != "experience",
-                    maxLines = if (kind == "journal" || kind == "experience") 3 else 1,
+                    singleLine = kind != "inbox" && kind != "journal" && kind != "experience",
+                    maxLines = if (kind == "inbox" || kind == "journal" || kind == "experience") 4 else 1,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text(
-                    text = if (kind == "timeblock") "Category" else "Domain",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text2
-                )
-                val options = if (kind == "timeblock") {
-                    listOf("deep-work", "admin", "recovery", "fitness", "creative", "personal")
-                } else {
-                    listOf("learn", "build", "body", "mind", "care")
+                if (kind == "inbox") {
+                    Text(
+                        text = "Saves to Vault → Inbox. Sort it now or triage later.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text3
+                    )
+                    Text(
+                        text = "Optional label",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text2
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CaptureClass.entries.forEach { cls ->
+                            CairnSelectChip(
+                                label = cls.label,
+                                selected = captureClass == cls.id,
+                                onClick = { captureClass = cls.id },
+                                isEmberHighlight = captureClass == cls.id
+                            )
+                        }
+                    }
                 }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    options.forEach { opt ->
-                        CairnSelectChip(
-                            label = opt,
-                            selected = category == opt,
-                            onClick = { category = opt }
-                        )
+                if (kind != "inbox") {
+                    Text(
+                        text = if (kind == "timeblock") "Category" else "Domain",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text2
+                    )
+                    val options = if (kind == "timeblock") {
+                        listOf("deep-work", "admin", "recovery", "fitness", "creative", "personal")
+                    } else {
+                        listOf("learn", "build", "body", "mind", "care")
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        options.forEach { opt ->
+                            CairnSelectChip(
+                                label = opt,
+                                selected = category == opt,
+                                onClick = { category = opt }
+                            )
+                        }
                     }
                 }
                 if (kind == "timeblock" || kind == "task" || kind == "reminder") {
@@ -1297,7 +1329,7 @@ fun UniversalQuickAddDialog(
                             onCreate(
                                 kind,
                                 trimmedTitle,
-                                category,
+                                if (kind == "inbox") captureClass else category,
                                 (durationStr.toIntOrNull() ?: 30).coerceIn(5, 480),
                                 normalizedTime,
                                 today
@@ -1305,7 +1337,7 @@ fun UniversalQuickAddDialog(
                             onDismiss()
                         },
                         modifier = Modifier.weight(1f)
-                    ) { Text("Create") }
+                    ) { Text(if (kind == "inbox") "Save to Inbox" else "Create") }
                 }
             }
         }

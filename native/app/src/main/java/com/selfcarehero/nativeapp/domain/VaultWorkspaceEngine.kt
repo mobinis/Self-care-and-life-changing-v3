@@ -21,6 +21,7 @@ package com.selfcarehero.nativeapp.domain
 
 enum class VaultSection(val id: String, val label: String) {
     OVERVIEW("overview", "Overview"),
+    INBOX("inbox", "Inbox"),
     JOURNAL("journal", "Journal"),
     KNOWLEDGE("knowledge", "Notes"),
     PLAYBOOKS("playbooks", "Playbooks"),
@@ -124,6 +125,21 @@ data class VaultSavedResourceItem(
     val statusLabel: String = "Saved"
 )
 
+data class VaultInboxSummary(
+    val counts: CaptureInboxCounts = CaptureInboxCounts(),
+    val inboxItems: List<CaptureRecord> = emptyList(),
+    val archivedItems: List<CaptureRecord> = emptyList(),
+    val convertedItems: List<CaptureRecord> = emptyList(),
+    val trashedItems: List<CaptureRecord> = emptyList()
+) {
+    fun itemsFor(status: CaptureStatus): List<CaptureRecord> = when (status) {
+        CaptureStatus.INBOX -> inboxItems
+        CaptureStatus.ARCHIVED -> archivedItems
+        CaptureStatus.CONVERTED -> convertedItems
+        CaptureStatus.TRASHED -> trashedItems
+    }
+}
+
 data class VaultWorkspaceSnapshot(
     val todayStr: String,
     val privacy: VaultPrivacySummary,
@@ -131,11 +147,13 @@ data class VaultWorkspaceSnapshot(
     val records: VaultRecordsSummary,
     val structure: VaultStructureSummary,
     val resources: List<VaultSavedResourceItem>,
+    val inbox: VaultInboxSummary = VaultInboxSummary(),
     val availableResourceTopics: List<String> = emptyList(),
     val hasAnyKnowledgeContent: Boolean,
     val hasAnyRecordsContent: Boolean,
     val hasAnyStructureContent: Boolean,
-    val hasAnyResourcesContent: Boolean
+    val hasAnyResourcesContent: Boolean,
+    val hasAnyInboxContent: Boolean = false
 )
 
 object VaultWorkspaceEngine {
@@ -172,6 +190,7 @@ object VaultWorkspaceEngine {
         val structure = buildStructureSummary(state, todayStr)
         val resources = buildSavedResources(state)
         val topics = resources.map { it.topic }.filter { it.isNotBlank() }.distinct().sorted()
+        val inbox = buildInboxSummary(state)
 
         return VaultWorkspaceSnapshot(
             todayStr = todayStr,
@@ -180,6 +199,7 @@ object VaultWorkspaceEngine {
             records = records,
             structure = structure,
             resources = resources,
+            inbox = inbox,
             availableResourceTopics = topics,
             hasAnyKnowledgeContent = (
                 knowledge.fieldbookActiveCount > 0 ||
@@ -189,9 +209,18 @@ object VaultWorkspaceEngine {
                 ),
             hasAnyRecordsContent = records.lifeAtlasSummary.totalActive > 0 || records.lifeAtlasSummary.totalArchived > 0,
             hasAnyStructureContent = structure.stats.activeNodeCount > 0 || structure.stats.archivedCount > 0,
-            hasAnyResourcesContent = resources.isNotEmpty()
+            hasAnyResourcesContent = resources.isNotEmpty(),
+            hasAnyInboxContent = inbox.counts.total > 0
         )
     }
+
+    private fun buildInboxSummary(state: AppState): VaultInboxSummary = VaultInboxSummary(
+        counts = CaptureInboxEngine.counts(state),
+        inboxItems = CaptureInboxEngine.itemsByStatus(state, CaptureStatus.INBOX),
+        archivedItems = CaptureInboxEngine.itemsByStatus(state, CaptureStatus.ARCHIVED),
+        convertedItems = CaptureInboxEngine.itemsByStatus(state, CaptureStatus.CONVERTED),
+        trashedItems = CaptureInboxEngine.itemsByStatus(state, CaptureStatus.TRASHED)
+    )
 
     fun filterResourcesByType(
         resources: List<VaultSavedResourceItem>,

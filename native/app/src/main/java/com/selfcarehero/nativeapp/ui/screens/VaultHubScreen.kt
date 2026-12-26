@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.selfcarehero.nativeapp.domain.CaptureStatus
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.VaultResourceStatusFilter
 import com.selfcarehero.nativeapp.domain.VaultResourceType
@@ -73,6 +75,7 @@ fun VaultHubScreen(
 
     var todayStr by rememberSaveable { mutableStateOf(DateTimeUtils.todayStr()) }
     var activeSectionId by rememberSaveable { mutableStateOf(VaultSection.OVERVIEW.id) }
+    var inboxStatusId by rememberSaveable { mutableStateOf(CaptureStatus.INBOX.id) }
     var resourceTypeId by rememberSaveable { mutableStateOf(VaultResourceType.ALL.id) }
     var resourceQuery by rememberSaveable { mutableStateOf("") }
     var resourceTopic by rememberSaveable { mutableStateOf<String?>(null) }
@@ -88,6 +91,13 @@ fun VaultHubScreen(
     }
 
     val activeSection = VaultSection.entries.firstOrNull { it.id == activeSectionId } ?: VaultSection.OVERVIEW
+    val inboxStatus = CaptureStatus.entries.firstOrNull { it.id == inboxStatusId } ?: CaptureStatus.INBOX
+    val vaultSectionRequest by viewModel.vaultSectionRequest.collectAsState()
+    LaunchedEffect(vaultSectionRequest) {
+        val requested = vaultSectionRequest ?: return@LaunchedEffect
+        if (VaultSection.entries.any { it.id == requested }) activeSectionId = requested
+        viewModel.consumeVaultSectionRequest()
+    }
     val resourceType = VaultResourceType.entries.firstOrNull { it.id == resourceTypeId } ?: VaultResourceType.ALL
     val resourceStatus = VaultResourceStatusFilter.entries.firstOrNull { it.id == resourceStatusId }
         ?: VaultResourceStatusFilter.ALL
@@ -105,7 +115,7 @@ fun VaultHubScreen(
         )
     }
 
-    if (isStateLoading && !snapshot.hasAnyKnowledgeContent && !snapshot.hasAnyRecordsContent && !snapshot.hasAnyStructureContent) {
+    if (isStateLoading && !snapshot.hasAnyKnowledgeContent && !snapshot.hasAnyRecordsContent && !snapshot.hasAnyStructureContent && !snapshot.hasAnyInboxContent) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -186,9 +196,24 @@ fun VaultHubScreen(
                 snapshot = snapshot,
                 onSelectSection = { activeSectionId = it.id },
                 onOpenFieldbook = { guideId -> viewModel.openFieldbook(guideId) },
+                onOpenCapture = { viewModel.setQuickAddOpen(true) },
                 onLockNow = { viewModel.lockSession() },
                 onNavigate = onNavigate,
                 onNavigateGrowth = onNavigateGrowth
+            )
+
+            VaultSection.INBOX -> vaultInboxSection(
+                snapshot = snapshot,
+                selectedStatus = inboxStatus,
+                onSelectStatus = { inboxStatusId = it.id },
+                onOpenCapture = { viewModel.setQuickAddOpen(true) },
+                onConvertToTask = { viewModel.convertCaptureToTask(it) },
+                onConvertToGoal = { viewModel.convertCaptureToGoal(it) },
+                onConvertToNote = { viewModel.convertCaptureToNote(it) },
+                onArchive = { viewModel.archiveCapture(it) },
+                onTrash = { viewModel.trashCapture(it) },
+                onRestore = { viewModel.restoreCapture(it) },
+                onDeletePermanently = { viewModel.deleteCapturePermanently(it) }
             )
 
             VaultSection.JOURNAL -> vaultJournalSection(

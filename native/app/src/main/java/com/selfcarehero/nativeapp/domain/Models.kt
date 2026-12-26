@@ -1711,7 +1711,9 @@ data class AppState(
     // Cairn G6 Declarative .cxext Extension Platform (backward-compatible optional field; Room stays v5)
     val cxextState: CxextPlatformState? = null,
     // Cairn Prompt 6 Canonical Curated Resources & Research Packs (backward-compatible optional field; Room stays v5)
-    val curatedLibrary: CuratedLibraryState? = null
+    val curatedLibrary: CuratedLibraryState? = null,
+    // Cairn Life OS Global Capture Inbox (backward-compatible optional field; Room stays v5)
+    val captureInbox: List<CaptureRecord>? = null
 )
 
 @Serializable
@@ -2325,6 +2327,22 @@ data class LearningReviewItem(
     val dueDateStr: String = "",
     val lastReviewedDateStr: String? = null,
     val resolved: Boolean = false
+)
+
+@Serializable
+data class CaptureRecord(
+    val id: String = "",
+    val text: String = "",
+    val kindHint: String = "unsorted",
+    val status: String = "inbox",
+    val sourceSurface: String = "global_capture",
+    val createdDateStr: String = "",
+    val createdAtMs: Long = 0L,
+    val updatedAtMs: Long = 0L,
+    val archivedAtMs: Long? = null,
+    val trashedAtMs: Long? = null,
+    val convertedKind: String? = null,
+    val convertedRecordId: String? = null
 )
 
 @Serializable

@@ -163,6 +163,63 @@ class SanctuaryViewModelCoreAndPersistenceTest {
     }
 
     @Test
+    fun globalCaptureInboxPersistsAcrossRestartAndConversionWritesCanonicalTask() {
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
+        awaitLoaded(vm)
+
+        val captureText = "Prepare a calmer Sunday reset"
+        vm.submitQuickAdd(
+            kind = "inbox",
+            title = captureText,
+            categoryOrPillar = "idea",
+            durationMinutes = 0,
+            startTime = "",
+            dateStr = CairnTestFixtures.FIXED_TODAY
+        )
+        AsyncTestAwait.awaitCondition(description = "global capture saved to durable Inbox") {
+            vm.appState.value.captureInbox.orEmpty().any {
+                it.text == captureText && it.kindHint == "idea" && it.status == "inbox"
+            }
+        }
+        val captureId = vm.appState.value.captureInbox.orEmpty().first { it.text == captureText }.id
+
+        vm.convertCaptureToTask(captureId)
+        AsyncTestAwait.awaitCondition(description = "capture converted into canonical task") {
+            val s = vm.appState.value
+            s.connectedTasks.orEmpty().any { it.title == captureText } &&
+                s.captureInbox.orEmpty().firstOrNull { it.id == captureId }?.status == "converted"
+        }
+        AsyncTestAwait.awaitCondition(description = "Room state_vault persists converted capture and task") {
+            val persisted = runBlocking { vm.repository.getCurrentAppStateSync() }
+            persisted.connectedTasks.orEmpty().any { it.title == captureText } &&
+                persisted.captureInbox.orEmpty().firstOrNull { it.id == captureId }?.status == "converted"
+        }
+
+        CairnTestFixtures.clearTrackedViewModels()
+        val restarted = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
+        awaitLoaded(restarted)
+        val restored = restarted.appState.value
+        assertTrue(restored.connectedTasks.orEmpty().any { it.title == captureText })
+        assertEquals("converted", restored.captureInbox.orEmpty().firstOrNull { it.id == captureId }?.status)
+        assertEquals(captureText, restored.captureInbox.orEmpty().firstOrNull { it.id == captureId }?.text)
+
+        val secondCapture = "Book a quiet coffee with Sam"
+        restarted.submitCapture(secondCapture, "note")
+        AsyncTestAwait.awaitCondition(description = "second capture persisted") {
+            restarted.appState.value.captureInbox.orEmpty().any { it.text == secondCapture }
+        }
+        val secondId = restarted.appState.value.captureInbox.orEmpty().first { it.text == secondCapture }.id
+        restarted.trashCapture(secondId)
+        AsyncTestAwait.awaitCondition(description = "trash moves capture to Trash") {
+            restarted.appState.value.captureInbox.orEmpty().firstOrNull { it.id == secondId }?.status == "trashed"
+        }
+        restarted.restoreCapture(secondId)
+        AsyncTestAwait.awaitCondition(description = "restore returns capture to Inbox") {
+            restarted.appState.value.captureInbox.orEmpty().firstOrNull { it.id == secondId }?.status == "inbox"
+        }
+    }
+
+    @Test
     fun pinConfigurationRateLimitingAndFactoryResetClearSensitiveState() {
         val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)

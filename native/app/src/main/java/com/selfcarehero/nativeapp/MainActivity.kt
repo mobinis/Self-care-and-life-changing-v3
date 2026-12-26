@@ -74,6 +74,7 @@ import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.domain.ToolkitTab
+import com.selfcarehero.nativeapp.domain.VaultSection
 import com.selfcarehero.nativeapp.plugins.PluginPlacementOption
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.BreathPacerModal
@@ -1198,6 +1199,10 @@ internal fun SanctuaryAppRoot(
                             GlobalSearchActionKind.QUICK_ADD_TASK -> viewModel.setQuickAddOpen(true)
                             GlobalSearchActionKind.OPEN_RESOURCE_CAPTURE -> viewModel.openResourceCapture()
                             GlobalSearchActionKind.OPEN_VAULT_RESOURCES -> navigateTo(SanctuaryRoute.VAULT)
+                            GlobalSearchActionKind.OPEN_VAULT_INBOX -> {
+                                viewModel.requestVaultSection(VaultSection.INBOX.id)
+                                navigateTo(SanctuaryRoute.VAULT)
+                            }
                         }
                     }
                 )

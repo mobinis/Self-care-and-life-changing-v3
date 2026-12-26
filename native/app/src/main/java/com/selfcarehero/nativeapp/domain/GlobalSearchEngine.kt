@@ -53,7 +53,8 @@ enum class GlobalSearchActionKind(val id: String) {
     OPEN_REFLECT("open_reflect"),
     QUICK_ADD_TASK("quick_add_task"),
     OPEN_RESOURCE_CAPTURE("open_resource_capture"),
-    OPEN_VAULT_RESOURCES("open_vault_resources")
+    OPEN_VAULT_RESOURCES("open_vault_resources"),
+    OPEN_VAULT_INBOX("open_vault_inbox")
 }
 
 data class GlobalSearchResult(
@@ -885,6 +886,32 @@ object GlobalSearchEngine {
             )
         }
 
+        CaptureInboxEngine.captures(state)
+            .filterNot { CaptureStatus.fromId(it.status) == CaptureStatus.TRASHED }
+            .forEach { capture ->
+                val status = CaptureStatus.fromId(capture.status)
+                val cls = CaptureClass.fromId(capture.kindHint)
+                val sub = listOfNotNull(
+                    status.label,
+                    cls.label.takeIf { cls != CaptureClass.UNSORTED },
+                    capture.createdDateStr.takeIf { it.isNotBlank() }
+                ).joinToString(" · ")
+                consider(
+                    id = "capture_${capture.id}",
+                    category = GlobalSearchFilterCategory.NOTES_VAULT,
+                    typeLabel = if (status == CaptureStatus.CONVERTED) "Converted Capture" else "Inbox Capture",
+                    title = CaptureInboxEngine.summaryTitle(capture.text),
+                    subtitle = sub,
+                    badge = status.label,
+                    categoryKey = "systems",
+                    keywords = capture.text,
+                    activeTieBreak = if (status == CaptureStatus.INBOX) 190 else 60,
+                    recencyMs = capture.updatedAtMs.coerceAtLeast(capture.createdAtMs),
+                    actionKind = GlobalSearchActionKind.OPEN_VAULT_INBOX,
+                    targetId = capture.id
+                )
+            }
+
         state.lifeAtlasItems.orEmpty().filterNot { it.archived }.forEach { atlas ->
             val realmLabel = LifeRealm.entries.firstOrNull { it.id == atlas.realm }?.label ?: atlas.realm
             val sub = listOfNotNull(
@@ -1262,6 +1289,14 @@ object GlobalSearchEngine {
             badge = "Vault",
             categoryKey = "learning",
             actionKind = GlobalSearchActionKind.OPEN_FIELDBOOK
+        )
+        out += GlobalSearchSuggestion(
+            id = "sug_vault_inbox",
+            label = "Capture Inbox",
+            subtitle = "${CaptureInboxEngine.counts(state).inbox} unsorted capture(s) waiting for triage",
+            badge = "Inbox",
+            categoryKey = "systems",
+            actionKind = GlobalSearchActionKind.OPEN_VAULT_INBOX
         )
         out += GlobalSearchSuggestion(
             id = "sug_resource_capture",

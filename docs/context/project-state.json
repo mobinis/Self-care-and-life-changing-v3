@@ -2,9 +2,9 @@
   "branch": "main",
   "lastUpdated": "2026-12-26",
   "baseCommit": "9fb173ff47dbe0e996ba172621ee8e6a027326ec",
-  "currentCommit": "a929185 (Phase 2 cleanup + compile fix pending commit/push)",
-  "syncStatus": "PENDING_OWNER_SYNC (working tree contains Phase 2 preview removal, scripts/docs updates, and VaultSectionViews compile fix)",
-  "currentPhase": "Phase 2 preview removal executed; 5-tab shell implemented; CI verification pending",
+  "currentCommit": "65a208b (pushed); Phase 5 Capture Inbox + EL-060 stale-test fixes pending local commit/push",
+  "syncStatus": "PENDING_OWNER_SYNC (working tree contains Phase 5 durable Global Capture Inbox and 2 stale-test contract fixes)",
+  "currentPhase": "Prompt 2 complete (CI compile/static verified); Prompt 5 shared foundations in progress (Global Capture Inbox implemented); Prompts 3/4/6-10 pending",
   "localToolchain": {
     "python": "3.12.3",
     "node": "v24.23.0",
@@ -15,13 +15,12 @@
     "devKvm": "ABSENT"
   },
   "ciBaseline": {
-    "latestObservedRun": "on commit a929185 (Repository Checks PASS; Native APK + QA Lab FAIL on VaultSectionViews style.text1; fixed locally)",
-    "jvmUnitTests": "FAIL (1044 passed, 217 failed; all 217 = missing SDK 35 android-all jar)",
-    "api34Font16Matrix": "FAIL (82 passed, 11 failed)",
-    "api35Font085Matrix": "PASS",
-    "lintDebug": "PASS (0 lint errors) on the run that could execute",
-    "htmlQaLabPublish": "PASS",
-    "htmlQaLabGate": "FAIL (upstream lanes failed by design)"
+    "latestObservedRun": "65a208b (Repository Checks PASS; Native APK JVM 1264/1265; API 31 instrumentation 92/93; 2 stale 5-tab test contracts fixed locally pending CI re-run)",
+    "jvmUnitTests": "FAIL (1 stale Back to Home assertion at ComposeNavigationAndDeepLinkRobolectricTest.kt:129; fixed locally to Back to Learn)",
+    "api31Instrumentation": "FAIL (1 stale Courses & Library Studio expectation in CairnShareAndResourceImportInstrumentationTest; fixed locally to Vault -> Resources)",
+    "kotlinCompile": "PASS (Build App Debug APK + Build Instrumentation Test APK)",
+    "lintDebug": "PASS (0 lint errors)",
+    "htmlQaLabGate": "FAIL (upstream stale test failures by design)"
   },
   "openBlockers": [
     "OPEN-001 browser localStorage recovery from original browser profile is owner-side; preview source deleted per Prompt 2",
@@ -32,11 +31,10 @@
     "F-06 SanctuaryRepository fail-closed corrupt vault UX, F-07 AndroidKeystoreJournalCipher, F-09 Gemini model IDs (OPEN-006)"
   ],
   "nextActions": [
-    "commit and push Phase 2 cleanup + style.text1 compile fix; verify CI green",
-    "fix any remaining 5-tab/Vault/Robolectric compile or test failures on CI",
-    "root-cause API 34 font 1.6 failures (insights sub-tab cycle; Quick Actions capture flow)",
-    "execute Prompt 5 shared foundations (Global Capture durable inbox/triage, honest empty states) and Prompt 3 ownership verification",
+    "commit and push Phase 5 Capture Inbox + EL-060 stale-test fixes; verify CI green",
+    "continue Prompt 5: Today/Plan projection integration, honest empty states / demo seed cleanup, Life Map / assessments, interruption recovery",
+    "execute Prompt 3 ownership verification and Prompt 4 adaptive/density completion",
     "execute Prompt 9 AI/plugin/developer panel cleanup and Prompt 10 final QA"
   ],
-  "notes": "Native Android runtime verification is BLOCKED locally; CI is the verification path. Prompt 2 deleted the React/Vite preview and docs/site after porting 8 categories / 16 playbooks natively (LifeSkillsPlaybookParityTest)."
+  "notes": "Native Android runtime verification is BLOCKED locally; CI is the verification path. DEC-011 owns durable captures in AppState.captureInbox via CaptureInboxEngine; Room stays v5."
 }

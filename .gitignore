@@ -7,7 +7,7 @@ captures/
 *.iml
 local.properties
 native/local.properties
-native/
+native/dist/
 # Artifacts & secrets
 *.apk
 *.aab

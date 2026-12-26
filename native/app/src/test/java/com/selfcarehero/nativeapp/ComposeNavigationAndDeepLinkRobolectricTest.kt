@@ -126,7 +126,13 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
         composeTestRule.waitUntilAtLeastOneExists(hasText("Notes, records & resources"), timeoutMillis = 5_000L)
         composeTestRule.onNodeWithContentDescription("Vault").assertIsSelected()
         composeTestRule.onNodeWithText("Inbox, notes, resources & playbooks").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
+        // Back from a primary tab returns to the actual previous tab (Learn), not always Home.
+        composeTestRule.onNodeWithContentDescription("Back to Learn").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Back to Learn").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Learn").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Vault").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Notes, records & resources"), timeoutMillis = 5_000L)
 
         composeTestRule.onNodeWithContentDescription("You").performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("Money & Venture Pillar"), timeoutMillis = 5_000L)

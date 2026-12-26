@@ -45,7 +45,10 @@
 | `194c131` — `Cairn Visual QA Lab & Emulator CI` | **PASS** | Robolectric SDK 34+35 fix verified on prior baseline |
 | `a929185` — `Repository Checks` | **PASS** | Static checks passed |
 | `a929185` — `Native Android APK` / `Cairn QA Lab` | **FAIL** | Compile error: `VaultSectionViews.kt` used nonexistent `style.text1` (fixed to `style.text`; re-run pending push) |
-| Post-fix commit — all workflows | **NOT RUN YET** | Pending push of compile fix + Phase 2 cleanup |
+| `65a208b` — `Repository Checks` | **PASS** | Static QA + agent skills verification |
+| `65a208b` — `Native Android APK` | **FAIL** | Stale `ComposeNavigationAndDeepLinkRobolectricTest:129` asserted `Back to Home` after Learn→Vault; real back target is Learn (`EL-060`). APK + androidTest compile PASS; JVM 1,264/1,265 PASS |
+| `65a208b` — `Cairn Visual QA Lab & Emulator CI` | **FAIL** | Stale share-intent instrumentation expected Growth `Courses & Library Studio`; 5-tab shell routes to Vault → Resources (`EL-060`). API 31 instrumentation 92/93 PASS; Visual QA Lab PASS |
+| Post-`EL-060` + Phase 5 Capture Inbox changes | **NOT RUN YET** | Pending push; both stale contracts fixed locally, new capture inbox tests added |
 
 ### Blocked / deferred
 
@@ -58,3 +61,20 @@
 | Phase 2 misleading demo seed cleanup | **PARTIAL / DEFERRED** | `SeedDataFactory.createInitialState()` still seeds demo book progress/streak/profile values; changing seed semantics touches user onboarding + many test fixtures and belongs with Phase 5 honest empty states / Phase 3 data ownership |
 | Duplicate AI/plugin/developer panels | **DEFERRED to Prompt 9** | Requires dependency/caller mapping and safe user plugin data export; not deleted blindly here |
 | `docs/site/` + `pages.yml` retirement | **DONE (owner Prompt 2 instruction)** | Removed obsolete showcase/Pages deploy; QA Lab now uploads downloadable artifacts; `OPEN-002` closed by owner-directed Phase 2 execution |
+
+## Phase 5 — Shared Life OS Foundations: Global Capture Inbox (in progress, `2026-12-26`)
+
+### Implemented
+
+- `AppState.captureInbox: List<CaptureRecord>?` backward-compatible optional field (Room stays v5; no schema migration), owned solely by pure `CaptureInboxEngine` (`DEC-011`).
+- `UniversalQuickAddDialog` now defaults to fast `Capture` with optional type labels and "Save to Inbox"; `submitQuickAdd("inbox", ...)` delegates to `submitCapture(...)`.
+- Vault `Inbox` section (`VaultSection.INBOX`, `vaultInboxSection`, `CaptureInboxCard`) provides durable triage: Make Task / Goal / Note (canonical conversions with original-text lineage), Archive, Trash, Restore, Delete forever, plus honest empty states per filter.
+- Global Search indexes non-trashed captures under Notes & Atlas with `OPEN_VAULT_INBOX` routing to the Vault Inbox section; Journal lock isolation remains unchanged.
+- New tests: `CaptureInboxEngineTest.kt` (7 tests), one Robolectric VM persistence/conversion test in `SanctuaryViewModelCoreAndPersistenceTest.kt`; fixed two stale 5-tab test contracts (`EL-060`).
+
+### Local vs CI Truth
+
+| Check | Result | Evidence |
+|---|---|---|
+| Kotlin syntax / static quality / test inventory / agent guardrails / skills | **PASS** | 394 Kotlin files, 0 traps; 248 main / 131 unit / 15 androidTest, 0 violations; 1,273 `@Test` unit + 93 instrumentation; 0 blocking guardrails |
+| `:app:compileDebugKotlin`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, emulator suites | **NOT RUN locally — BLOCKED** | No JDK 17 / Android SDK 36 / adb / KVM; CI re-run pending push of these changes |

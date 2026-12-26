@@ -28,7 +28,7 @@ Cairn Root Shell (Post-Hydration & Post-PIN Gate)
 │      └── Legacy Growth Owners: `recall` · `library` · `exploration`
 │            (Web also routes `domains` here — see UX-002)
 ├── 4. Vault (`vault`)                  — Private journal summary, notes, life records, mind map & saved resources
-│      ├── Sections (`VaultSection`): Overview · Journal · Notes · Records · Mind Map · Resources
+│      ├── Sections (`VaultSection`): Overview · Inbox · Journal · Notes · Playbooks · Records · Mind Map · Resources
 │      ├── Child: Reflect & Journal (`reflect`) [Native route; Web redirects `reflect` -> `vault?section=journal`]
 │      ├── Full-Screen Overlay (Native): Fieldbook (`fieldbookOpen`)
 │      └── Legacy Growth Owners: `things_learned` · `mindmap` · `life_atlas` (Native only — see UX-002)

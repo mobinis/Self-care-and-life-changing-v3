@@ -40,6 +40,8 @@ import com.selfcarehero.nativeapp.domain.BackupSnapshot
 import com.selfcarehero.nativeapp.domain.BackupValidationResult
 import com.selfcarehero.nativeapp.domain.BreathSessionEngine
 import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
+import com.selfcarehero.nativeapp.domain.CaptureInboxEngine
+import com.selfcarehero.nativeapp.domain.CaptureInboxMutation
 import com.selfcarehero.nativeapp.domain.CloudAiHubSessionState
 import com.selfcarehero.nativeapp.domain.CloudProvidersCatalog
 import com.selfcarehero.nativeapp.domain.CommitImportResult
@@ -405,6 +407,9 @@ class SanctuaryViewModel(
 
     private val _showQuickAdd = MutableStateFlow(false)
     val showQuickAdd: StateFlow<Boolean> = _showQuickAdd.asStateFlow()
+
+    private val _vaultSectionRequest = MutableStateFlow<String?>(null)
+    val vaultSectionRequest: StateFlow<String?> = _vaultSectionRequest.asStateFlow()
 
     private val _showGlobalSearch = MutableStateFlow(savedStateHandle.get<Boolean>("showGlobalSearch") ?: false)
     val showGlobalSearch: StateFlow<Boolean> = _showGlobalSearch.asStateFlow()
@@ -1040,6 +1045,8 @@ class SanctuaryViewModel(
 
     fun setActionSheetOpen(open: Boolean) { _showActionSheet.value = open }
     fun setQuickAddOpen(open: Boolean) { _showQuickAdd.value = open }
+    fun requestVaultSection(sectionId: String) { _vaultSectionRequest.value = sectionId }
+    fun consumeVaultSectionRequest() { _vaultSectionRequest.value = null }
     fun openGlobalSearch() {
         _showGlobalSearch.value = true
         savedStateHandle["showGlobalSearch"] = true
@@ -3369,7 +3376,7 @@ class SanctuaryViewModel(
 
     // === UNIVERSAL QUICK ADD ===
     fun submitQuickAdd(
-        kind: String, // 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'learning' | 'journal' | 'experience' | 'reminder' | 'exploration'
+        kind: String, // 'inbox' | 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'learning' | 'journal' | 'experience' | 'reminder' | 'exploration'
         title: String,
         categoryOrPillar: String,
         durationMinutes: Int,
@@ -3377,6 +3384,10 @@ class SanctuaryViewModel(
         dateStr: String
     ) {
         if (title.isBlank()) return
+        if (kind == "inbox") {
+            submitCapture(title, categoryOrPillar.ifBlank { CaptureInboxEngine.KIND_UNSORTED })
+            return
+        }
         val cleanTitle = title.trim()
         val now = System.currentTimeMillis()
         val toastLabel = when (kind) {
@@ -3496,6 +3507,97 @@ class SanctuaryViewModel(
                         routineTime = "anytime"
                     )
                     s.copy(nodes = s.nodes + node)
+                }
+            }
+        }
+    }
+
+    // === GLOBAL CAPTURE INBOX (durable, local-first, canonical conversions) ===
+
+    fun submitCapture(
+        text: String,
+        kindHint: String = CaptureInboxEngine.KIND_UNSORTED
+    ) {
+        runCaptureMutation { state, now ->
+            CaptureInboxEngine.addCapture(
+                state = state,
+                text = text,
+                kindHint = kindHint,
+                sourceSurface = "quick_add",
+                nowMs = now
+            )
+        }
+    }
+
+    fun reclassifyCapture(captureId: String, kindHint: String) {
+        runCaptureMutation { state, now ->
+            CaptureInboxEngine.reclassify(state = state, captureId = captureId, kindHint = kindHint, nowMs = now)
+        }
+    }
+
+    fun convertCaptureToTask(captureId: String) {
+        val today = DateTimeUtils.todayStr()
+        runCaptureMutation { state, now ->
+            CaptureInboxEngine.convertToTask(state = state, captureId = captureId, dateStr = today, nowMs = now)
+        }
+    }
+
+    fun convertCaptureToGoal(captureId: String) {
+        runCaptureMutation { state, now ->
+            CaptureInboxEngine.convertToGoal(state = state, captureId = captureId, nowMs = now)
+        }
+    }
+
+    fun convertCaptureToNote(captureId: String) {
+        val today = DateTimeUtils.todayStr()
+        runCaptureMutation { state, now ->
+            CaptureInboxEngine.convertToNote(state = state, captureId = captureId, dateStr = today, nowMs = now)
+        }
+    }
+
+    fun archiveCapture(captureId: String) {
+        runCaptureMutation { state, now ->
+            CaptureInboxEngine.archive(state = state, captureId = captureId, nowMs = now)
+        }
+    }
+
+    fun trashCapture(captureId: String) {
+        runCaptureMutation { state, now ->
+            CaptureInboxEngine.trash(state = state, captureId = captureId, nowMs = now)
+        }
+    }
+
+    fun restoreCapture(captureId: String) {
+        runCaptureMutation { state, now ->
+            CaptureInboxEngine.restore(state = state, captureId = captureId, nowMs = now)
+        }
+    }
+
+    fun deleteCapturePermanently(captureId: String) {
+        // Runs against the latest committed state inside updateStateLocked so a stale UI copy can
+        // never remove a capture that was converted after the screen rendered.
+        runCaptureMutation { state, _ ->
+            CaptureInboxEngine.deletePermanently(state = state, captureId = captureId)
+        }
+    }
+
+    private fun runCaptureMutation(
+        mutation: (AppState, Long) -> CaptureInboxMutation
+    ) {
+        val now = System.currentTimeMillis()
+        viewModelScope.launch(Dispatchers.IO) {
+            var result: CaptureInboxMutation? = null
+            val committed = updateStateLocked { state ->
+                val outcome = mutation(state, now)
+                result = outcome
+                outcome.nextState?.takeIf { it != state }
+            }
+            val outcome = result
+            if (outcome != null) {
+                if (committed != null && committed.first != committed.second) {
+                    showToast(outcome.message)
+                } else if (outcome.nextState == null) {
+                    showToast(outcome.message)
                 }
             }
         }
