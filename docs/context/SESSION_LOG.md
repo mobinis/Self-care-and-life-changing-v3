@@ -44,3 +44,8 @@
 - **Tests added:** `CaptureInboxEngineTest.kt` (7 pure-JVM tests) + `SanctuaryViewModelCoreAndPersistenceTest.globalCaptureInboxPersistsAcrossRestartAndConversionWritesCanonicalTask` (Robolectric Room persistence + trash/restore).
 - **Local evidence:** `check_kotlin_syntax.py` (394 files, 0 traps), `check_static_quality.py` (248 main / 131 unit / 15 androidTest, 0 violations), `validate-test-inventory.py` (131 unit / 1,273 `@Test`; 15 androidTest / 93 `@Test`), `agent_guardrails.py --strict`, `verify_agent_skills.py` all PASS.
 - **Honest status:** PARTIALLY VERIFIED — native Gradle/Robolectric/Lint/emulator verification BLOCKED locally (no JDK 17 / Android SDK 36 / adb / KVM); CI re-run pending push of this work. Protected invariants untouched.
+
+## 2026-12-26 — Honest first-run seed (EL-062) + commit 8106c55 review
+
+- `SeedDataFactory.createInitialState()` no longer seeds a fake journal entry, fake daily-three streak (cur=4/best=7), or coins=25; first-run state is honest (`jr = emptyList()`, `DailyThreeStreakInfo()` zeroed, `coins = 0`). Added `SeedDataHonestyTest`.
+- Reviewed `8106c55` (Today inline Quick Capture → Inbox mode): contract preserved for existing Practice/Task/Horizon modes; static checks re-run and PASS (395 Kotlin files, 0 traps; 0 static violations; 1,275 unit `@Test`; 93 instrumentation `@Test`).

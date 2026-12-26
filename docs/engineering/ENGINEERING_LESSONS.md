@@ -1176,3 +1176,11 @@ When a new meaningful defect is discovered and fixed, append an entry containing
   7. **Regression Prevention:** Avoid same-scope `val` redeclaration after destructuring; run `./gradlew :app:compileDebugKotlin` via CI before merging structural changes, and inspect compiler diagnostics instead of trusting syntax-only checks.
   8. **Related:** `6bd27ca`, `CaptureInboxEngine.kt`, `runCaptureMutation` toast fix in same commit.
 - **Reusable Prevention Rule:** When transforming a destructured tuple, name raw inputs distinctly (`rawTask`) before creating derived immutable copies; syntax-only checkers do not catch Kotlin duplicate declarations.
+
+---
+
+### EL-062 — Honest First-Run Seed State (Demo Progress Removed) (`2026-12-26`)
+
+- **Identifiers & Date:** EL-062; `2026-12-26`.
+- **11-Point Root-Cause Analysis:** (1) Observed vs expected: `SeedDataFactory.createInitialState()` seeded a fake journal entry ("Had a strong start..."), a fake daily-three streak (cur=4, best=7), and coins=25, so fresh installs appeared with progress/currency. (2) Root cause: seed factory hard-coded demo values. (3) Impact: misleading "empty state" for first launch and wrong counts in tests that assert honest initial state. (4) Correct fix: `jr = emptyList()`, `dailyThreeStreak = DailyThreeStreakInfo()`, `coins = 0` in `createInitialState`; removed now-unused `yesterday`. (5) Verification: new `SeedDataHonestyTest` asserts empty journal, zeroed streak, zero coins; local syntax/static/inventory checks PASS. (6) Consequence if unfixed: first-run screens show phantom progress.
+- **Regression prevention:** any "initial state" fixture must not encode invented user progress; assert honesty in `SeedDataHonestyTest`.

@@ -6,7 +6,7 @@
 - **Branch:** `main`
 - **Latest Pushed Commit:** `fd11150` (Global Capture Inbox + stale 5-tab test fixes + visual-QA geometry mismatch guard + Today inline capture default)
 - **Current Working Tree:** clean after `fd11150` push; CI re-run pending for latest pushed commits.
-- **Current Phase:** **Blueprint Prompt 2 complete (CI verified compile/static); Prompt 5 shared foundations in progress (durable Global Capture Inbox implemented); Prompt 3/4/6–10 partially complete or pending.**
+- **Current Phase:** **Blueprint Prompt 2 complete (CI verified compile/static); Prompt 5 shared foundations in progress (durable Global Capture Inbox implemented + honest first-run seed); Prompt 3/4/6–10 partially complete or pending.**
 - **Sync Status:** Local changes unpushed; CI verification pending push.
 - **Local Toolchain Reality:** Python `3.12.3`, Node `v24.23.0` present. **JDK 17, Android SDK 36, `adb`, `android` CLI, `/dev/kvm` ABSENT locally.** Native Gradle/Robolectric/Lint/emulator verification runs only on GitHub Actions CI.
 

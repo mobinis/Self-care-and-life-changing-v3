@@ -1032,7 +1032,6 @@ object SeedDataFactory {
 
     fun createInitialState(clock: Clock = Clock.systemDefaultZone()): AppState {
         val today = DateTimeUtils.todayStr(clock)
-        val yesterday = DateTimeUtils.daysAgoStr(1, clock)
         val now = clock.millis()
         val tbSeed = TimeBlockingEngine.createInitialSeedState(clock)
 
@@ -1040,19 +1039,12 @@ object SeedDataFactory {
             v = BackupEngine.STORAGE_VERSION,
             nodes = initialNodes(),
             ev = emptyList(),
-            jr = listOf(
-                JournalEntry(
-                    id = "jr_seed_1",
-                    d = yesterday,
-                    m = 3,
-                    t = "Had a strong start today. Completed the morning mobility routine and stayed hydrated.",
-                    g = listOf("#calm", "#focus", "#hydration")
-                )
-            ),
+            // Honest first-run state: no seeded journal entries, streak, or currency.
+            jr = emptyList(),
             rm = initialAlerts(),
-            dailyThreeStreak = DailyThreeStreakInfo(cur = 4, best = 7, lastCompletedDate = yesterday),
+            dailyThreeStreak = DailyThreeStreakInfo(),
             lastVisitDate = today,
-            coins = 25,
+            coins = 0,
             circadianConfig = CircadianConfig(),
             videoResources = initialVideos(),
             bookResources = initialBooks(),
