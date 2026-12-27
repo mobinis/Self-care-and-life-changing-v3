@@ -9,8 +9,8 @@ import com.selfcarehero.nativeapp.domain.AiGatewayTransportRequest
 import com.selfcarehero.nativeapp.domain.AiGatewayTransportResult
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.JournalEntry
-import com.selfcarehero.nativeapp.testutil.LocalLoopbackHttpServer
-import com.selfcarehero.nativeapp.testutil.ScriptedHttpResponse
+import com.selfcarehero.nativeapp.testutil.android.LocalLoopbackHttpServer
+import com.selfcarehero.nativeapp.testutil.android.ScriptedHttpResponse
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
