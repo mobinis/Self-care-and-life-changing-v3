@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -10,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
 // Domain status chip with color-coded confidence
 @Composable
@@ -18,19 +20,22 @@ fun DomainChip(
     confidence: Int,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalSanctuaryStyle.current
     // Color based on confidence level
     val confidenceColor = when (confidence) {
-        in 80..100 -> MaterialTheme.colorScheme.success
-        in 50..79 -> MaterialTheme.colorScheme.primary
-        in 0..49 -> MaterialTheme.colorScheme.warning
-        else -> MaterialTheme.colorScheme.onSurface
+        in 80..100 -> style.ok
+        in 50..79 -> style.ember
+        in 0..49 -> style.warn
+        else -> style.text2
     }
     
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
-        color = confidenceColor.copy(alpha = 0.15f),
-        border = BorderStroke(1.dp, confidenceColor.copy(alpha = 0.3f))
+        shape = RoundedCornerShape(style.controlCorner),
+        color = confidenceColor.copy(alpha = 0.14f),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, confidenceColor.copy(alpha = 0.35f))
     ) {
         Text(
             text = domain,
@@ -38,7 +43,9 @@ fun DomainChip(
             color = confidenceColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            modifier = Modifier
+                .heightIn(min = 32.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
         )
     }
 }

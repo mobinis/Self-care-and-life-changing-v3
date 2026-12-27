@@ -343,31 +343,31 @@ fun TodayScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.semantics { heading() }
                         )
-                        // Domain status overview - quick life map
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                            content = {
-                                val domainStatuses = listOf(
-                                    "Psychology" to appState.psychDomainConfidence,
-                                    "Communication" to appState.commDomainConfidence,
-                                    "English" to appState.englishDomainConfidence,
-                                    "Fitness" to appState.fitnessDomainConfidence,
-                                    "Appearance" to appState.appearanceDomainConfidence,
-                                    "Creativity" to appState.creativityDomainConfidence,
-                                    "Safety" to appState.safetyDomainConfidence,
-                                    "Identity" to appState.identityDomainConfidence,
-                                    "Money" to appState.moneyDomainConfidence,
-                                    "Learning" to appState.learningDomainConfidence,
-                                    "Career" to appState.careerDomainConfidence,
-                                    "Relationships" to appState.relationshipsDomainConfidence
-                                )
-                                domainStatuses.forEach { (domainName, confidence) ->
-                                    DomainChip(domain = domainName, confidence = confidence)
-                                }
-                            }
-                        )
+    var scrollState by remember { mutableScrollState(0) }
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(scrollState),
+            content = {
+                val domainStatuses = listOf(
+                    "Psychology" to appState.psychDomainConfidence,
+                    "Communication" to appState.commDomainConfidence,
+                    "English" to appState.englishDomainConfidence,
+                    "Fitness" to appState.fitnessDomainConfidence,
+                    "Appearance" to appState.appearanceDomainConfidence,
+                    "Creativity" to appState.creativityDomainConfidence,
+                    "Safety" to appState.safetyDomainConfidence,
+                    "Identity" to appState.identityDomainConfidence,
+                    "Money" to appState.moneyDomainConfidence,
+                    "Learning" to appState.learningDomainConfidence,
+                    "Career" to appState.careerDomainConfidence,
+                    "Relationships" to appState.relationshipsDomainConfidence
+                )
+                items(domainStatuses) { (domainName, confidence), index ->
+                    DomainChip(domain = domainName, confidence = confidence)
+                }
+            }
+        )
                         Text(
                             text = "${appState.dailyThreeStreak.cur}d streak · Lv.${progression.level} · $openAgendaCount open",
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
