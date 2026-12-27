@@ -1192,11 +1192,13 @@ class CairnDomainQaSuiteTest {
 
     /** CAIRN-DOM-106 */
     @Test
-    fun cairnDom106_cloudAiCatalogDefaultsToFreeTierAndIncludesHelium() {
-        val catalog = com.selfcarehero.nativeapp.domain.CloudAiHubEngine.defaultCatalog()
-        val gemini = catalog.providers.firstOrNull { it.id == "google_gemini" }
+    fun cairnDom106_aiGatewayDefaultsToOptInAndProductionGeminiModels() {
+        val catalog = com.selfcarehero.nativeapp.domain.AiGatewayEngine
+        val gemini = catalog.PROVIDERS.firstOrNull { it.id == "google_gemini" }
         assertNotNull(gemini)
         val ids = gemini!!.models.map { it.id }.toSet()
+        assertFalse(catalog.defaultConfig().enabled)
+        assertTrue(catalog.TASKS.size >= 10)
         assertTrue(ids.contains("gemini-2.5-flash"))
         assertTrue(ids.contains("gemini-2.5-flash-lite"))
         assertTrue(ids.contains("gemini-2.0-flash"))

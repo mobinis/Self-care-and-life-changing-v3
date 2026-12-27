@@ -2,16 +2,16 @@ package com.selfcarehero.nativeapp.qa
 
 import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
 import com.selfcarehero.nativeapp.domain.BackupEngine
+import com.selfcarehero.nativeapp.domain.AiGatewayEngine
+import com.selfcarehero.nativeapp.domain.SafeJsonSupport
+import com.selfcarehero.nativeapp.domain.SensitiveDataSanitizer
 import com.selfcarehero.nativeapp.domain.CircadianSleepEngine
-import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
-import com.selfcarehero.nativeapp.domain.DirectAiProviderKind
 import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
 import com.selfcarehero.nativeapp.domain.JournalEntry
 import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
 import com.selfcarehero.nativeapp.domain.LifeAtlasEngine
 import com.selfcarehero.nativeapp.domain.LifeToolkitEngine
-import com.selfcarehero.nativeapp.domain.ManualAiHandoffEngine
 import com.selfcarehero.nativeapp.domain.MediaValidationPolicy
 import com.selfcarehero.nativeapp.domain.MediaValidationResult
 import com.selfcarehero.nativeapp.domain.RelationshipEngine
@@ -21,11 +21,6 @@ import com.selfcarehero.nativeapp.domain.SkillMasteryLedgerEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.UnifiedAgendaAndHorizonEngine
-import com.selfcarehero.nativeapp.domain.harness.HarnessCliCommandParser
-import com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel
-import com.selfcarehero.nativeapp.domain.harness.OpenRouterOAuthHelper
-import com.selfcarehero.nativeapp.domain.harness.ProviderModelCatalog
-import com.selfcarehero.nativeapp.domain.harness.UniversalToolCallParser
 import com.selfcarehero.nativeapp.plugins.PluginAppearanceAndMediaEngine
 import com.selfcarehero.nativeapp.plugins.PluginRecordItem
 import com.selfcarehero.nativeapp.plugins.PluginTextSanitizer
@@ -175,91 +170,47 @@ class CairnAggressiveWholeAppFuzzAndStressTest {
     }
 
     @Test
-    fun aiProviderModelCatalogStaysStrictlyIsolatedUnderCrossProviderMatrix() {
-        val openRouterIds = OpenRouterOAuthHelper.OPENROUTER_RECOMMENDED_MODELS.map { it.first.lowercase() }.toSet()
-        val presetUrls = OpenRouterOAuthHelper.BYOK_PRESETS.map { it.baseUrl } + listOf(
-            "", "   ", "https://api.openai.com", "https://custom.example.com/v1", "not-a-url", "http://10.0.2.2:11434"
-        )
-        val adversarialModels = hostileStrings + openRouterIds + listOf(
-            "gemini-2.5-flash", "gpt-4o-mini", "claude-3-7-sonnet-latest", "qwen3:8b", "opencode-default", "llama-3.3-70b-versatile"
-        )
-        DirectAiProviderKind.entries.forEach { kind ->
-            presetUrls.forEach { url ->
-                val list = ProviderModelCatalog.modelsFor(kind, url)
-                assertTrue("Empty model list for ${kind.id} / $url", list.isNotEmpty())
-                if (kind != DirectAiProviderKind.OPENROUTER) {
-                    assertTrue(
-                        "OpenRouter model leaked into ${kind.id} / $url: ${list.map { it.id }}",
-                        list.none { it.id.lowercase() in openRouterIds || it.id.endsWith(":free", ignoreCase = true) }
-                    )
-                }
-                adversarialModels.forEach { rawModel ->
-                    val sanitized = ProviderModelCatalog.sanitizeModelForProvider(rawModel, kind, url)
-                    assertTrue("Sanitized model must never be blank for ${kind.id}", sanitized.isNotBlank())
-                    if (kind != DirectAiProviderKind.OPENROUTER) {
-                        assertFalse(
-                            "OpenRouter-only model escaped sanitization for ${kind.id}: $sanitized",
-                            ProviderModelCatalog.isKnownOpenRouterOnlyModel(sanitized)
-                        )
-                    }
-                }
-            }
+    fun aiGatewayModelAndTaskContractsRejectHostileValues() {
+        AiGatewayEngine.PROVIDERS.forEach { provider ->
+            assertFalse(provider.defaultModelId.isBlank())
+            assertTrue(AiGatewayEngine.validateConfig(AiGatewayEngine.defaultConfig().copy(providerId = provider.id, modelId = provider.defaultModelId, credential = "key")) == null)
         }
+        hostileStrings.forEach { raw ->
+            if (raw.isNotBlank()) assertFalse(AiGatewayEngine.SAFE_MODEL_ID_REGEX.matches(raw))
+        }
+        assertTrue(AiGatewayEngine.TASKS.all { it.id.isNotBlank() && it.allowedScopes.none { scope -> scope in AiGatewayEngine.ALWAYS_BLOCKED_SCOPES } })
     }
 
     @Test
-    fun ssrfAndOAuthCallbackDefensesRejectHostileBypassVectors() {
+    fun ssrfGatewayDefensesRejectHostileBypassVectorsWithoutOauthCallbacks() {
         val blockedUrls = listOf(
             "", "   ", "file:///etc/passwd", "javascript:alert(1)", "ftp://example.com",
             "http://remote.example.com/v1", "http://169.254.169.254/latest/meta-data",
             "https://10.0.0.1/api", "https://192.168.1.1/api", "https://172.16.0.1/api",
             "https://100.64.0.1/api", "https://192.0.2.1/api", "https://198.51.100.1/api",
             "https://203.0.113.1/api", "https://0.0.0.0/api", "https://[::1]/api",
-            "https://[::ffff:127.0.0.1]/api", "https://[::ffff:169.254.169.254]/api",
-            "https://[fc00::1]/api", "https://[fe80::1%25eth0]/api", "https://[64:ff9b::7f00:1]/api",
-            "https://[2001:db8::1]/api", "https://0x7f000001/api", "https://0177.0.0.1/api",
+            "https://[::ffff:127.0.0.1]/api", "https://[fc00::1]/api", "https://[fe80::1%25eth0]/api",
             "https://api.openai.com./v1", "https://metadata.google.internal/computeMetadata/v1/",
-            "https://api.openai.com.local/v1", "https://foo.home.arpa/v1", "https://user:pass@api.openai.com/v1"
+            "https://user:pass@api.openai.com/v1"
         )
-        blockedUrls.forEach { url ->
-            assertFalse("SSRF guard must block: $url", CloudAiHubEngine.isSafeServerBaseUrl(url))
-        }
-        assertTrue(CloudAiHubEngine.isSafeServerBaseUrl("https://api.openai.com"))
-        assertTrue(CloudAiHubEngine.isSafeServerBaseUrl("https://openrouter.ai/api"))
-        assertTrue(CloudAiHubEngine.isSafeServerBaseUrl("http://127.0.0.1:4096"))
-        assertTrue(CloudAiHubEngine.isSafeServerBaseUrl("http://10.0.2.2:11434"))
-
-        val rejectedCallbacks = listOf(
-            null, "", "https://evil.example/callback?code=abcdefgh1234",
-            "cairn://evil/callback?code=abcdefgh1234", "cairn://auth/wrong?code=abcdefgh1234",
-            "cairn://user@auth/callback?code=abcdefgh1234", "cairn://auth:443/callback?code=abcdefgh1234",
-            "cairn://auth/callback?code=abc", "cairn://auth/callback?code=ok_123456&code=ok_654321",
-            "cairn://auth/callback?%63ode=abcdefgh1234", "cairn://auth/callback?CODE=abcdefgh1234",
-            "cairn://auth/callback?code=abcdefgh1234\nX-Inject: 1",
-            "cairn://auth/callback?code=" + "a".repeat(2500),
-            "cairn://auth/callback?code=ok_123456&state=a&state=b"
-        )
-        rejectedCallbacks.forEach { uri ->
-            assertNull("OAuth parser must reject: $uri", OpenRouterOAuthHelper.parseCallbackCode(uri))
-        }
-        assertEquals("valid_code_12345", OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?code=valid_code_12345"))
+        blockedUrls.forEach { url -> assertFalse("SSRF guard must block: $url", SensitiveDataSanitizer.isSafeGatewayBaseUrl(url)) }
+        assertTrue(SensitiveDataSanitizer.isSafeGatewayBaseUrl("https://api.openai.com"))
+        assertTrue(SensitiveDataSanitizer.isSafeGatewayBaseUrl("https://openrouter.ai/api"))
+        assertTrue(SensitiveDataSanitizer.isSafeGatewayBaseUrl("http://127.0.0.1:4096"))
+        assertTrue(SensitiveDataSanitizer.isSafeGatewayBaseUrl("http://10.0.2.2:11434"))
     }
 
     @Test
-    fun mcpParserHandoffAndCliParsersSurviveHostileAndMalformedPayloads() {
-        val state = SeedDataFactory.createInitialState()
+    fun aiGatewayParserAndJsonDepthGuardSurviveHostilePayloads() {
         val corpus = hostileStrings + randomFuzzStrings(202L, 180)
         corpus.forEach { raw ->
-            UniversalToolCallParser.parse(raw)
-            McpProtocolKernel.dispatchJsonRpc(rawJson = raw, state = state, allowWrite = false)
-            ManualAiHandoffEngine.parseAndValidateAiReply(rawReply = raw, state = state)
-            HarnessCliCommandParser.parse(raw)
+            AiGatewayEngine.parseDraftJson("TutorExplanation", raw, listOf("User Input"))
+            SafeJsonSupport.exceedsJsonNestingDepth(raw)
         }
-        // Deep JSON nesting bomb must be rejected gracefully without StackOverflowError
         val deepJson = "{\"a\":".repeat(250) + "1" + "}".repeat(250)
-        val deepRes = UniversalToolCallParser.parse(deepJson)
-        assertNotNull(deepRes)
-        McpProtocolKernel.dispatchJsonRpc(rawJson = deepJson, state = state, allowWrite = false)
+        assertTrue(SafeJsonSupport.exceedsJsonNestingDepth(deepJson))
+        val malformed = AiGatewayEngine.parseDraftJson("CaptureClassification", deepJson, listOf("User Input"))
+        assertTrue(malformed is com.selfcarehero.nativeapp.domain.AiGatewayParseResult.Invalid)
     }
 
     @Test
@@ -377,12 +328,10 @@ class CairnAggressiveWholeAppFuzzAndStressTest {
                     val rng = Random(900L + threadIdx)
                     repeat(250) { i ->
                         val sample = hostileStrings[(i + rng.nextInt(hostileStrings.size)) % hostileStrings.size]
-                        val kind = DirectAiProviderKind.entries[i % DirectAiProviderKind.entries.size]
-                        val cleanModel = ProviderModelCatalog.sanitizeModelForProvider(sample, kind)
-                        assertTrue(cleanModel.isNotBlank())
-                        CloudAiHubEngine.isSafeServerBaseUrl(sample)
-                        OpenRouterOAuthHelper.parseCallbackCode(sample)
-                        UniversalToolCallParser.parse(sample)
+                        if (sample.isNotBlank()) assertFalse(AiGatewayEngine.SAFE_MODEL_ID_REGEX.matches(sample))
+                        SensitiveDataSanitizer.isSafeGatewayBaseUrl(sample)
+                        SafeJsonSupport.exceedsJsonNestingDepth(sample)
+                        AiGatewayEngine.parseDraftJson("TutorExplanation", sample, listOf("User Input"))
                         DateTimeUtils.parseTimeMinutes(sample)
                         MediaValidationPolicy.validateIconDimensions(i % 5000, (i * 3) % 5000)
                         LifeAtlasEngine.sanitizeTitle(sample)

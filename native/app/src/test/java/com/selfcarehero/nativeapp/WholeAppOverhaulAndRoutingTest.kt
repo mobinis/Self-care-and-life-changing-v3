@@ -78,13 +78,13 @@ class WholeAppOverhaulAndRoutingTest {
     }
 
     @Test
-    fun factoryResetClearsAllThreeCompanionKeysIncludingCloudAiHub() {
+    fun factoryResetClearsJournalVideoAndOptionalGatewayConfigKeys() {
         assertTrue(CompanionStorageContract.ALL_COMPANION_KEYS.contains(CompanionStorageContract.KEY_JOURNAL_HUB))
         assertTrue(CompanionStorageContract.ALL_COMPANION_KEYS.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS))
-        assertTrue(CompanionStorageContract.ALL_COMPANION_KEYS.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB))
+        assertTrue(CompanionStorageContract.ALL_COMPANION_KEYS.contains(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG))
 
         val vm = readMainSource("ui/SanctuaryViewModel.kt")
-        assertTrue(vm.contains("KEY_CLOUD_AI_HUB"))
+        assertTrue(vm.contains("KEY_AI_GATEWAY_CONFIG"))
         assertTrue(vm.contains("fun completeBreathPacerSession("))
         assertTrue(vm.contains("fun toggleQuickAlertActive("))
     }
@@ -104,15 +104,15 @@ class WholeAppOverhaulAndRoutingTest {
         assertFalse("Duplicate domain/CopilotRoutingAndBreathEngine.kt must stay deleted", duplicateDomainFile.exists())
 
         val vm = readMainSource("ui/SanctuaryViewModel.kt")
-        val harnessVm = readMainSource("ui/SanctuaryViewModelAgentHarness.kt")
+        val gatewayVm = readMainSource("ui/SanctuaryViewModelAiGateway.kt")
         assertTrue(vm.contains("repository.loadEncryptedCompanionStoreChecked("))
-        assertTrue(harnessVm.contains("repository.loadEncryptedCompanionStoreChecked("))
+        assertTrue(gatewayVm.contains("requestAiGatewayAssistance("))
         assertTrue(vm.contains("repository.saveEncryptedCompanionStore("))
         assertTrue(vm.contains("repository.deleteCompanionStore("))
 
-        val cloudEngine = readMainSource("domain/CloudAiHubEngine.kt")
-        assertTrue(cloudEngine.contains("instanceFollowRedirects = false"))
-        assertFalse(cloudEngine.contains("DEF-NAT-001"))
+        val gatewayTransport = readMainSource("domain/AiGatewayTransport.kt")
+        assertTrue(gatewayTransport.contains("instanceFollowRedirects = false"))
+        assertTrue(gatewayTransport.contains("MAX_RESPONSE_BYTES"))
 
         val insights = readMainSource("ui/screens/InsightsScreen.kt")
         assertTrue(insights.contains("appState.lockReviews == true"))
@@ -170,7 +170,7 @@ class WholeAppOverhaulAndRoutingTest {
     }
 
     @Test
-    fun companionBridgeUnifiesAllThreeStoresIntoJsonAndScbBackupsWithoutRoomSchemaBump() {
+    fun companionBridgeUnifiesJournalAndVideoStoresWhileGatewayConfigStaysOutOfBackups() {
         val journalMeta = com.selfcarehero.nativeapp.domain.JournalHubMetadata(
             entryId = "jr_1",
             title = "Evening Anchor",
@@ -191,18 +191,11 @@ class WholeAppOverhaulAndRoutingTest {
                 completed = false
             )
         )
-        val cloudSession = com.selfcarehero.nativeapp.domain.CloudAiHubSessionState(
-            gatewayBaseUrl = "https://gateway.example.org",
-            selectedProviderId = "openai",
-            selectedModelId = "gpt-4o"
-        )
-
         val baseState = com.selfcarehero.nativeapp.domain.SeedDataFactory.createInitialState()
         val unified = com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge.attachCompanionStores(
             state = baseState,
             journalStore = journalStore,
-            videoProgressMap = videoMap,
-            cloudAiSession = cloudSession
+            videoProgressMap = videoMap
         )
 
         val exportPayload = com.selfcarehero.nativeapp.domain.BackupEngine.createExportPayload(unified, variantId = "native")
@@ -217,7 +210,7 @@ class WholeAppOverhaulAndRoutingTest {
         )
         assertEquals(journalStore, restoredFromJson.journalStore)
         assertEquals(videoMap, restoredFromJson.videoProgressMap)
-        assertEquals(cloudSession, restoredFromJson.cloudAiSession)
+        assertFalse(jsonText.contains(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG))
 
         val archiveBytes = com.selfcarehero.nativeapp.domain.EncryptedBackupCodec.encryptBackupArchive(
             state = unified,
@@ -234,6 +227,6 @@ class WholeAppOverhaulAndRoutingTest {
         )
         assertEquals(journalStore, restoredFromScb.journalStore)
         assertEquals(videoMap, restoredFromScb.videoProgressMap)
-        assertEquals(cloudSession, restoredFromScb.cloudAiSession)
+        assertTrue(scbValidation.valid)
     }
 }

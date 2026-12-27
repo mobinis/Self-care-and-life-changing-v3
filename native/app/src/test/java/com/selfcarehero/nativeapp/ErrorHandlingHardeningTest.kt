@@ -19,9 +19,6 @@ import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
 import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
 import com.selfcarehero.nativeapp.testutil.MainDispatcherRule
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
-import com.selfcarehero.nativeapp.ui.updateAgentVault
-import com.selfcarehero.nativeapp.ui.updateCloudDraftPrompt
-import com.selfcarehero.nativeapp.ui.updateManualAiGoalDraft
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -107,7 +104,7 @@ class ErrorHandlingHardeningTest {
         }
 
         val corruptPayload = "{corrupt_decrypted_json_that_must_not_be_overwritten"
-        val allStoreKeys = CompanionStorageContract.ALL_COMPANION_KEYS + "cairn_ai_agent_vault_json"
+        val allStoreKeys = CompanionStorageContract.ALL_COMPANION_KEYS
         runBlocking {
             allStoreKeys.forEach { key ->
                 seedVm.repository.saveEncryptedCompanionStore(key, corruptPayload)
@@ -123,7 +120,7 @@ class ErrorHandlingHardeningTest {
         val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         AsyncTestAwait.awaitCondition(
             timeoutMs = 20_000L,
-            description = "all 5 unreadable companion stores blocked on startup"
+            description = "all encrypted companion stores blocked on startup"
         ) {
             !vm.isStateLoading.value &&
                 allStoreKeys.all { it in vm.companionStoreDecryptBlockedKeys }
@@ -134,13 +131,10 @@ class ErrorHandlingHardeningTest {
         vm.persistVideoProgressMap(
             mapOf("vid_x" to VideoPlaybackProgress(videoId = "vid_x", watchedSeconds = 50, durationSeconds = 100))
         )
-        vm.updateCloudDraftPrompt("Attempted overwrite prompt")
-        vm.updateManualAiGoalDraft("Attempted manual overwrite")
-        vm.updateAgentVault { it.copy(selectedModelId = "attempted-overwrite-model") }
+        vm.updateAiGatewayConfig { it.copy(modelId = "attempted-overwrite-model") }
 
         AsyncTestAwait.awaitCondition(description = "blocked protection toast/banner remain active") {
-            vm.agentErrorBanner.value != null &&
-                vm.toastMessage.value?.contains("protected", ignoreCase = true) == true
+            vm.toastMessage.value?.contains("protected", ignoreCase = true) == true
         }
 
         runBlocking {

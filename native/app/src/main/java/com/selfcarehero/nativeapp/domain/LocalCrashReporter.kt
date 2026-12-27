@@ -28,14 +28,14 @@ object LocalCrashReporter {
     private val HEADER_BREAK_REGEX = Regex("[\\r\\n\\u0000]+")
 
     internal fun sanitizeHeaderField(raw: String, maxLen: Int = 200): String {
-        return CloudAiHubEngine.redactSensitiveText(raw)
+        return SensitiveDataSanitizer.redactSensitiveText(raw)
             .replace(HEADER_BREAK_REGEX, " ")
             .trim()
             .take(maxLen)
     }
 
     internal fun redactStackTrace(raw: String): String {
-        return CloudAiHubEngine.redactSensitiveText(raw)
+        return SensitiveDataSanitizer.redactSensitiveText(raw)
             .replace(Regex("[\r\n]+"), "\n")
             .take(MAX_STACK_CHARS)
     }

@@ -19,15 +19,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
-import com.selfcarehero.nativeapp.domain.DirectAiProviderKind
 import com.selfcarehero.nativeapp.domain.JournalEntry
 import com.selfcarehero.nativeapp.domain.MediaValidationPolicy
 import com.selfcarehero.nativeapp.domain.MediaValidationResult
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
-import com.selfcarehero.nativeapp.domain.harness.OpenRouterOAuthHelper
-import com.selfcarehero.nativeapp.domain.harness.ProviderModelCatalog
+import com.selfcarehero.nativeapp.domain.AiGatewayEngine
+import com.selfcarehero.nativeapp.domain.SensitiveDataSanitizer
 import com.selfcarehero.nativeapp.testutil.CairnUiTestDriver
 import com.selfcarehero.nativeapp.testutil.SyntheticQaHarness
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -242,14 +241,10 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
 
     @Test
     fun artRuntimeFuzzOfIconsProviderCatalogMediaPolicyAndPinSecurityStaysSafe() {
-        val openRouterIds = OpenRouterOAuthHelper.OPENROUTER_RECOMMENDED_MODELS.map { it.first }.toSet()
-        DirectAiProviderKind.entries.forEach { kind ->
-            val list = ProviderModelCatalog.modelsFor(kind)
-            assertTrue(list.isNotEmpty())
-            if (kind != DirectAiProviderKind.OPENROUTER) {
-                assertFalse(list.any { it.id in openRouterIds })
-            }
-        }
+        assertTrue(AiGatewayEngine.PROVIDERS.isNotEmpty())
+        assertTrue(AiGatewayEngine.PROVIDERS.flatMap { it.models }.any { it.id == "gemini-2.5-flash" })
+        assertFalse(SensitiveDataSanitizer.isSafeGatewayBaseUrl("https://127.0.0.1/api"))
+        assertTrue(SensitiveDataSanitizer.isSafeGatewayBaseUrl("http://127.0.0.1:4096"))
         listOf(null, "", "   ", "\u0000", "unknown_xyz", "🫠", "✨", "💪", "📖", "🌱", "🎯", "🔥", "bell", "wrench", "layers").forEach { key ->
             assertNotNull(CairnIcons.forEmojiOrKey(key))
         }
@@ -260,6 +255,6 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
         val hash = PinSecurity.hashPin("4826")
         assertTrue(PinSecurity.verifyPin("4826", hash))
         assertFalse(PinSecurity.verifyPin("0000", hash))
-        assertEquals("gemini-2.5-flash", ProviderModelCatalog.sanitizeModelForProvider("meta-llama/llama-3.3-70b-instruct:free", DirectAiProviderKind.GOOGLE_GEMINI))
+        assertEquals("gemini-2.5-flash", AiGatewayEngine.PROVIDERS.first { it.id == "google_gemini" }.defaultModelId)
     }
 }

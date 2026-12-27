@@ -1,10 +1,8 @@
 package com.selfcarehero.nativeapp.qa
 
-import com.selfcarehero.nativeapp.domain.AgentFlightMode
 import com.selfcarehero.nativeapp.domain.BecomingEngine
 import com.selfcarehero.nativeapp.domain.BecomingPractice
 import com.selfcarehero.nativeapp.domain.BottomNavGroupId
-import com.selfcarehero.nativeapp.domain.DirectAiProviderKind
 import com.selfcarehero.nativeapp.domain.FeynmanEngine
 import com.selfcarehero.nativeapp.domain.FeynmanPromptModeId
 import com.selfcarehero.nativeapp.domain.FeynmanReviewChoice
@@ -14,7 +12,6 @@ import com.selfcarehero.nativeapp.domain.JournalHubEngine
 import com.selfcarehero.nativeapp.domain.NavDestinationRecord
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
-import com.selfcarehero.nativeapp.domain.harness.OpenSourceHarnessClient
 import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
@@ -433,14 +430,16 @@ class CairnUiNavigationAndA11yQaSuiteTest {
 
     /** CAIRN-UI-040 */
     @Test
-    fun cairnUi040_aiHubV3ScreenExposesAutonomyModesAndOfflineFallback() {
-        val src = readUiFile("screens/studio/AiHubV3Screen.kt")
-        assertTrue("AiHubV3Screen must render AgentFlightMode choices", src.contains("AgentFlightMode.entries"))
-        assertTrue("AiHubV3Screen must surface CLI launch recipes", src.contains("OpenSourceHarnessClient.CLI_LAUNCH_RECIPES"))
-        assertEquals(3, AgentFlightMode.entries.size)
-        assertTrue(AgentFlightMode.fromId("unknown_mode") == AgentFlightMode.OPENSKY)
-        assertFalse(DirectAiProviderKind.OFFLINE_PLANNER.requiresApiKey)
-        assertTrue(OpenSourceHarnessClient.CLI_LAUNCH_RECIPES.isNotEmpty())
+    fun cairnUi040_settingsExposesReachableOptionalAiGatewayWithoutLegacyHarness() {
+        val settings = readUiFile("screens/SettingsScreen.kt")
+        val gateway = readUiFile("screens/studio/AiGatewaySection.kt")
+        val main = File(uiRoot(), "../MainActivity.kt").readText()
+        assertTrue(settings.contains("CairnDomainTabItem(\"ai\", \"AI Gateway\""))
+        assertTrue(settings.contains("AiGatewaySection(appState = appState, viewModel = viewModel)"))
+        assertTrue(gateway.contains("Copy offline prompt"))
+        assertTrue(gateway.contains("Approve & apply"))
+        assertFalse(main.contains("OpenRouterOAuthHelper"))
+        assertFalse(main.contains("agentHostEffects"))
     }
 
     /** CAIRN-UI-041 */

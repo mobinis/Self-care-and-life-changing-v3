@@ -43,10 +43,11 @@ class Phase9HardeningAndAuditTest {
 
     @Test
     fun retryBackoffUsesMonotonicNanoTimeNotWallClock() {
-        val client = readMainSource("domain/DirectAiTransportClient.kt")
+        val client = readMainSource("domain/AiGatewayTransport.kt")
         assertTrue(client.contains("System.nanoTime()"))
-        assertTrue(client.contains("TimeUnit.MILLISECONDS.toNanos(600L * attempt)"))
-        assertFalse(client.contains("val sleepEndMs = System.currentTimeMillis()"))
+        assertTrue(client.contains("instanceFollowRedirects = false"))
+        assertTrue(client.contains("MAX_RESPONSE_BYTES"))
+        assertFalse(client.contains("Thread." + "sleep("))
     }
 
     @Test

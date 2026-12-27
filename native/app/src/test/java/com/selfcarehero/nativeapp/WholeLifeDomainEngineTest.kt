@@ -1,7 +1,6 @@
 package com.selfcarehero.nativeapp
 
-import com.selfcarehero.nativeapp.domain.AiContextGraphBuilder
-import com.selfcarehero.nativeapp.domain.AiContextScope
+import com.selfcarehero.nativeapp.domain.AiGatewayEngine
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.ConnectedGoal
 import com.selfcarehero.nativeapp.domain.ConnectedTimeBlock
@@ -22,7 +21,6 @@ import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.RoadmapGoal
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TransformationDomain
-import com.selfcarehero.nativeapp.domain.WholeAppControlRegistry
 import com.selfcarehero.nativeapp.domain.WholeLifeAssessmentState
 import com.selfcarehero.nativeapp.domain.WholeLifeBaselineStatus
 import com.selfcarehero.nativeapp.domain.WholeLifeDomainCatalog
@@ -447,7 +445,7 @@ class WholeLifeDomainEngineTest {
     }
 
     @Test
-    fun aiContextGraphAndWorkspaceSearchIsolateFinancialBalancesAndPrivateJournals() {
+    fun aiGatewayExcludesFinancialBalancesAndPrivateJournalsFromLearningTask() {
         val mp = MoneyPillarState(
             primaryCurrencyCode = "BDT",
             accounts = listOf(
@@ -495,41 +493,13 @@ class WholeLifeDomainEngineTest {
             )
         )
 
-        val bundle = AiContextGraphBuilder.buildContextBundle(
-            state = state,
-            routeId = "growth",
-            growthHubId = "domains",
-            scope = AiContextScope(
-                includeLifeAtlasAndBody = true,
-                includeUrgesAndMood = true,
-                includeBecoming = true
-            ),
-            todayStr = "2026-12-20"
-        )
-        assertFalse(bundle.promptPrefix.contains("SECRET_BANK_VAULT_4422"))
-        assertFalse(bundle.promptPrefix.contains("987654321"))
-        assertFalse(bundle.promptPrefix.contains("PRIVATE_RENT_MEMO_XYZ"))
-        assertFalse(bundle.promptPrefix.contains("SECRET_JOURNAL_CONFESSION_8877"))
-
-        val searchDomain = WholeAppControlRegistry.executeTool(
-            state = state,
-            toolName = "search_workspace",
-            args = buildJsonObject { put("query", "Communication") },
-            todayStr = "2026-12-20"
-        )
-        assertTrue(searchDomain.ok)
-        assertTrue(searchDomain.outputJson.toString().contains("wl_communication"))
-
-        val searchVenture = WholeAppControlRegistry.executeTool(
-            state = state,
-            toolName = "search_workspace",
-            args = buildJsonObject { put("query", "Calm Clipper") },
-            todayStr = "2026-12-20"
-        )
-        assertTrue(searchVenture.ok)
-        val ventureJson = searchVenture.outputJson.toString()
-        assertTrue(ventureJson.contains("Calm Clipper Studio"))
-        assertFalse(ventureJson.contains("987654321"))
-        assertFalse(ventureJson.contains("SECRET_BANK_VAULT_4422"))
+        val config = AiGatewayEngine.withTaskPermission(AiGatewayEngine.defaultConfig(), "TutorExplanation", true)
+        val allIds = AiGatewayEngine.contextPool(state).map { it.id }.toSet()
+        val payload = AiGatewayEngine.buildScopedPayload(state, config, "TutorExplanation", "Explain money basics", allIds)
+        assertTrue(payload.includedIds.isEmpty())
+        assertFalse(payload.dataToBeSentPreview.contains("SECRET_BANK_VAULT_4422"))
+        assertFalse(payload.dataToBeSentPreview.contains("987654321"))
+        assertFalse(payload.dataToBeSentPreview.contains("PRIVATE_RENT_MEMO_XYZ"))
+        assertFalse(payload.dataToBeSentPreview.contains("SECRET_JOURNAL_CONFESSION_8877"))
     }
 }

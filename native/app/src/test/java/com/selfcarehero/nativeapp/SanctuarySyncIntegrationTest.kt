@@ -1,6 +1,6 @@
 package com.selfcarehero.nativeapp
 
-import com.selfcarehero.nativeapp.domain.AiContextGraphBuilder
+import com.selfcarehero.nativeapp.domain.AiGatewayEngine
 import com.selfcarehero.nativeapp.domain.AiContextScope
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
@@ -139,7 +139,7 @@ class SanctuarySyncIntegrationTest {
     }
 
     @Test
-    fun aiContextGraphIncludesEcosystemPulseWithoutLeakingPrivateJournals() {
+    fun aiGatewayLearningPayloadExcludesPrivateJournalRegardlessOfOtherState() {
         val privateSecret = "ultra private reflection secret phrase 987"
         val state = AppState(
             userSettings = buildJsonObject {
@@ -150,16 +150,14 @@ class SanctuarySyncIntegrationTest {
                 JournalEntry(id = "jr_priv", d = today, m = 5, t = privateSecret, g = listOf("private"))
             )
         )
-        val bundle = AiContextGraphBuilder.buildContextBundle(
+        val payload = AiGatewayEngine.buildScopedPayload(
             state = state,
-            routeId = "insights",
-            scope = AiContextScope(includeUrgesAndMood = true),
-            todayStr = today,
-            nowMinutes = 12 * 60
+            config = AiGatewayEngine.defaultConfig(),
+            taskId = "TutorExplanation",
+            userPrompt = "Help me learn",
+            selectedContextIds = AiGatewayEngine.contextPool(state).map { it.id }.toSet()
         )
-        assertTrue(bundle.promptPrefix.contains("InnerWeather=Sunny (logged today)"))
-        assertTrue(bundle.promptPrefix.contains("QuietestNeed="))
-        assertTrue(bundle.promptPrefix.contains("CairnStones="))
-        assertFalse(bundle.promptPrefix.contains(privateSecret))
+        assertTrue(payload.includedIds.isEmpty())
+        assertFalse(payload.dataToBeSentPreview.contains(privateSecret))
     }
 }

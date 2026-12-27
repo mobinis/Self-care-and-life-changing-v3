@@ -73,6 +73,7 @@ import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.*
+import com.selfcarehero.nativeapp.ui.screens.studio.AiGatewaySection
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
@@ -161,7 +162,7 @@ fun SettingsScreen(
     val settingsSlotContributions by viewModel.settingsSlotContributions.collectAsState()
     val progression = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
 
-    var subTab by rememberSaveable { mutableStateOf("profile") } // profile | resilience | appearance | notifications | data | about | selftest
+    var subTab by rememberSaveable { mutableStateOf("profile") } // profile | resilience | appearance | notifications | ai | data | about | selftest
 
     // Profile drafts
     val savedName = remember(appState.userSettings, prefs.userName) {
@@ -200,7 +201,6 @@ fun SettingsScreen(
         }
     }
 
-    val agentVault by viewModel.agentVault.collectAsState()
 
     var resilienceSubTab by rememberSaveable { mutableStateOf("mvd") }
 
@@ -210,6 +210,7 @@ fun SettingsScreen(
             CairnDomainTabItem("resilience", "Resilience", "health", CairnIcons.Shield),
             CairnDomainTabItem("appearance", "Appearance", "learning", CairnIcons.Palette),
             CairnDomainTabItem("notifications", "Alarms", "joy", CairnIcons.Bell),
+            CairnDomainTabItem("ai", "AI Gateway", "learning", CairnIcons.Bot),
             CairnDomainTabItem("data", "Data & Privacy", "systems", CairnIcons.Database),
             CairnDomainTabItem("selftest", "Self-Test", "deep-work", CairnIcons.Wrench),
             CairnDomainTabItem("about", "About", "rest", CairnIcons.Info)
@@ -223,7 +224,7 @@ fun SettingsScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // Color-Coded Single-Row Settings Tab Strip (7 unclipped Settings sections)
+        // Color-Coded horizontally scrollable Settings tab strip.
         item(key = "settings_tabs") {
             CairnDomainTabStrip(
                 items = tabs,
@@ -698,7 +699,13 @@ fun SettingsScreen(
                 }
             }
 
-            // SUB-TAB 5: DATA & PRIVACY (PIN + Backups + Plugins + Rewards + Reset)
+            "ai" -> {
+                item(key = "settings_ai_gateway") {
+                    AiGatewaySection(appState = appState, viewModel = viewModel)
+                }
+            }
+
+            // SUB-TAB 6: DATA & PRIVACY (PIN + Backups + Plugins + Rewards + Reset)
             "data" -> {
                 item(key = "settings_data_safeguards") {
                     DataSafeguardsPanel(
@@ -752,7 +759,7 @@ fun SettingsScreen(
                 }
             }
 
-            // SUB-TAB 6: ABOUT
+            // SUB-TAB 7: ABOUT
             "about" -> {
                 item(key = "settings_about_identity") {
                     val debugMarker = if (BuildConfig.DEBUG) BuildConfig.DEBUG_BUILD_MARKER else ""

@@ -3,9 +3,11 @@ package com.selfcarehero.nativeapp.qa
 import com.selfcarehero.nativeapp.data.AndroidKeystoreJournalCipher
 import com.selfcarehero.nativeapp.domain.AesGcmJournalEnvelope
 import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.AiGatewayEngine
+import com.selfcarehero.nativeapp.domain.AiGatewayTransport
+import com.selfcarehero.nativeapp.domain.SafeJsonSupport
+import com.selfcarehero.nativeapp.domain.SensitiveDataSanitizer
 import com.selfcarehero.nativeapp.domain.BackupEngine
-import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
-import com.selfcarehero.nativeapp.domain.DirectAiTransportClient
 import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
 import com.selfcarehero.nativeapp.domain.MediaValidationPolicy
 import com.selfcarehero.nativeapp.domain.MediaValidationResult
@@ -15,9 +17,6 @@ import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.domain.TimeBlockingAlmanacEngine
-import com.selfcarehero.nativeapp.domain.harness.McpErrorCodes
-import com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel
-import com.selfcarehero.nativeapp.domain.harness.UniversalToolCallParser
 import com.selfcarehero.nativeapp.importexport.BackupSafManager
 import com.selfcarehero.nativeapp.plugins.PluginCryptoAndPath
 import com.selfcarehero.nativeapp.plugins.PluginTextSanitizer
@@ -237,19 +236,19 @@ class CairnSecurityPrivacyAndBackupQaSuiteTest {
 
     /** CAIRN-SEC-021 */
     @Test
-    fun cairnSec021_directAiTransportNeverPutsGeminiApiKeyInQueryString() {
-        val url = DirectAiTransportClient.buildGeminiUrl("https://generativelanguage.googleapis.com", "gemini-2.5-flash")
-        val headers = DirectAiTransportClient.buildGeminiHeaders("AIzaFakeKeyForTestOnly")
+    fun cairnSec021_aiGatewayTransportKeepsGeminiApiKeyOutOfUrl() {
+        val url = AiGatewayTransport.buildGeminiUrl("https://generativelanguage.googleapis.com", "gemini-2.5-flash")
+        val headers = mapOf("x-goog-api-key" to "AIzaFakeKeyForTestOnly")
         assertFalse(url.contains("key="))
         assertEquals("AIzaFakeKeyForTestOnly", headers["x-goog-api-key"])
     }
 
     /** CAIRN-SEC-022 */
     @Test
-    fun cairnSec022_cloudAiHubRejectsSsrfLoopbackAndMetadataEndpoints() {
-        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://127.0.0.1/api"))
-        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://169.254.169.254/latest/meta-data"))
-        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("http://example.com/api"))
+    fun cairnSec022_aiGatewayRejectsSsrfLoopbackAndMetadataEndpoints() {
+        assertFalse(SensitiveDataSanitizer.isSafeGatewayBaseUrl("https://127.0.0.1/api"))
+        assertFalse(SensitiveDataSanitizer.isSafeGatewayBaseUrl("https://169.254.169.254/latest/meta-data"))
+        assertFalse(SensitiveDataSanitizer.isSafeGatewayBaseUrl("http://example.com/api"))
     }
 
     /** CAIRN-SEC-023 */
@@ -334,42 +333,22 @@ class CairnSecurityPrivacyAndBackupQaSuiteTest {
 
     /** CAIRN-SEC-032 */
     @Test
-    fun cairnSec032_aiMcpKernelBlocksHardAlarmMutations() {
-        val lockedArgs = buildJsonObject {
-            put("title", "Morning medicine")
-            put("deliveryMode", "hard")
-            put("hardAlarmEnabled", true)
-        }
-        assertTrue(McpProtocolKernel.isHardAlarmMutationAttempt("create_gentle_reminder", lockedArgs))
-        val rpc = """{"jsonrpc":"2.0","id":77,"method":"tools/call","params":{"name":"create_gentle_reminder","arguments":{"deliveryMode":"wakeup","hardAlarmEnabled":true}}}"""
-        val response = McpProtocolKernel.dispatchJsonRpc(
-            rawJson = rpc,
-            state = SeedDataFactory.createInitialState(fixedClock),
-            allowWrite = true
-        )
-        val errorObj = response["error"]?.jsonObject
-        assertNotNull("Hard alarm mutation must return JSON-RPC error", errorObj)
-        assertEquals(McpErrorCodes.SAFETY_LOCKED.toString(), errorObj!!["code"]?.jsonPrimitive?.content)
+    fun cairnSec032_aiGatewayHasNoAutonomousAppControlPermission() {
+        val config = AiGatewayEngine.defaultConfig().copy(enabled = true, credential = "key")
+        val proposal = AiGatewayEngine.parseDraftJson(
+            "PlanningBreakdown",
+            """{"title":"Plan","summary":"Review only."}""",
+            listOf("User Input")
+        ) as com.selfcarehero.nativeapp.domain.AiGatewayParseResult.Valid
+        assertFalse(AiGatewayEngine.canApplyProposal(config, proposal.proposal).allowed)
+        assertFalse(AiGatewayEngine.APPLICABLE_ACTION_KINDS.contains("create_reminder"))
     }
 
     /** CAIRN-SEC-033 */
     @Test
-    fun cairnSec033_customLoopbackHostRejectsUserInfoSpoofing() {
-        val spoofed = com.selfcarehero.nativeapp.domain.CustomCloudPlatformSpec(
-            id = "spoof",
-            label = "Spoof",
-            baseUrl = "http://127.0.0.1@evil.example/v1",
-            apiKeyEnvVar = "OPENAI_API_KEY",
-            defaultModelId = "m1"
-        )
-        val merged = com.selfcarehero.nativeapp.domain.CloudAiHubEngine.mergeCatalogWithCustomRegistry(
-            baseCatalog = com.selfcarehero.nativeapp.domain.CloudAiHubEngine.defaultCatalog(),
-            customPlatforms = listOf(spoofed),
-            customModels = emptyList()
-        )
-        val spec = merged.providers.firstOrNull { it.id == "spoof" }
-        assertNotNull(spec)
-        assertFalse("Userinfo URL must not be treated as local_no_auth", spec!!.authModes.contains("local_no_auth"))
+    fun cairnSec033_gatewayUrlRejectsUserInfoSpoofing() {
+        assertFalse(SensitiveDataSanitizer.isSafeGatewayBaseUrl("https://127.0.0.1@evil.example/v1"))
+        assertFalse(SensitiveDataSanitizer.isSafeGatewayBaseUrl("https://user:pw@api.example.com"))
     }
 
     /** CAIRN-SEC-034 */
@@ -401,18 +380,9 @@ class CairnSecurityPrivacyAndBackupQaSuiteTest {
 
     /** CAIRN-SEC-036 */
     @Test
-    fun cairnSec036_universalToolCallParserGuardsSubstringBounds() {
-        val tooLong = "x".repeat(UniversalToolCallParser.MAX_INPUT_CHARS + 5)
-        assertNotNull(UniversalToolCallParser.parse(tooLong).rejectedReason)
-
-        val nullInjected = "Thought: test\u0000\nAction: inspect_today_overview\nAction Input: {}"
-        assertNotNull(UniversalToolCallParser.parse(nullInjected).rejectedReason)
-
-        val deepNest = "{".repeat(McpProtocolKernel.MAX_JSON_NESTING_DEPTH + 10) + "}".repeat(McpProtocolKernel.MAX_JSON_NESTING_DEPTH + 10)
-        val deepParsed = UniversalToolCallParser.parse(deepNest)
-        assertTrue(deepParsed.toolCalls.isEmpty())
-
-        val edgeReact = UniversalToolCallParser.parse("Action: inspect_today_overview\nAction Input: ")
-        assertEquals(1, edgeReact.toolCalls.size)
+    fun cairnSec036_safeJsonSupportRejectsNestingDepthBombs() {
+        val deepNest = "{".repeat(SafeJsonSupport.MAX_JSON_NESTING_DEPTH + 10) + "}".repeat(SafeJsonSupport.MAX_JSON_NESTING_DEPTH + 10)
+        assertTrue(SafeJsonSupport.exceedsJsonNestingDepth(deepNest))
+        assertFalse(SafeJsonSupport.exceedsJsonNestingDepth("{\"nested\":\"{ not structure }\"}"))
     }
 }

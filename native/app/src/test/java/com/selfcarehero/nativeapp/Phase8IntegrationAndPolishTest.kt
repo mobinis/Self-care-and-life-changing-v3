@@ -67,8 +67,8 @@ class Phase8IntegrationAndPolishTest {
         assertFalse(horizon.contains(".heightIn(min = 38.dp)"))
         assertFalse(horizon.contains(".heightIn(min = 40.dp)"))
 
-        val aiHub = readMainSource("ui/screens/studio/AiHubV3Screen.kt")
-        assertFalse(aiHub.contains(".heightIn(min = 32.dp)"))
+        val aiGateway = readMainSource("ui/screens/studio/AiGatewaySection.kt")
+        assertTrue(aiGateway.contains(".heightIn(min = 48.dp)"))
 
         val cozy = readMainSource("ui/components/SanctuaryCozyWidgets.kt")
         assertFalse(cozy.contains(".heightIn(min = 36.dp)"))

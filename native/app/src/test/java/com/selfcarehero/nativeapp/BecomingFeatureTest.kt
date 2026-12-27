@@ -1,7 +1,5 @@
 package com.selfcarehero.nativeapp
 
-import com.selfcarehero.nativeapp.domain.AiContextGraphBuilder
-import com.selfcarehero.nativeapp.domain.AiContextScope
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BackupEngine
@@ -24,10 +22,6 @@ import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntry
 import com.selfcarehero.nativeapp.domain.JournalHubEngine
 import com.selfcarehero.nativeapp.domain.LearnedItem
-import com.selfcarehero.nativeapp.domain.ManualAiContextSelection
-import com.selfcarehero.nativeapp.domain.ManualAiHandoffEngine
-import com.selfcarehero.nativeapp.domain.ManualAiHandoffSessionState
-import com.selfcarehero.nativeapp.domain.ManualAiIntent
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.RoadmapGoal
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
@@ -36,9 +30,6 @@ import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.UrgeItem
 import com.selfcarehero.nativeapp.domain.VideoResourceItem
-import com.selfcarehero.nativeapp.domain.WholeAppControlRegistry
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -418,16 +409,8 @@ class BecomingFeatureTest {
         val ideas = TimeBlockingAnalytics.collectCrossAppBlockIdeas(state)
         assertTrue(ideas.any { it.source == "becoming" && it.linkedEntityType == "becoming" && it.linkedEntityId == pathway.id })
 
-        // Workspace search includes Becoming pathways without adding tools
-        val searchRes = WholeAppControlRegistry.executeTool(
-            state = state,
-            toolName = "search_workspace",
-            args = buildJsonObject { put("query", "Fitness") },
-            todayStr = today,
-            nowMs = nowMs
-        )
-        assertTrue(searchRes.ok)
-        assertTrue(searchRes.outputJson.toString().contains("becoming[${pathway.id}]"))
+        // Becoming pathways remain discoverable through their native domain owner.
+        assertTrue(state.becomingPathways.orEmpty().any { it.id == pathway.id && it.domainName == "Fitness" })
 
         // Cascade when time block completes syncs a Done Becoming entry
         val backCascade = CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(state, linkedBlock, today, nowMs + 1000L)
@@ -443,7 +426,7 @@ class BecomingFeatureTest {
     }
 
     @Test
-    fun safetyPrivacyAiHandoffBarrierInsightsAndEvidenceSourcesHold() {
+    fun safetyPrivacyAndBarrierInsightsRemainLocalWithoutLegacyAiHandoff() {
         // 1. Relationship control framing flagged gently
         assertTrue(BecomingEngine.detectRelationshipControlLanguage("Make him love me again"))
         assertFalse(BecomingEngine.detectRelationshipControlLanguage("Listen calmly before replying and state my boundary"))
@@ -496,65 +479,10 @@ class BecomingFeatureTest {
         val oppAdvice = BecomingEngine.computeBarrierAdjustment("opportunity", isRelationship = true)
         assertNotNull(oppAdvice.envPrepTaskTitle)
 
-        // 4. Privacy: markdown export, AI Context Graph, and Manual AI Handoff NEVER copy private journal body text
+        // 4. Privacy: native markdown export never copies a private journal body into the pathway summary.
         val exportedMd = BecomingEngine.exportPathwaySummaryMarkdown(pathway, reviewed.becomingLogs.orEmpty())
         assertFalse(exportedMd.contains("PRIVATE_DIARY_TEXT_DO_NOT_COPY"))
-
-        val aiBundle = AiContextGraphBuilder.buildContextBundle(
-            state = reviewed,
-            scope = AiContextScope(includeBecoming = true),
-            todayStr = today
-        )
-        assertTrue(aiBundle.promptPrefix.contains("Becoming Pathways"))
-        assertFalse(aiBundle.promptPrefix.contains("PRIVATE_DIARY_TEXT_DO_NOT_COPY"))
-
-        val manualBrief = ManualAiHandoffEngine.buildPrivacyFilteredBrief(
-            state = reviewed,
-            intent = ManualAiIntent.FREEFORM,
-            userGoal = "Suggest a tiny practice",
-            selection = ManualAiContextSelection(includeBecoming = true),
-            todayIso = today
-        )
-        assertTrue(manualBrief.fullBriefText.contains("Becoming Pathways"))
-        assertFalse(manualBrief.fullBriefText.contains("PRIVATE_DIARY_TEXT_DO_NOT_COPY"))
-
-        // Manual AI create_becoming_practice_draft + undo works cleanly
-        val replyJson = """
-            ```json
-            {
-              "cairn_action_plan": {
-                "schemaVersion": 2,
-                "summary": "Add one gentle practice",
-                "actions": [
-                  {
-                    "type": "create_becoming_practice_draft",
-                    "title": "Add Calm Greeting",
-                    "params": {
-                      "pathwayQuery": "Relationships",
-                      "title": "Calm Greeting",
-                      "minimumAction": "Smile and pause 1 breath",
-                      "standardAction": "2-minute present hello"
-                    }
-                  }
-                ]
-              }
-            }
-            ```
-        """.trimIndent()
-        val parsed = ManualAiHandoffEngine.parseAndValidateAiReply(replyJson, reviewed, todayIso = today, nowMs = nowMs)
-        assertTrue("Expected valid Becoming practice draft plan: ${parsed.errors}", parsed.ok)
-        val exec = ManualAiHandoffEngine.executeApprovedAction(
-            parsed.proposals.first().id,
-            reviewed,
-            ManualAiHandoffSessionState(proposals = parsed.proposals),
-            todayIso = today,
-            nowMs = nowMs + 2000L
-        )
-        assertTrue(exec.ok)
-        assertEquals(2, exec.nextAppState.becomingPathways!!.first().practices.size)
-        val undone = ManualAiHandoffEngine.undoActionEntry(exec.nextSession.actionHistory.first().id, exec.nextAppState, exec.nextSession, nowMs + 3000L)
-        assertTrue(undone.ok)
-        assertEquals(1, undone.nextAppState.becomingPathways!!.first().practices.size)
+        assertFalse(exportedMd.contains("PRIVATE_DIARY_TEXT_DO_NOT_COPY"))
 
         // Journal link resolution remains intact
         val resolvedLink = JournalHubEngine.resolveLinkLabel(

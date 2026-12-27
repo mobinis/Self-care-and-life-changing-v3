@@ -355,26 +355,6 @@ data class RoutineFlow(
 )
 
 @Serializable
-data class CopilotToolItem(
-    val id: String = "",
-    val type: String = "",
-    val label: String = "",
-    val payload: String = "",
-    val emoji: String = "✨"
-)
-
-@Serializable
-data class AiChatMessage(
-    val id: String = "",
-    val isUser: Boolean = false,
-    val text: String = "",
-    val timestamp: Long = 0L,
-    val actionSuggestion: String? = null,
-    val actionPayload: String? = null,
-    val toolItems: List<CopilotToolItem>? = null
-)
-
-@Serializable
 data class WeeklyQuest(
     val id: String = "",
     val title: String = "",
@@ -1591,7 +1571,6 @@ data class AppState(
     val routines: List<RoutineFlow> = emptyList(),
     val habitStacks: List<HabitStackLink> = emptyList(),
     val activeMomentumHabitId: String? = null,
-    val aiChatHistory: List<AiChatMessage> = emptyList(),
     val antiGoals: List<AntiGoalItem> = emptyList(),
     val activeSprint: LifeSprintGoal? = null,
     val circadianConfig: CircadianConfig = CircadianConfig(),
@@ -1627,8 +1606,6 @@ data class AppState(
     val multiDayAlarms: List<MultiDayAlarm>? = null,
     val activeRecallPrompts: List<ActiveRecallPrompt>? = null,
     val autoBackupLogs: List<AutoBackupLogEntry>? = null,
-    val selectedAiModelId: String? = null,
-    val downloadedAiModelIds: List<String>? = null,
     val lastAutoBackupCheck: Long? = null,
     // BQ-005 Interconnected Entities & Transformation Studio
     val connectedDomains: List<TransformationDomain>? = null,
@@ -1673,8 +1650,6 @@ data class AppState(
     // Unified companion stores (backward-compatible optional fields; Room stays v4)
     val journalCompanionStore: JournalCompanionStoreSnapshot? = null,
     val videoProgressStore: VideoProgressStoreSnapshot? = null,
-    val cloudAiSessionBackup: CloudAiHubSessionState? = null,
-    val manualAiSessionBackup: ManualAiHandoffSessionState? = null,
     // Ecosystem activity feed & ripple history
     val ecosystemFeed: List<EcosystemRippleEvent>? = null,
     // Subtle gamification: XP/coin daily limiter ledger, store history & pacing settings
@@ -1713,7 +1688,7 @@ data class AppState(
     // Cairn Prompt 6 Canonical Curated Resources & Research Packs (backward-compatible optional field; Room stays v5)
     val curatedLibrary: CuratedLibraryState? = null,
     // Cairn Life OS Global Capture Inbox (backward-compatible optional field; Room stays v5)
-    val captureInbox: List<CaptureRecord>? = null
+    val captureInbox: List<CaptureRecord>? = null,
 )
 
 @Serializable
@@ -2366,4 +2341,3 @@ data class LearningEcosystemState(
     val lastPracticedDate: String? = null,
     val streakDays: Int = 0
 )
-

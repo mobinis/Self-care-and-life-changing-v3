@@ -28,9 +28,6 @@ import com.selfcarehero.nativeapp.data.VaultSafeguardStatus
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderChannels
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderItem
-import com.selfcarehero.nativeapp.domain.AgentHostEffect
-import com.selfcarehero.nativeapp.domain.AiAgentVaultStore
-import com.selfcarehero.nativeapp.domain.AiChatMessage
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AntiGoalItem
@@ -39,11 +36,8 @@ import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.BackupSnapshot
 import com.selfcarehero.nativeapp.domain.BackupValidationResult
 import com.selfcarehero.nativeapp.domain.BreathSessionEngine
-import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
 import com.selfcarehero.nativeapp.domain.CaptureInboxEngine
 import com.selfcarehero.nativeapp.domain.CaptureInboxMutation
-import com.selfcarehero.nativeapp.domain.CloudAiHubSessionState
-import com.selfcarehero.nativeapp.domain.CloudProvidersCatalog
 import com.selfcarehero.nativeapp.domain.CommitImportResult
 import com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge
 import com.selfcarehero.nativeapp.domain.CompanionStorageContract
@@ -154,8 +148,6 @@ import com.selfcarehero.nativeapp.plugins.RelinkValidationReport
 import com.selfcarehero.nativeapp.plugins.ResolvedMotionRuntime
 import com.selfcarehero.nativeapp.plugins.StagedDataImportPreview
 import com.selfcarehero.nativeapp.plugins.ThemePackAuditReport
-import com.selfcarehero.nativeapp.domain.ManualAiHandoffEngine
-import com.selfcarehero.nativeapp.domain.ManualAiHandoffSessionState
 import com.selfcarehero.nativeapp.plugins.InstalledPluginWorkspaceV2
 import com.selfcarehero.nativeapp.plugins.PendingPluginCairnAction
 import com.selfcarehero.nativeapp.plugins.PluginPermissionDiff
@@ -174,12 +166,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -254,10 +243,8 @@ class SanctuaryViewModel(
     internal val companionStoreMutex = Mutex()
     private val journalWriteSeq = AtomicLong(0L)
     private val videoWriteSeq = AtomicLong(0L)
-    private val cloudSessionWriteSeq = AtomicLong(0L)
-    private val manualSessionWriteSeq = AtomicLong(0L)
+    private val aiGatewayWriteSeq = AtomicLong(0L)
     private val toastSeq = AtomicLong(0L)
-    internal val agentVaultUpdateLock = Any()
     internal val companionStoreDecryptBlockedKeys: MutableSet<String> =
         java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
@@ -281,52 +268,26 @@ class SanctuaryViewModel(
     internal val _videoProgressMap = MutableStateFlow<Map<String, VideoPlaybackProgress>>(emptyMap())
     val videoProgressMap: StateFlow<Map<String, VideoPlaybackProgress>> = _videoProgressMap.asStateFlow()
 
-    internal val _cloudAiSession = MutableStateFlow(CloudAiHubSessionState())
-    val cloudAiSession: StateFlow<CloudAiHubSessionState> = _cloudAiSession.asStateFlow()
+    internal val _aiGatewayConfig = MutableStateFlow(AiGatewayEngine.defaultConfig())
+    val aiGatewayConfig: StateFlow<AiGatewayConfig> = _aiGatewayConfig.asStateFlow()
 
-    internal val _cloudCatalog = MutableStateFlow(CloudAiHubEngine.defaultCatalog())
-    val cloudCatalog: StateFlow<CloudProvidersCatalog> = _cloudCatalog.asStateFlow()
+    internal val _aiGatewayBusy = MutableStateFlow(false)
+    val aiGatewayBusy: StateFlow<Boolean> = _aiGatewayBusy.asStateFlow()
 
-    internal val _cloudCatalogLoading = MutableStateFlow(false)
-    val cloudCatalogLoading: StateFlow<Boolean> = _cloudCatalogLoading.asStateFlow()
+    internal val _aiGatewayError = MutableStateFlow<String?>(null)
+    val aiGatewayError: StateFlow<String?> = _aiGatewayError.asStateFlow()
 
-    internal var activeCloudCancelFlag = AtomicBoolean(false)
+    internal val _aiGatewayOfflinePrompt = MutableStateFlow<String?>(null)
+    val aiGatewayOfflinePrompt: StateFlow<String?> = _aiGatewayOfflinePrompt.asStateFlow()
 
-    internal val _manualAiSession = MutableStateFlow(ManualAiHandoffSessionState())
-    val manualAiSession: StateFlow<ManualAiHandoffSessionState> = _manualAiSession.asStateFlow()
+    internal val _aiGatewayProposal = MutableStateFlow<AiGatewayProposalDiff?>(null)
+    val aiGatewayProposal: StateFlow<AiGatewayProposalDiff?> = _aiGatewayProposal.asStateFlow()
 
-    internal val _manualAiLastParseErrors = MutableStateFlow<List<String>>(emptyList())
-    val manualAiLastParseErrors: StateFlow<List<String>> = _manualAiLastParseErrors.asStateFlow()
-
-    internal val _manualAiRepairPrompt = MutableStateFlow<String?>(null)
-    val manualAiRepairPrompt: StateFlow<String?> = _manualAiRepairPrompt.asStateFlow()
-
-    internal val _manualAiPendingPluginHandoff = MutableStateFlow<PluginWorkspaceV2Package?>(null)
-    val manualAiPendingPluginHandoff: StateFlow<PluginWorkspaceV2Package?> = _manualAiPendingPluginHandoff.asStateFlow()
-
-    internal val agentVaultWriteSeq = AtomicLong(0L)
-    internal val _agentVault = MutableStateFlow(AiAgentVaultStore())
-    val agentVault: StateFlow<AiAgentVaultStore> = _agentVault.asStateFlow()
-
-    internal val _agentBusy = MutableStateFlow(false)
-    val agentBusy: StateFlow<Boolean> = _agentBusy.asStateFlow()
-
-    internal val _agentErrorBanner = MutableStateFlow<String?>(null)
-    val agentErrorBanner: StateFlow<String?> = _agentErrorBanner.asStateFlow()
-
-    internal val _agentHostEffects = MutableSharedFlow<AgentHostEffect>(extraBufferCapacity = 8)
-    val agentHostEffects: SharedFlow<AgentHostEffect> = _agentHostEffects.asSharedFlow()
-
-    internal val _pendingAgentPromptDraft = MutableStateFlow<String?>(null)
-    val pendingAgentPromptDraft: StateFlow<String?> = _pendingAgentPromptDraft.asStateFlow()
+    internal val activeAiGatewayCancelFlag = AtomicBoolean(false)
+    internal var activeAiGatewayJob: Job? = null
 
     internal val _studioEditorState = MutableStateFlow(StudioBlueprintEngine.createInitialState())
     val studioEditorState: StateFlow<StudioEditorState> = _studioEditorState.asStateFlow()
-
-    internal val activeAgentRunId = AtomicLong(0L)
-    internal var activeAgentJob: Job? = null
-    @Volatile
-    internal var activeAgentCancelFlag = AtomicBoolean(false)
 
     val alarms: StateFlow<List<AlarmReminderEntity>> = repository.alarmsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -2057,71 +2018,52 @@ class SanctuaryViewModel(
         }
     }
 
-    internal fun applyRestoredCloudSession(nextSession: CloudAiHubSessionState) {
-        _cloudAiSession.value = nextSession
-        if (CompanionStorageContract.KEY_CLOUD_AI_HUB in companionStoreDecryptBlockedKeys) {
-            showToast("AI session store is unreadable and protected — change not persisted")
+    internal fun persistAiGatewayConfig(nextConfig: AiGatewayConfig, deleteCredentialStore: Boolean = false) {
+        val safe = AiGatewayEngine.sanitizeConfig(nextConfig)
+        _aiGatewayConfig.value = safe
+        if (CompanionStorageContract.KEY_AI_GATEWAY_CONFIG in companionStoreDecryptBlockedKeys) {
+            showToast("AI Gateway settings are unreadable and protected — change not persisted")
             return
         }
-        val seq = cloudSessionWriteSeq.incrementAndGet()
-        val serialized = runCatching {
-            CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), nextSession)
-        }.onFailure { err ->
-            logSanitizedWarning("serializeCloudAiSession", err)
-            showToast("Could not encode AI session state")
-        }.getOrNull() ?: return
+        val seq = aiGatewayWriteSeq.incrementAndGet()
+        val serialized = AiGatewayEngine.encodeConfig(safe)
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
-                if (CompanionStorageContract.KEY_CLOUD_AI_HUB in companionStoreDecryptBlockedKeys) return@withLock
-                if (cloudSessionWriteSeq.get() != seq) return@withLock
+                if (CompanionStorageContract.KEY_AI_GATEWAY_CONFIG in companionStoreDecryptBlockedKeys) return@withLock
+                if (aiGatewayWriteSeq.get() != seq) return@withLock
                 runCatching {
-                    repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, serialized)
-                    if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
-                        companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).commit()
+                    if (deleteCredentialStore) {
+                        repository.deleteCompanionStore(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)
+                    } else {
+                        repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG, serialized)
+                    }
+                    if (companionPrefs.contains(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)) {
+                        companionPrefs.edit().remove(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG).commit()
                     }
                 }.onFailure { err ->
-                    logSanitizedWarning("applyRestoredCloudSession", err)
-                    showToast("Failed to save AI session data")
+                    logSanitizedWarning("persistAiGatewayConfig", err)
+                    showToast("Failed to save encrypted AI Gateway settings")
                 }
             }
         }
     }
 
-    internal fun persistManualAiSession(nextSession: ManualAiHandoffSessionState) {
-        _manualAiSession.value = nextSession
-        if (CompanionStorageContract.KEY_MANUAL_AI_HANDOFF in companionStoreDecryptBlockedKeys) {
-            showToast("Manual AI handoff store is unreadable and protected — change not persisted")
-            return
-        }
-        val seq = manualSessionWriteSeq.incrementAndGet()
-        val serialized = runCatching {
-            ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), nextSession)
-        }.onFailure { err ->
-            logSanitizedWarning("serializeManualAiSession", err)
-            showToast("Could not encode manual AI handoff state")
-        }.getOrNull() ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            companionStoreMutex.withLock {
-                if (CompanionStorageContract.KEY_MANUAL_AI_HANDOFF in companionStoreDecryptBlockedKeys) return@withLock
-                if (manualSessionWriteSeq.get() != seq) return@withLock
-                runCatching {
-                    repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF, serialized)
-                }.onFailure { err ->
-                    logSanitizedWarning("persistManualAiSession", err)
-                    showToast("Failed to save manual AI handoff session")
-                }
-            }
-        }
+    fun updateAiGatewayConfig(transform: (AiGatewayConfig) -> AiGatewayConfig) {
+        persistAiGatewayConfig(transform(_aiGatewayConfig.value))
     }
 
-    private fun buildUnifiedExportState(base: AppState): AppState {
-        return CompanionStateBackupBridge.attachCompanionStores(
-            state = base,
-            journalStore = _journalCompanionStore.value,
-            videoProgressMap = _videoProgressMap.value,
-            cloudAiSession = _cloudAiSession.value,
-            manualAiSession = _manualAiSession.value
-        )
+    fun deleteAiGatewayCredential() {
+        val next = AiGatewayEngine.withoutCredential(_aiGatewayConfig.value)
+        persistAiGatewayConfig(next)
+        showToast("AI provider credential removed from encrypted storage")
+    }
+
+    fun cancelAiGatewayRequest() {
+        activeAiGatewayCancelFlag.set(true)
+        activeAiGatewayJob?.cancel()
+        activeAiGatewayJob = null
+        _aiGatewayBusy.value = false
+        showToast("AI request cancelled")
     }
 
     private suspend fun buildUnifiedExportJson(base: AppState? = null): String {
@@ -2240,160 +2182,47 @@ class SanctuaryViewModel(
                 }
             }
 
-            // 3. Cloud AI Hub session store (gateway config & transcripts)
-            val cloudLoad = runCatching {
-                repository.loadEncryptedCompanionStoreChecked(CompanionStorageContract.KEY_CLOUD_AI_HUB)
+            // 3. Optional AI Gateway configuration and BYOK credential (encrypted, never in exports).
+            val aiLoad = runCatching {
+                repository.loadEncryptedCompanionStoreChecked(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)
             }.getOrElse { err ->
-                logSanitizedWarning("loadCompanion_cloudAi", err)
+                logSanitizedWarning("loadCompanion_aiGateway", err)
                 CompanionStoreLoadResult.DecryptFailed(err)
             }
-            if (cloudLoad is CompanionStoreLoadResult.DecryptFailed) {
-                companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_CLOUD_AI_HUB)
-            } else if (cloudSessionWriteSeq.get() == 0L) {
-                companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_CLOUD_AI_HUB)
-                val encCloud = (cloudLoad as? CompanionStoreLoadResult.Loaded)?.json
-                if (!encCloud.isNullOrBlank()) {
-                    val decodedCloud = runCatching {
-                        CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), encCloud)
-                    }
-                    if (decodedCloud.isSuccess) {
-                        _cloudAiSession.value = decodedCloud.getOrThrow()
-                        if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
-                            companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).commit()
+            if (aiLoad is CompanionStoreLoadResult.DecryptFailed) {
+                companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)
+            } else if (aiGatewayWriteSeq.get() == 0L) {
+                companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)
+                val encoded = (aiLoad as? CompanionStoreLoadResult.Loaded)?.json
+                if (!encoded.isNullOrBlank()) {
+                    val decoded = AiGatewayEngine.decodeConfig(encoded)
+                    if (decoded.isSuccess) {
+                        _aiGatewayConfig.value = decoded.getOrThrow()
+                        if (companionPrefs.contains(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)) {
+                            companionPrefs.edit().remove(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG).commit()
                         }
                     } else {
-                        decodedCloud.exceptionOrNull()?.let { logSanitizedWarning("decodeCompanion_cloudAi", it) }
-                        companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_CLOUD_AI_HUB)
+                        decoded.exceptionOrNull()?.let { logSanitizedWarning("decodeCompanion_aiGateway", it) }
+                        companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)
                     }
                 } else {
-                    val legacyCloud = companionPrefs.getString(CompanionStorageContract.KEY_CLOUD_AI_HUB, null)
-                    if (!legacyCloud.isNullOrBlank()) {
-                        val decodedLegacyCloud = runCatching {
-                            CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), legacyCloud)
-                        }
-                        if (decodedLegacyCloud.isSuccess) {
-                            _cloudAiSession.value = decodedLegacyCloud.getOrThrow()
+                    val legacy = companionPrefs.getString(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG, null)
+                    if (!legacy.isNullOrBlank()) {
+                        val decodedLegacy = AiGatewayEngine.decodeConfig(legacy)
+                        if (decodedLegacy.isSuccess) {
+                            _aiGatewayConfig.value = decodedLegacy.getOrThrow()
                             runCatching {
-                                repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, legacyCloud)
-                                companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).commit()
-                            }.onFailure { err ->
-                                logSanitizedWarning("migrateLegacyCompanion_cloudAi", err)
-                            }
+                                repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG, AiGatewayEngine.encodeConfig(_aiGatewayConfig.value))
+                                companionPrefs.edit().remove(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG).commit()
+                            }.onFailure { err -> logSanitizedWarning("migrateLegacyCompanion_aiGateway", err) }
                         } else {
-                            decodedLegacyCloud.exceptionOrNull()?.let { logSanitizedWarning("decodeLegacyCompanion_cloudAi", it) }
-                        }
-                    } else if (extracted.cloudAiSession != null) {
-                        _cloudAiSession.value = extracted.cloudAiSession
-                        runCatching {
-                            repository.saveEncryptedCompanionStore(
-                                CompanionStorageContract.KEY_CLOUD_AI_HUB,
-                                CloudAiHubEngine.hubJson.encodeToString(
-                                    CloudAiHubSessionState.serializer(),
-                                    extracted.cloudAiSession
-                                )
-                            )
-                        }.onFailure { err ->
-                            logSanitizedWarning("extractSaveCompanion_cloudAi", err)
+                            decodedLegacy.exceptionOrNull()?.let { logSanitizedWarning("decodeLegacyCompanion_aiGateway", it) }
+                            companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)
                         }
                     }
                 }
             }
 
-            // 4. Manual AI Handoff session (zero-API co-pilot + lossless legacy Cloud AI migration)
-            if (manualSessionWriteSeq.get() == 0L) {
-                val manualLoad = runCatching {
-                    repository.loadEncryptedCompanionStoreChecked(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF)
-                }.getOrElse { err ->
-                    logSanitizedWarning("loadCompanion_manualAi", err)
-                    CompanionStoreLoadResult.DecryptFailed(err)
-                }
-                if (manualLoad is CompanionStoreLoadResult.DecryptFailed) {
-                    companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF)
-                } else {
-                    companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF)
-                    val encManualAi = (manualLoad as? CompanionStoreLoadResult.Loaded)?.json
-                    var manualDecodeFailed = false
-                    val loadedManual = if (!encManualAi.isNullOrBlank()) {
-                        val decodedManual = runCatching {
-                            ManualAiHandoffEngine.json.decodeFromString(ManualAiHandoffSessionState.serializer(), encManualAi)
-                        }
-                        if (decodedManual.isSuccess) {
-                            decodedManual.getOrThrow()
-                        } else {
-                            manualDecodeFailed = true
-                            decodedManual.exceptionOrNull()?.let { logSanitizedWarning("decodeCompanion_manualAi", it) }
-                            companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF)
-                            null
-                        }
-                    } else if (extracted.manualAiSession != null) {
-                        runCatching {
-                            repository.saveEncryptedCompanionStore(
-                                CompanionStorageContract.KEY_MANUAL_AI_HANDOFF,
-                                ManualAiHandoffEngine.json.encodeToString(
-                                    ManualAiHandoffSessionState.serializer(),
-                                    extracted.manualAiSession
-                                )
-                            )
-                        }.onFailure { err ->
-                            logSanitizedWarning("extractSaveCompanion_manualAi", err)
-                        }
-                        extracted.manualAiSession
-                    } else {
-                        ManualAiHandoffSessionState()
-                    }
-                    if (!manualDecodeFailed && loadedManual != null) {
-                        val legacyCloudState = _cloudAiSession.value
-                        val migratedManual = if (!loadedManual.legacyMigrated && (legacyCloudState.messages.isNotEmpty() || legacyCloudState.contextPolicy.customRedactions.isNotEmpty())) {
-                            val migrated = ManualAiHandoffEngine.migrateFromLegacyCloudSession(legacyCloudState, loadedManual)
-                            runCatching {
-                                repository.saveEncryptedCompanionStore(
-                                    CompanionStorageContract.KEY_MANUAL_AI_HANDOFF,
-                                    ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), migrated)
-                                )
-                            }.onFailure { err ->
-                                logSanitizedWarning("saveMigratedManualAi", err)
-                            }
-                            migrated
-                        } else {
-                            loadedManual
-                        }
-                        if (manualSessionWriteSeq.get() == 0L) {
-                            _manualAiSession.value = migratedManual
-                        }
-                    }
-                }
-            }
-
-            // 5. Integrated AI Agent Vault (encrypted API keys, flight mode, context scope, thread & undo records)
-            if (agentVaultWriteSeq.get() == 0L) {
-                val agentLoad = runCatching {
-                    repository.loadEncryptedCompanionStoreChecked("cairn_ai_agent_vault_json")
-                }.getOrElse { err ->
-                    logSanitizedWarning("loadCompanion_agentVault", err)
-                    CompanionStoreLoadResult.DecryptFailed(err)
-                }
-                if (agentLoad is CompanionStoreLoadResult.DecryptFailed) {
-                    companionStoreDecryptBlockedKeys.add("cairn_ai_agent_vault_json")
-                    _agentErrorBanner.value = "Encrypted AI agent vault could not be decrypted and is protected from overwrite."
-                } else {
-                    companionStoreDecryptBlockedKeys.remove("cairn_ai_agent_vault_json")
-                    val encAgentVault = (agentLoad as? CompanionStoreLoadResult.Loaded)?.json
-                    if (!encAgentVault.isNullOrBlank()) {
-                        val decodedAgentVault = runCatching {
-                            CloudAiHubEngine.hubJson.decodeFromString(AiAgentVaultStore.serializer(), encAgentVault)
-                        }
-                        if (decodedAgentVault.isSuccess) {
-                            if (agentVaultWriteSeq.get() == 0L) {
-                                _agentVault.value = decodedAgentVault.getOrThrow()
-                            }
-                        } else {
-                            decodedAgentVault.exceptionOrNull()?.let { logSanitizedWarning("decodeCompanion_agentVault", it) }
-                            companionStoreDecryptBlockedKeys.add("cairn_ai_agent_vault_json")
-                            _agentErrorBanner.value = "Encrypted AI agent vault data is unreadable and protected from overwrite."
-                        }
-                    }
-                }
-            }
             if (companionStoreDecryptBlockedKeys.isNotEmpty()) {
                 showToast("Some encrypted companion data could not be decrypted and is protected from overwrite")
             }
@@ -2441,39 +2270,7 @@ class SanctuaryViewModel(
                     .onFailure { logSanitizedWarning("deleteCompanion_video", it) }
             }
 
-            cloudSessionWriteSeq.incrementAndGet()
-            val nextCloud = extracted.cloudAiSession ?: CloudAiHubSessionState()
-            _cloudAiSession.value = nextCloud
-            if (extracted.cloudAiSession != null) {
-                runCatching {
-                    val encoded = CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), nextCloud)
-                    repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, encoded)
-                }.onFailure { err ->
-                    logSanitizedWarning("restoreCompanion_cloudAi", err)
-                    showToast("Failed to save restored AI session data")
-                }
-            } else {
-                runCatching { repository.deleteCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB) }
-                    .onFailure { logSanitizedWarning("deleteCompanion_cloudAi", it) }
-            }
-
-            manualSessionWriteSeq.incrementAndGet()
-            val nextManual = extracted.manualAiSession ?: ManualAiHandoffSessionState()
-            _manualAiSession.value = nextManual
-            _manualAiLastParseErrors.value = emptyList()
-            _manualAiRepairPrompt.value = null
-            if (extracted.manualAiSession != null) {
-                runCatching {
-                    val encoded = ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), nextManual)
-                    repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF, encoded)
-                }.onFailure { err ->
-                    logSanitizedWarning("restoreCompanion_manualAi", err)
-                    showToast("Failed to save restored manual AI handoff session")
-                }
-            } else {
-                runCatching { repository.deleteCompanionStore(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF) }
-                    .onFailure { logSanitizedWarning("deleteCompanion_manualAi", it) }
-            }
+            // AI configuration is intentionally excluded from backup/import; preserve the local encrypted setting.
 
             runCatching {
                 val editor = companionPrefs.edit()
@@ -2546,7 +2343,7 @@ class SanctuaryViewModel(
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
         val cleanTags = JournalHubEngine.normalizeTags(tags)
-        val entryId = "jr_$now"
+        val entryId = DateTimeUtils.nextUniqueId("jr", now)
         val entry = JournalEntry(
             id = entryId,
             d = today,
@@ -3935,23 +3732,16 @@ class SanctuaryViewModel(
                     companionStoreDecryptBlockedKeys.clear()
                     journalWriteSeq.incrementAndGet()
                     videoWriteSeq.incrementAndGet()
-                    cloudSessionWriteSeq.incrementAndGet()
-                    manualSessionWriteSeq.incrementAndGet()
-                    agentVaultWriteSeq.incrementAndGet()
                     _journalCompanionStore.value = JournalCompanionStoreSnapshot()
                     _videoProgressMap.value = emptyMap()
-                    _cloudAiSession.value = CloudAiHubSessionState()
-                    _cloudCatalog.value = CloudAiHubEngine.defaultCatalog()
-                    _manualAiSession.value = ManualAiHandoffSessionState()
-                    _manualAiLastParseErrors.value = emptyList()
-                    _manualAiRepairPrompt.value = null
-                    activeAgentRunId.incrementAndGet()
-                    activeAgentCancelFlag.set(true)
-                    activeAgentJob?.cancel()
-                    activeAgentJob = null
-                    _agentVault.value = AiAgentVaultStore()
-                    _agentBusy.value = false
-                    _agentErrorBanner.value = null
+                    activeAiGatewayCancelFlag.set(true)
+                    activeAiGatewayJob?.cancel()
+                    activeAiGatewayJob = null
+                    _aiGatewayConfig.value = AiGatewayEngine.defaultConfig()
+                    _aiGatewayProposal.value = null
+                    _aiGatewayError.value = null
+                    _aiGatewayBusy.value = false
+                    _aiGatewayOfflinePrompt.value = null
                     var resetFailures = 0
                     CompanionStorageContract.ALL_COMPANION_KEYS.forEach { key ->
                         runCatching { repository.deleteCompanionStore(key) }
@@ -3960,11 +3750,6 @@ class SanctuaryViewModel(
                                 logSanitizedWarning("factoryReset_deleteCompanion", it)
                             }
                     }
-                    runCatching { repository.deleteCompanionStore("cairn_ai_agent_vault_json") }
-                        .onFailure {
-                            resetFailures += 1
-                            logSanitizedWarning("factoryReset_deleteAgentVault", it)
-                        }
                     runCatching {
                         val editor = companionPrefs.edit()
                         CompanionStorageContract.ALL_COMPANION_KEYS.forEach { editor.remove(it) }

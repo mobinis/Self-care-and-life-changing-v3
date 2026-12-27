@@ -23,13 +23,11 @@ class Phase7RemainingModulesTest {
     }
 
     @Test
-    fun openSourceHarnessClientHasNoNonNullAssertions() {
-        val client = readMainSource("domain/harness/OpenSourceHarnessClient.kt")
-        assertFalse("OpenSourceHarnessClient must not use !!", client.contains("!!"))
-        assertTrue(
-            "OpenSourceHarnessClient must fall back to IllegalStateException",
-            client.contains("""sessionRes.exceptionOrNull() ?: IllegalStateException("OpenCode session creation failed.")""")
-        )
+    fun aiGatewayTransportHasNoNonNullAssertionsAndBlocksRedirects() {
+        val client = readMainSource("domain/AiGatewayTransport.kt")
+        assertFalse("Gateway transport must avoid !!", client.contains("!!"))
+        assertTrue(client.contains("instanceFollowRedirects = false"))
+        assertTrue(client.contains("MAX_RESPONSE_BYTES"))
     }
 
     @Test

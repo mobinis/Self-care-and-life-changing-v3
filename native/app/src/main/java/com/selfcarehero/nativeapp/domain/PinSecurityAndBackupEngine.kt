@@ -1131,22 +1131,18 @@ object CompanionStorageContract {
     const val PREFS_NAME: String = "cairn_companion_hub_v1"
     const val KEY_JOURNAL_HUB: String = "journal_hub_json"
     const val KEY_VIDEO_PROGRESS: String = "video_progress_json"
-    const val KEY_CLOUD_AI_HUB: String = "cloud_ai_hub_json"
-    const val KEY_MANUAL_AI_HANDOFF: String = "manual_ai_handoff_json"
+    const val KEY_AI_GATEWAY_CONFIG: String = AiGatewayEngine.CONFIG_STORE_KEY
 
     val ALL_COMPANION_KEYS: List<String> = listOf(
         KEY_JOURNAL_HUB,
         KEY_VIDEO_PROGRESS,
-        KEY_CLOUD_AI_HUB,
-        KEY_MANUAL_AI_HANDOFF
+        KEY_AI_GATEWAY_CONFIG
     )
 }
 
 data class ExtractedCompanionStores(
     val journalStore: JournalCompanionStoreSnapshot?,
     val videoProgressMap: Map<String, VideoPlaybackProgress>?,
-    val cloudAiSession: CloudAiHubSessionState?,
-    val manualAiSession: ManualAiHandoffSessionState? = null
 )
 
 object CompanionStateBackupBridge {
@@ -1154,8 +1150,6 @@ object CompanionStateBackupBridge {
         state: AppState,
         journalStore: JournalCompanionStoreSnapshot,
         videoProgressMap: Map<String, VideoPlaybackProgress>,
-        cloudAiSession: CloudAiHubSessionState,
-        manualAiSession: ManualAiHandoffSessionState = ManualAiHandoffSessionState()
     ): AppState {
         val cleanJournal = if (journalStore.metadataById.isEmpty() && journalStore.activeDraft == null) {
             null
@@ -1167,22 +1161,14 @@ object CompanionStateBackupBridge {
         } else {
             VideoProgressStoreSnapshot(items = videoProgressMap)
         }
-        val defaultCloud = CloudAiHubSessionState()
-        val hasCloudData = cloudAiSession != defaultCloud
-        val defaultManual = ManualAiHandoffSessionState()
-        val hasManualData = manualAiSession != defaultManual
         return state.copy(
             journalCompanionStore = cleanJournal,
-            videoProgressStore = cleanVideos,
-            cloudAiSessionBackup = if (hasCloudData) cloudAiSession else null,
-            manualAiSessionBackup = if (hasManualData) manualAiSession else null
+            videoProgressStore = cleanVideos
         )
     }
 
     fun extractCompanionStores(state: AppState): ExtractedCompanionStores = ExtractedCompanionStores(
         journalStore = state.journalCompanionStore,
-        videoProgressMap = state.videoProgressStore?.items,
-        cloudAiSession = state.cloudAiSessionBackup,
-        manualAiSession = state.manualAiSessionBackup
+        videoProgressMap = state.videoProgressStore?.items
     )
 }

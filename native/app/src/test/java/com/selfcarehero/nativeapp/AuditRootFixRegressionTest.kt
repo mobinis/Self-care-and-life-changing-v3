@@ -12,8 +12,6 @@ import com.selfcarehero.nativeapp.data.AppDatabase
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.data.VaultLoadState
 import com.selfcarehero.nativeapp.domain.AlertItem
-import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
-import com.selfcarehero.nativeapp.domain.CloudAiHubSessionState
 import com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge
 import com.selfcarehero.nativeapp.domain.CompanionStorageContract
 import com.selfcarehero.nativeapp.domain.EntityRelationEngine
@@ -22,8 +20,6 @@ import com.selfcarehero.nativeapp.domain.JournalCompanionStoreSnapshot
 import com.selfcarehero.nativeapp.domain.JournalDraftSnapshot
 import com.selfcarehero.nativeapp.domain.JournalHubEngine
 import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
-import com.selfcarehero.nativeapp.domain.ManualAiHandoffEngine
-import com.selfcarehero.nativeapp.domain.ManualAiHandoffSessionState
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.RoadmapGoal
@@ -102,56 +98,16 @@ class AuditRootFixRegressionTest {
     }
 
     @Test
-    fun manualAiCreateHabitAttachesToRealRootPillarInsteadOfOrphanRootZero() {
-        val state = CairnTestFixtures.freshState()
-        val reply = """
-            ```json
-            {
-              "cairn_action_plan": {
-                "actions": [
-                  {
-                    "type": "create_habit",
-                    "params": { "name": "Read 10 pages", "routineTime": "evening", "pillar": "0" }
-                  }
-                ]
-              }
-            }
-            ```
-        """.trimIndent()
-        val parsed = ManualAiHandoffEngine.parseAndValidateAiReply(
-            rawReply = reply,
-            state = state,
-            todayIso = CairnTestFixtures.FIXED_TODAY,
-            nowMs = nowMs
+    fun gatewayConfigIsOptInAndPortableBackupsExcludeCredentials() {
+        val config = com.selfcarehero.nativeapp.domain.AiGatewayEngine.withCredential(
+            com.selfcarehero.nativeapp.domain.AiGatewayEngine.defaultConfig(),
+            "private-test-key"
         )
-        assertTrue("Expected create_habit validation to succeed: ${parsed.errors}", parsed.ok)
-        val exec = ManualAiHandoffEngine.executeApprovedAction(
-            proposalId = parsed.proposals.first().id,
-            appState = state,
-            session = ManualAiHandoffSessionState(proposals = parsed.proposals),
-            todayIso = CairnTestFixtures.FIXED_TODAY,
-            nowMs = nowMs + 100L
-        )
-        assertTrue(exec.ok)
-        val created = exec.nextAppState.nodes.firstOrNull { it.n == "Read 10 pages" }
-        assertNotNull(created)
-        assertTrue("Created habit must attach to a real pillar (p != \"0\")", created!!.p != "0")
-        assertTrue("Parent pillar must exist in roots", exec.nextAppState.nodes.any { it.id == created.p && it.p == "0" })
-        val beforeXp = XpAndStreakEngine.computeProgression(exec.nextAppState.ev).totalXp
-        val completed = XpAndStreakEngine.toggleHabit(
-            state = exec.nextAppState,
-            habitId = created.id,
-            todayStr = CairnTestFixtures.FIXED_TODAY,
-            nowMs = nowMs + 200L
-        )
-        assertTrue(
-            "Expected habit completion event for today",
-            completed.ev.any { it.n == created.id && it.d == CairnTestFixtures.FIXED_TODAY }
-        )
-        assertTrue(
-            "Expected XP to increase after completing habit",
-            XpAndStreakEngine.computeProgression(completed.ev).totalXp > beforeXp
-        )
+        val payload = BackupEngine.createExportPayload(CairnTestFixtures.freshState(), variantId = "native")
+        val json = SanctuaryJson.encodeToString(com.selfcarehero.nativeapp.domain.ExportPayload.serializer(), payload)
+        assertFalse(config.enabled)
+        assertFalse(json.contains("private-test-key"))
+        assertFalse(json.contains(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG))
     }
 
     @Test
@@ -169,19 +125,17 @@ class AuditRootFixRegressionTest {
     }
 
     @Test
-    fun companionBridgeRoundTripsManualAiHandoffSession() {
+    fun companionBridgeRoundTripsJournalAndVideoStoresWithoutAiState() {
         val base = CairnTestFixtures.freshState()
-        val manual = ManualAiHandoffSessionState(draftGoal = "Finish architecture audit")
+        val video = mapOf("v1" to VideoPlaybackProgress(videoId = "v1", watchedSeconds = 45, durationSeconds = 120))
         val wrapped = CompanionStateBackupBridge.attachCompanionStores(
             state = base,
             journalStore = JournalCompanionStoreSnapshot(),
-            videoProgressMap = mapOf("v1" to VideoPlaybackProgress(videoId = "v1", watchedSeconds = 45, durationSeconds = 120)),
-            cloudAiSession = CloudAiHubSessionState(),
-            manualAiSession = manual
+            videoProgressMap = video
         )
-        assertEquals(manual, wrapped.manualAiSessionBackup)
         val extracted = CompanionStateBackupBridge.extractCompanionStores(wrapped)
-        assertEquals(manual, extracted.manualAiSession)
+        assertEquals(video, extracted.videoProgressMap)
+        assertTrue(wrapped.videoProgressStore?.items == video)
     }
 
     @Test
@@ -444,16 +398,14 @@ class AuditRootFixRegressionTest {
         val videoSnap = VideoProgressStoreSnapshot(
             items = mapOf("vid_async" to VideoPlaybackProgress(videoId = "vid_async", watchedSeconds = 90, durationSeconds = 180))
         )
-        val cloudSnap = CloudAiHubSessionState(draftPrompt = "Preserve cloud draft asynchronously")
-
+        val gatewayConfig = com.selfcarehero.nativeapp.domain.AiGatewayEngine.withCredential(
+            com.selfcarehero.nativeapp.domain.AiGatewayEngine.defaultConfig(), "gateway-test-key"
+        )
         val legacyPrefs = app.getSharedPreferences(CompanionStorageContract.PREFS_NAME, Context.MODE_PRIVATE)
         legacyPrefs.edit()
             .putString(CompanionStorageContract.KEY_JOURNAL_HUB, JournalHubEngine.serializeStoreSnapshot(journalSnap))
             .putString(CompanionStorageContract.KEY_VIDEO_PROGRESS, LibraryResourceEngine.serializeVideoProgressStore(videoSnap))
-            .putString(
-                CompanionStorageContract.KEY_CLOUD_AI_HUB,
-                CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), cloudSnap)
-            )
+            .putString(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG, com.selfcarehero.nativeapp.domain.AiGatewayEngine.encodeConfig(gatewayConfig))
             .commit()
 
         val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
@@ -461,12 +413,11 @@ class AuditRootFixRegressionTest {
             !vm.isStateLoading.value &&
                 vm.journalDraft.value?.title == "Async Draft" &&
                 vm.videoProgressMap.value["vid_async"]?.watchedSeconds == 90 &&
-                vm.cloudAiSession.value.draftPrompt == "Preserve cloud draft asynchronously"
+                vm.aiGatewayConfig.value.credential == "gateway-test-key"
         }
-
         assertFalse(legacyPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB))
         assertFalse(legacyPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS))
-        assertFalse(legacyPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB))
+        assertFalse(legacyPrefs.contains(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG))
     }
 
     @Test

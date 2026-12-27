@@ -24,7 +24,6 @@ import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
 import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
 import com.selfcarehero.nativeapp.testutil.MainDispatcherRule
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
-import com.selfcarehero.nativeapp.ui.updateAgentVault
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import org.junit.After
@@ -799,16 +798,16 @@ class VaultImportSafeguardTest {
     }
 
     @Test
-    fun companionStoreDecryptBlockPreventsOverwritingUnreadableAgentVaultAndJournalStore() {
-        val rawUnreadableAgent = "enc_v1:NOT_VALID_BASE64_###_CORRUPT_AGENT_VAULT"
+    fun companionStoreDecryptBlockPreventsOverwritingUnreadableGatewayConfigAndJournalStore() {
+        val rawUnreadableGateway = "enc_v1:NOT_VALID_BASE64_###_CORRUPT_GATEWAY_CONFIG"
         val rawUnreadableJournal = "enc_v1:NOT_VALID_BASE64_###_CORRUPT_JOURNAL_STORE"
         val seedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(seedVm)
         runBlocking {
             seedVm.repository.dao.upsertCompanionStore(
                 CompanionStoreEntity(
-                    storeKey = "cairn_ai_agent_vault_json",
-                    payloadJson = rawUnreadableAgent,
+                    storeKey = com.selfcarehero.nativeapp.domain.CompanionStorageContract.KEY_AI_GATEWAY_CONFIG,
+                    payloadJson = rawUnreadableGateway,
                     updatedAtMs = nowMs
                 )
             )
@@ -824,21 +823,20 @@ class VaultImportSafeguardTest {
 
         val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         AsyncTestAwait.awaitCondition(description = "unreadable companion stores are blocked from overwrite") {
-            "cairn_ai_agent_vault_json" in vm.companionStoreDecryptBlockedKeys &&
+            com.selfcarehero.nativeapp.domain.CompanionStorageContract.KEY_AI_GATEWAY_CONFIG in vm.companionStoreDecryptBlockedKeys &&
                 com.selfcarehero.nativeapp.domain.CompanionStorageContract.KEY_JOURNAL_HUB in vm.companionStoreDecryptBlockedKeys
         }
 
         vm.persistJournalStore(com.selfcarehero.nativeapp.domain.JournalCompanionStoreSnapshot())
-        vm.updateAgentVault { it.copy(selectedModelId = "should-not-overwrite") }
-        AsyncTestAwait.awaitCondition(description = "protection banner and toast emitted") {
-            vm.agentErrorBanner.value?.contains("protected", ignoreCase = true) == true &&
-                vm.toastMessage.value?.contains("protected", ignoreCase = true) == true
+        vm.updateAiGatewayConfig { it.copy(modelId = "should-not-overwrite") }
+        AsyncTestAwait.awaitCondition(description = "protection toast emitted") {
+            vm.toastMessage.value?.contains("protected", ignoreCase = true) == true
         }
 
         runBlocking {
             assertEquals(
-                rawUnreadableAgent,
-                vm.repository.dao.getCompanionStoreSync("cairn_ai_agent_vault_json")?.payloadJson
+                rawUnreadableGateway,
+                vm.repository.dao.getCompanionStoreSync(com.selfcarehero.nativeapp.domain.CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)?.payloadJson
             )
             assertEquals(
                 rawUnreadableJournal,
@@ -847,7 +845,6 @@ class VaultImportSafeguardTest {
                 )?.payloadJson
             )
         }
-        assertNotNull(vm.agentErrorBanner.value)
     }
 
     @Test
@@ -858,7 +855,7 @@ class VaultImportSafeguardTest {
             seedVm.repository.dao.upsertVault(StateVaultEntity("primary", 25, nowMs, corruptPayload))
             seedVm.repository.dao.upsertCompanionStore(
                 CompanionStoreEntity(
-                    storeKey = "cairn_ai_agent_vault_json",
+                    storeKey = com.selfcarehero.nativeapp.domain.CompanionStorageContract.KEY_AI_GATEWAY_CONFIG,
                     payloadJson = corruptPayload,
                     updatedAtMs = nowMs
                 )
@@ -869,7 +866,7 @@ class VaultImportSafeguardTest {
         val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
         assertNotNull(vm.stateLoadError.value)
-        vm.companionStoreDecryptBlockedKeys.add("cairn_ai_agent_vault_json")
+        vm.companionStoreDecryptBlockedKeys.add(com.selfcarehero.nativeapp.domain.CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)
 
         vm.performFactoryReset()
         AsyncTestAwait.awaitCondition(description = "factory reset clears error and blocked keys") {
@@ -877,7 +874,7 @@ class VaultImportSafeguardTest {
                 vm.companionStoreDecryptBlockedKeys.isEmpty() &&
                 vm.toastMessage.value?.contains("starter state", ignoreCase = true) == true
         }
-        assertNull(runBlocking { vm.repository.dao.getCompanionStoreSync("cairn_ai_agent_vault_json") })
+        assertNull(runBlocking { vm.repository.dao.getCompanionStoreSync(com.selfcarehero.nativeapp.domain.CompanionStorageContract.KEY_AI_GATEWAY_CONFIG) })
     }
 
     @Test

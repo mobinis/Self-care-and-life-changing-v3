@@ -4,7 +4,7 @@ import com.selfcarehero.nativeapp.domain.ActiveTimeBlockTimerSession
 import com.selfcarehero.nativeapp.domain.AdvancedReminder
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BookResourceItem
-import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
+import com.selfcarehero.nativeapp.domain.SafeJsonSupport
 import com.selfcarehero.nativeapp.domain.CompoundingMetric
 import com.selfcarehero.nativeapp.domain.ConnectedGoal
 import com.selfcarehero.nativeapp.domain.ConnectedTask
@@ -390,7 +390,7 @@ class EntityRelationIntegrityTest {
         val fixedClock = Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC)
         assertEquals("2026-12-12", DateTimeUtils.formatDateISO(DateTimeUtils.parseDateISO("not-a-date", fixedClock)))
         assertEquals("bad-date", DateTimeUtils.addDays("bad-date", 3))
-        assertFalse(CloudAiHubEngine.isValidYmdDate("2026-99-99"))
-        assertEquals(0L, CloudAiHubEngine.zonedDateTimeToEpochMs("bad-date", "bad-time", "Invalid/Zone"))
+        assertFalse(SafeJsonSupport.isValidYmdDate("2026-99-99"))
+        assertEquals(0L, SafeJsonSupport.zonedDateTimeToEpochMs("bad-date", "bad-time", "Invalid/Zone"))
     }
 }

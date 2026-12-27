@@ -10,6 +10,9 @@ import com.selfcarehero.nativeapp.domain.ClxValidationResult
 import com.selfcarehero.nativeapp.domain.CxextPlatformEngine
 import com.selfcarehero.nativeapp.domain.JournalEntry
 import com.selfcarehero.nativeapp.domain.MoneyPillarState
+import com.selfcarehero.nativeapp.testutil.LocalLoopbackHttpServer
+import com.selfcarehero.nativeapp.testutil.ScriptedHttpResponse
+import java.util.concurrent.atomic.AtomicBoolean
 import com.selfcarehero.nativeapp.domain.BackupEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -98,22 +101,159 @@ class V4CapabilitiesEngineTest {
             jr = listOf(JournalEntry(id = "j1", d = "2026-12-22", t = "Private secret reflection")),
             moneyPillar = MoneyPillarState()
         )
-        val scoped = AiGatewayEngine.buildScopedPayload(state, "RoleplayCommunicationScenario", "Help me reply", emptySet())
+        val config = AiGatewayEngine.defaultConfig()
+        val scoped = AiGatewayEngine.buildScopedPayload(state, config, "ReflectionAssistance", "Help me reflect")
         assertTrue(scoped.includedIds.isEmpty())
         assertFalse(scoped.dataToBeSentPreview.contains("Private secret reflection"))
 
-        val bad = AiGatewayEngine.parseDraftJson("RoleplayCommunicationScenario", "broken {{{", listOf("User Input"))
+        val bad = AiGatewayEngine.parseDraftJson("ReflectionAssistance", "broken {{{", listOf("User Input"))
         assertTrue(bad is AiGatewayParseResult.Invalid)
         assertEquals("broken {{{", (bad as AiGatewayParseResult.Invalid).editableDraftText)
 
         val good = AiGatewayEngine.parseDraftJson(
-            "RoleplayCommunicationScenario",
+            "ReflectionAssistance",
             """{"title":"Calm Reply","summary":"Hold boundary calmly."}""",
             listOf("User Input")
         )
         assertTrue(good is AiGatewayParseResult.Valid)
         val prop = (good as AiGatewayParseResult.Valid).proposal
         assertTrue(prop.disclaimer.contains("Not Medical/Clinical Advice"))
+    }
+
+    @Test
+    fun aiGatewayStoredContextRequiresPerRequestSelectionAndTaskScopeGrant() {
+        val state = AppState(learnedItems = listOf(com.selfcarehero.nativeapp.domain.LearnedItem(
+            id = "l1",
+            title = "Boundary notes",
+            takeaway = "Pause before replying"
+        )))
+        val itemId = "learning:l1"
+        val granted = AiGatewayEngine.withScopePermission(
+            AiGatewayEngine.withTaskPermission(AiGatewayEngine.defaultConfig(), "TutorExplanation", true),
+            "learning_notes",
+            true
+        )
+        val unselected = AiGatewayEngine.buildScopedPayload(state, granted, "TutorExplanation", "Explain", emptySet())
+        val selected = AiGatewayEngine.buildScopedPayload(state, granted, "TutorExplanation", "Explain", setOf(itemId))
+        assertTrue(unselected.includedIds.isEmpty())
+        assertEquals(listOf(itemId), selected.includedIds)
+        assertTrue(AiGatewayEngine.canSendPayload(granted, selected).allowed)
+        val revoked = AiGatewayEngine.withScopePermission(granted, "learning_notes", false)
+        assertFalse(AiGatewayEngine.canSendPayload(revoked, selected).allowed)
+    }
+
+    @Test
+    fun aiGatewayJournalRequiresScopeAndRecordConsentThenRevocationBlocksSend() {
+        val state = AppState(jr = listOf(JournalEntry(id = "j1", d = "2026-12-22", t = "Tender reflection")))
+        val taskGranted = AiGatewayEngine.withTaskPermission(AiGatewayEngine.defaultConfig(), "ReflectionAssistance", true)
+        val scopeGranted = AiGatewayEngine.withScopePermission(taskGranted, "journal", true)
+        val beforeConsent = AiGatewayEngine.buildScopedPayload(state, scopeGranted, "ReflectionAssistance", "Reflect", setOf("journal:j1"))
+        assertTrue(beforeConsent.includedIds.isEmpty())
+        val consented = AiGatewayEngine.withRecordConsent(scopeGranted, "journal:j1", true)
+        val afterConsent = AiGatewayEngine.buildScopedPayload(state, consented, "ReflectionAssistance", "Reflect", setOf("journal:j1"))
+        assertEquals(listOf("journal:j1"), afterConsent.includedIds)
+        assertTrue(AiGatewayEngine.canSendPayload(consented.copy(enabled = true, credential = "key"), afterConsent).allowed)
+        val revoked = AiGatewayEngine.withRecordConsent(consented, "journal:j1", false)
+        assertFalse(AiGatewayEngine.canSendPayload(revoked.copy(enabled = true, credential = "key"), afterConsent).allowed)
+    }
+
+    @Test
+    fun aiGatewayNeverIncludesFinancePeopleRecordingOrSecuritySecretScopesWithoutTaskContract() {
+        val state = AppState(
+            relationshipContacts = listOf(com.selfcarehero.nativeapp.domain.RelationshipContact(id = "p1", name = "Private person")),
+            moneyPillar = MoneyPillarState(accounts = listOf(com.selfcarehero.nativeapp.domain.MoneyAccount(id = "m1", name = "Private account"))),
+            englishPracticeStudio = com.selfcarehero.nativeapp.domain.EnglishPracticeStudioState(
+                speakingHistory = listOf(com.selfcarehero.nativeapp.domain.EnglishSpeakingPracticeRecord(id = "r1", spokenDraftText = "Private voice transcript"))
+            )
+        )
+        val config = AiGatewayEngine.defaultConfig().copy(
+            allowedTaskIds = listOf("TutorExplanation"),
+            grantedScopes = AiGatewayEngine.SCOPES.map { it.id }
+        )
+        val pool = AiGatewayEngine.contextPool(state)
+        val allIds = pool.map { it.id }.toSet()
+        val payload = AiGatewayEngine.buildScopedPayload(state, config, "TutorExplanation", "Explain", allIds)
+        assertTrue(payload.includedIds.isEmpty())
+        assertFalse(payload.dataToBeSentPreview.contains("Private person"))
+        assertFalse(payload.dataToBeSentPreview.contains("Private account"))
+        assertFalse(payload.dataToBeSentPreview.contains("Private voice transcript"))
+        assertFalse("security_secrets" in config.grantedScopes.filter { it in AiGatewayEngine.ALWAYS_BLOCKED_SCOPES })
+    }
+
+    @Test
+    fun aiGatewayProposalLabelsUncertaintyAndDoesNotInventSources() {
+        val result = AiGatewayEngine.parseDraftJson(
+            "ResearchWithSources",
+            """{"title":"Research plan","summary":"Verify the idea.","sources":["https://example.org/article","not-a-url"],"confidence":0.2}""",
+            listOf("User Input")
+        ) as AiGatewayParseResult.Valid
+        assertTrue(result.proposal.provenance.contains("AI-Generated Draft"))
+        assertTrue(result.proposal.uncertaintyLabel.contains("uncertainty", ignoreCase = true))
+        assertEquals(listOf("https://example.org/article"), result.proposal.modelSuggestedSources)
+        assertTrue(result.proposal.requiresVerification)
+        assertFalse(result.proposal.actionKind in AiGatewayEngine.APPLICABLE_ACTION_KINDS)
+    }
+
+    @Test
+    fun aiGatewayPermissionDenialAndOfflineFallbackNeverInvokeTransport() {
+        var invoked = false
+        val outcome = AiGatewayEngine.requestAssistance(
+            state = AppState(),
+            config = AiGatewayEngine.defaultConfig(),
+            taskId = "TutorExplanation",
+            userPrompt = "Explain this",
+            transport = { _, _ ->
+                invoked = true
+                com.selfcarehero.nativeapp.domain.AiGatewayTransportResult.Success("{}", 1, "fixture", "model")
+            }
+        )
+        assertTrue(outcome is com.selfcarehero.nativeapp.domain.AiGatewayOutcome.Failure)
+        assertFalse(invoked)
+    }
+
+    @Test
+    fun aiGatewayGeminiTransportUsesHeaderSecretAndParsesLoopbackReply() {
+        LocalLoopbackHttpServer {
+            ScriptedHttpResponse(
+                body = """{"candidates":[{"content":{"parts":[{"text":"{\\"title\\":\\"Small lesson\\",\\"summary\\":\\"Try one step.\\",\\"prompt\\":\\"What is one step?\\",\\"answer\\":\\"Start small.\\",\\"confidence\\":0.6}"}]}}]}"""
+            )
+        }.use { server ->
+            val request = com.selfcarehero.nativeapp.domain.AiGatewayTransportRequest(
+                providerId = "google_gemini",
+                protocol = "google_gemini",
+                baseUrl = server.baseUrl,
+                modelId = "gemini-2.5-flash",
+                credential = "secret-fixture-key",
+                systemPrompt = "Return JSON",
+                userPrompt = "Explain a small habit",
+                timeoutSeconds = 5
+            )
+            val result = com.selfcarehero.nativeapp.domain.AiGatewayTransport.dispatch(request, AtomicBoolean(false))
+            assertTrue(result is com.selfcarehero.nativeapp.domain.AiGatewayTransportResult.Success)
+            val wire = server.recordedRequests.single()
+            assertEquals("/v1beta/models/gemini-2.5-flash:generateContent", wire.path)
+            assertNull(wire.query)
+            assertTrue(wire.headers.keys.any { it.equals("x-goog-api-key", true) })
+            assertFalse(wire.body.contains("secret-fixture-key"))
+        }
+    }
+
+    @Test
+    fun aiGatewayTransportClassifiesInvalidKeyRedirectOversizeAndCancellation() {
+        LocalLoopbackHttpServer { ScriptedHttpResponse(statusCode = 401, body = """{"error":{"message":"invalid key"}}""") }.use { server ->
+            val request = com.selfcarehero.nativeapp.domain.AiGatewayTransportRequest(
+                "openai_compatible", "openai_compatible", server.baseUrl, "gpt-test", "fixture-secret", "system", "user", 5
+            )
+            val result = com.selfcarehero.nativeapp.domain.AiGatewayTransport.dispatch(request, AtomicBoolean(false))
+            assertTrue(result is com.selfcarehero.nativeapp.domain.AiGatewayTransportResult.Failure)
+            assertEquals(com.selfcarehero.nativeapp.domain.AiGatewayErrorCategory.INVALID_KEY, (result as com.selfcarehero.nativeapp.domain.AiGatewayTransportResult.Failure).category)
+            assertFalse(result.safeMessage.contains("fixture-secret"))
+        }
+        val cancelled = com.selfcarehero.nativeapp.domain.AiGatewayTransport.dispatch(
+            com.selfcarehero.nativeapp.domain.AiGatewayTransportRequest("google_gemini", "google_gemini", "http://127.0.0.1:9", "gemini-2.5-flash", "key", "s", "u", 5),
+            AtomicBoolean(true)
+        )
+        assertEquals(com.selfcarehero.nativeapp.domain.AiGatewayErrorCategory.CANCELLED, (cancelled as com.selfcarehero.nativeapp.domain.AiGatewayTransportResult.Failure).category)
     }
 
     @Test
