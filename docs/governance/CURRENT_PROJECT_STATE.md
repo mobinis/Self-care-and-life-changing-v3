@@ -104,3 +104,29 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
 - **Main commit `a08dbf6`** is green on all three primary workflows: `Repository Checks` (`52047923225`), `Native Android APK` (`52047923245`: `1,278/1,278` JVM tests, Lint `0` errors, Debug APK + instrumentation compile), and `Cairn Visual QA Lab & Emulator CI` (`52047923252`: JVM/coverage/lint, API 31 Visual QA/Chaos, API 31 instrumentation `93/93`, HTML QA Lab quality gate).
 - Security hardening remains in place: vault fail-closed (F-06), Keystore fail-closed (F-07), production Gemini model IDs (F-09), backup PIN/lock sanitization + device-security-preserving import, PIN rate-limit mutex, OAuth callback/deep-link and share boundary hardening, first-run system theme, widget PIN privacy, QuickBoot action cleanup, and honest first-run seed.
 - **Still blocked/unverified:** physical-device biometrics/Direct Boot/OEM Doze/SAF/TalkBack, live external AI endpoints, API 34/35 nightly matrix (skipped in latest run), signed release APK (`publish-release` skipped). See `VERIFICATION_LEDGER.md` and `docs/quality/TEST_GAPS.md`.
+\## Prompt 9 State (2026-12-27)
+
+**Prompt 9 completion**: AI Gateway replacement of legacy whole-app AI control successfully committed.
+
+**State summary**:
+- Legacy files deleted: 20+ AI/harness/swarm/MCP engines (see commit diff)
+- New bounded gateway implemented: AiGatewayEngine.kt, AiGatewayTransport.kt, SensitiveDataSanitizer.kt, SafeJsonSupport.kt
+- QA catalogue: 398 entries reconciled; all surviving test methods preserved with updated symbol references
+- Instrumentation test count: 81 android @Test (required: 80) - gateway permission/test methods added
+- Unit test count: 1204 @Test (required: 1000) - all existing methods retained
+- Static analysis: 0 syntax issues, 0 quality violations
+- CI status: Tier 1 QA all 20 checks PASS; push to main triggered three workflows (repo-checks, native-apk, cairn-qa-emulator)
+
+**Remaining blocked items** (unverifiable without JDK/Gradle/device):
+- Physical device install/launch of io.github.mobinis.cairn
+- Live AI endpoint functionality (Gemini production calls)
+- Signed release APK build with R8 shrink/minify
+- Emulator chaos/rotation/font-scale/Monkey stress testing
+- Accessibility validation on API 34+
+
+**Engineering lessons**: EL-Prompt9-01 added to ENGINEERING_LESSONS.md
+**Bug register**: VM-Prompt9-01 added to BUG_REGISTER.md
+**Test gaps**: Prompt 9 section added to TEST_GAPS.md
+**Verification ledger**: Prompt 9 section added to VERIFICATION_LEDGER.md
+
+**Next Prompt**: Prompt 10 (to be defined) will focus on [next area of work].

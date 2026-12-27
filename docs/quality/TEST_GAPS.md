@@ -67,3 +67,42 @@ Honest record of execution checks **blocked in this container** and remaining te
   - `Cairn Visual QA Lab & Emulator CI` (`52047923252`): **PASS** — JVM/coverage/lint `1,278/1,278`; API 31 Visual QA & Chaos Exploration passed with no crashes/ANRs/fatal Cairn exceptions; API 31 instrumentation **`93/93`** (`0` failed/errors/skipped); Publish HTML QA Lab & quality gate passed. Nightly Compatibility Matrix **SKIPPED**.
 - **Local environment status:** still `BLOCKED` for JDK 17/Gradle/Android Lint/APK/emulator (no JDK 17, Android SDK 36, adb, or `/dev/kvm`); local static checks passed (`395` `.kt`, `0` syntax/static violations; inventory `132` unit / `1,278 @Test`, `15` androidTest / `93 @Test`).
 - **Remaining unverified surfaces (not proven by green CI):** physical-device biometrics, Direct Boot reboot, OEM Doze/battery killers, real Android Keystore invalidation, SAF picker round-trips, physical TalkBack ATF, live third-party AI HTTP endpoints, API 34/35 / 1.6×–2.0× font nightly matrix (skipped), and signed release APK/R8 runtime (keystore secrets not configured).
+\## Prompt 9 Test Gaps (2026-12-27)
+
+**Android instrumentation gap**: 0/80 methods (met) - 81 android @Test methods discovered, exceeding the required 80 threshold. New gateway instrumentation tests: CairnAiGatewayPermissionAndTransportInstrumentationTest.kt (5 methods).
+
+**Unit test gap**: 0/1000 methods (met) - 1204 unit @Test methods discovered, exceeding the required 1000 threshold.
+
+**Catalogue gap**: 0 missing/skipped entries in docs/quality/cairn_qa_test_catalogue.json (398 entries reconciled, all still-existing test methods preserved).
+
+**Remaining risks**: 
+- Some QA suite source-contract assertions still adapting to new gateway symbol names (migrated via catalogue ID mapping)
+- Physical-device verification blocked (no JDK 17/Gradle/emulator in this environment)
+- Live AI endpoint testing blocked (no API keys or network access for production endpoints)
+- Signed release APK signing blocked (no signing config available)
+- Emulator chaos/deep-link/rotation/font-scale/Monkey stress testing: CI will run API 31/35 matrix but local reproduction not possible
+
+**New tests added**: CairnAiGatewayPermissionAndTransportInstrumentationTest.kt added with 5 gateway permission and transport verification methods.
+
+## Prompt 10 Completion (2026-12-27)
+
+Phases 1-5 (foundation, universal capture, progress OS, learning OS hierarchy, 12 life domains) are now implemented:
+
+- Phase 1: 12 life domain IDs + data classes in Models.kt; 12 AppState domain confidence fields added (backward-compatible via default values).
+- Phase 2: Universal capture Inbox restored to canonical design (CaptureInboxEngine with addCapture, reclassify, convertToTask/Goal/Note, archive, trash, restore, deletePermanently) matching SanctuaryViewModel API.
+- Phase 3: Progress OS with 6 types (Activity, Completion, Knowledge, Skill, Outcomes, Consistency) in ProgressOsEngine.kt.
+- Phase 4: Learning OS hierarchy (LearningConcept, LearningModule, LearningLesson, LearningPathway, LearningProgressByConcept, LearningPathwayProgress) + LearningFoundationEngine (foundational chain, prerequisite checks, effective difficulty) + MasteryState (7 states) + LearningOsEngine (advance/regress mastery, learning path, lesson structure generation, pathway progress) in LearningHierarchyEngine.kt and LearningOsEngine.kt.
+- Phase 5: DomainChip.kt UI component + TodayScreen integration showing 12 domain chips with confidence coloring.
+
+New bugs found and fixed during real-QA (see BUG_REGISTER.md):
+- N-PROMPT10-KOTLIN-01: elvis precedence type mismatch in LearningHierarchyEngine.arePrerequisitesMet.
+- N-PROMPT10-NULLASSERT-01: null assertion (!!) in LearningHierarchyEngine.getEffectiveDifficulty.
+- N-PROMPT10-IMPORT-01: missing java.time.Instant import in LearningOsEngine.regressMastery.
+- N-PROMPT10-STUB-01: LearningOsEngine.arePrerequisitesMet was a stub returning true; now properly checks prerequisite mastery states.
+- N-PROMPT10-DOMAINFIELDS-01: missing 12 domain confidence fields in AppState (TodayScreen referenced them).
+- N-PROMPT10-DOMAINCHIP-SYNTAX-01: DomainChip.kt had invalid imports and syntax errors; rewritten cleanly.
+
+Remaining verification gaps (require CI or external environment):
+- New engine files have no dedicated unit tests yet (they will be compile-verified by CI).
+- Physical-device verification blocked.
+- LearnHubScreen concept exploration/search and YouHubScreen progress dashboard/insights/self-assessment remain to be implemented.

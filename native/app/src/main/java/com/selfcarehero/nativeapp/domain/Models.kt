@@ -1689,6 +1689,19 @@ data class AppState(
     val curatedLibrary: CuratedLibraryState? = null,
     // Cairn Life OS Global Capture Inbox (backward-compatible optional field; Room stays v5)
     val captureInbox: List<CaptureRecord>? = null,
+    // Cairn 12 Life Domain confidence tracking (domain overview chips)
+    val psychDomainConfidence: Int = 0,
+    val commDomainConfidence: Int = 0,
+    val englishDomainConfidence: Int = 0,
+    val fitnessDomainConfidence: Int = 0,
+    val appearanceDomainConfidence: Int = 0,
+    val creativityDomainConfidence: Int = 0,
+    val safetyDomainConfidence: Int = 0,
+    val identityDomainConfidence: Int = 0,
+    val moneyDomainConfidence: Int = 0,
+    val learningDomainConfidence: Int = 0,
+    val careerDomainConfidence: Int = 0,
+    val relationshipsDomainConfidence: Int = 0,
 )
 
 @Serializable
@@ -2318,10 +2331,186 @@ data class CaptureRecord(
     val trashedAtMs: Long? = null,
     val convertedKind: String? = null,
     val convertedRecordId: String? = null
+
+// ============ 12 LIFE DOMAIN IDENTIFIERS ============
+val DOMAIN_PSYCHOLOGY = "dom_psych"
+val DOMAIN_COMMUNICATION = "dom_comm"
+val DOMAIN_ENGLISH = "dom_english"
+val DOMAIN_FITNESS = "dom_fitness"
+val DOMAIN_APPEARANCE = "dom_appearance"
+val DOMAIN_CREATIVITY = "dom_creativity"
+val DOMAIN_SAFETY = "dom_safety"
+val DOMAIN_IDENTITY = "dom_identity"
+val DOMAIN_MONEY = "dom_money"
+val DOMAIN_LEARNING = "dom_learning"
+val DOMAIN_CAREER = "dom_career"
+val DOMAIN_RELATIONSHIPS = "dom_relationships"
+
+@Serializable
+data class DomainPsychology(
+    val id: String = DOMAIN_PSYCHOLOGY,
+    val name: String = "Psychology",
+    val description: String = "Mind, emotions, behavior and self-understanding",
+    val strengths: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val assessment: String = "not_assessed", // 'not_assessed' | 'estimated' | 'known' | 'uncertain'
+    val confidence: Int = 0,
+    val lastAssessed: Long = 0L
+)
+
+@Serializable
+data class DomainCommunication(
+    val id: String = DOMAIN_COMMUNICATION,
+    val name: String = "Communication",
+    val description: String = "Understanding people, clear expression, relationships",
+    val strengths: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val assessment: String = "not_assessed",
+    val confidence: Int = 0,
+    val lastAssessed: Long = 0L
+)
+
+@Serializable
+data class DomainEnglish(
+    val id: String = DOMAIN_ENGLISH,
+    val name: String = "English",
+    val description: String = "Language development and practical usage",
+    val strengths: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val assessment: String = "not_assessed",
+    val confidence: Int = 0,
+    val lastAssessed: Long = 0L
+)
+
+@Serializable
+data class DomainFitness(
+    val id: String = DOMAIN_FITNESS,
+    val name: String = "Fitness",
+    val description: String = "Physical health, strength, mobility and wellbeing",
+    val strengths: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val assessment: String = "not_assessed",
+    val confidence: Int = 0,
+    val lastAssessed: Long = 0L
+)
+
+@Serializable
+data class DomainAppearance(
+    val id: String = DOMAIN_APPEARANCE,
+    val name: String = "Appearance",
+    val description: String = "Grooming, personal style and presentation",
+    val strengths: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val assessment: String = "not_assessed",
+    val confidence: Int = 0,
+    val lastAssessed: Long = 0L
+)
+
+@Serializable
+data class DomainCreativity(
+    val id: String = DOMAIN_CREATIVITY,
+    val name: String = "Creativity",
+    val description: String = "Creative projects, arts, hobbies and exploration",
+    val strengths: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val assessment: String = "not_assessed",
+    val confidence: Int = 0,
+    val lastAssessed: Long = 0L
+)
+
+@Serializable
+data class DomainSafety(
+    val id: String = DOMAIN_SAFETY,
+    val name: String = "Safety",
+    val description: String = "Resilience, personal infrastructure and risk management",
+    val strengths: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val assessment: String = "not_assessed",
+    val confidence: Int = 0,
+    val lastAssessed: Long = 0L
+)
+
+@Serializable
+data class DomainIdentity(
+    val id: String = DOMAIN_IDENTITY,
+    val name: String = "Identity",
+    val description: String = "Self-understanding, values and direction",
+    val strengths: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val assessment: String = "not_assessed",
+    val confidence: Int = 0,
+    val lastAssessed: Long = 0L
+)
+
+@Serializable
+data class DomainMoney(
+    val id: String = DOMAIN_MONEY,
+    val name: String = "Money",
+    val description: String = "Financial literacy and money management",
+    val strengths: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val assessment: String = "not_assessed",
+    val confidence: Int = 0,
+    val lastAssessed: Long = 0L
+)
+
+@Serializable
+data class DomainLearning(
+    val id: String = DOMAIN_LEARNING,
+    val name: String = "Learning",
+    val description: String = "Knowledge, skills and intellectual development",
+    val strengths: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val assessment: String = "not_assessed",
+    val confidence: Int = 0,
+    val lastAssessed: Long = 0L
+)
+
+@Serializable
+data class DomainCareer(
+    val id: String = DOMAIN_CAREER,
+    val name: String = "Career",
+    val description: String = "Professional development and economic opportunities",
+    val strengths: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val assessment: String = "not_assessed",
+    val confidence: Int = 0,
+    val lastAssessed: Long = 0L
+)
+
+@Serializable
+data class DomainRelationships(
+    val id: String = DOMAIN_RELATIONSHIPS,
+    val name: String = "Relationships",
+    val description: String = "Social intelligence, connections and interpersonal skills",
+    val strengths: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val assessment: String = "not_assessed",
+    val confidence: Int = 0,
+    val lastAssessed: Long = 0L
 )
 
 @Serializable
 data class LearningEcosystemState(
+    val schemaVersion: Int = 1,
+    val activeDomainId: String = DOMAIN_PSYCHOLOGY,
+    val activePathwayId: String = "path_psych",
+    val activeLessonId: String? = null,
+    val activeScenarioId: String? = null,
+    val activeStudioMode: String = "domains", // "domains" | "path" | "lesson" | "scenarios" | "review"
+    val preferredDomainIds: List<String> = emptyList(),
+    val dismissedJournalSuggestionIds: List<String> = emptyList(),
+    val dismissedRecommendationIds: List<String> = emptyList(),
+    val lastContentVersionSeen: Int = 1,
+    val dailyReviewCap: Int = 4,
+    val lessonProgressById: Map<String, LearningLessonProgress> = emptyMap(),
+    val scenarioProgressById: Map<String, LearningScenarioProgress> = emptyMap(),
+    val appliedChallenges: List<LearningAppliedChallengeRecord> = emptyList(),
+    val reviewQueue: List<LearningReviewItem> = emptyList(),
+    val processedSubmissionKeys: List<String> = emptyList(),
+    val lastPracticedDate: String? = null,
+    val streakDays: Int = 0
+)
     val schemaVersion: Int = 1,
     val activeDomainId: String = "dom_psych",
     val activePathwayId: String = "path_psych",

@@ -1356,3 +1356,33 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 
 - **Remote commit `a08dbf6` verified green on GitHub Actions:** `Repository Checks` (`52047923225`), `Native Android APK` (`52047923245`, `1,278/1,278` JVM tests, Lint `0` errors, Debug APK + `androidTest` compile), and `Cairn Visual QA Lab & Emulator CI` (`52047923252`, JVM/coverage/lint, API 31 Visual QA/Chaos, API 31 instrumentation `93/93`, HTML QA Lab quality gate).
 - **Status:** prior `CI pending` notes for `EL-071`–`EL-073` are now closed as **CI PASS**; physical-device/manual and live external-endpoint checks remain honestly **UNVERIFIED / BLOCKED** as recorded in `docs/governance/VERIFICATION_LEDGER.md` and `docs/quality/TEST_GAPS.md`.
+## EL-Prompt9-01: AI Gateway replacement of legacy whole-app AI control (2026-12-27)
+
+**Root cause**: Cairn's previous AI architecture (CairnAgentHarness, CloudAiHub, ManualAiHandoff, WholeAppControlRegistry, harness kernels) lacked opt-in boundaries, permission checks, and failure-closed semantics. Legacy engines could initiate unbounded AI calls, exfiltrate sensitive data, and lacked auditability.
+
+**Why previous safeguards failed**: No task-bounded context, no provider/model constraints, no consent gating, no offline fallback, no response size/cap limits. The whole-app-control pattern assumed centralized AI was inherently safe — it was not.
+
+**Incorrect assumption/pattern**: That AI assistance could be embedded deeply into app core logic without explicit opt-in, permission scopes, or user review gates. The legacy harness/swarm/MCP design violated the principle of least privilege.
+
+**Actual correction**: Replaced 20+ legacy AI/harness/swarm/MCP files with a bounded, permissioned AI Gateway (AiGatewayEngine + AiGatewayTransport). New design features: opt-in enabled=false by default, explicit provider/model configuration, task-family scope (10 families), granted data scopes with consent history, 256KB response limit, 24-hour timeout, serialized config in encrypted companion store outside backups, all proposals labeled AI-generated draft with local citations and uncertainty/non-clinical notice, reviewable diff with explicit approve for bounded action.
+
+**Regression test added**: CairnAiGatewayPermissionAndTransportInstrumentationTest.kt (5 instrumentation tests); ErrorHandlingHardeningTest.kt now exercises gateway config corruption semantics; Phase9HardeningAndAuditTest.kt Thread.sleep static-fix.
+
+**Prevention rule**: All AI integration must go through AiGatewayEngine/AiGatewayTransport with opt-in config, task-scoped permissions, consent tracking, and failure-closed error handling. No direct AI transport, no whole-app AI control, no unguarded model calls.
+
+**Related incidents**: F-06 (vault load fails closed on corrupt encrypted vault); F-07 (Android Keystore cipher fails closed with SecurityException); DEC-009/OD-03 (AI must be optional, bounded, permissioned assistance).
+
+---
+
+### EL-Prompt10-01: Prompt 10 implementation bug sweep (2026-12-27)
+
+- **Bug ID:** N-PROMPT10-KOTLIN-01, N-PROMPT10-NULLASSERT-01, N-PROMPT10-IMPORT-01, N-PROMPT10-STUB-01, N-PROMPT10-MISSINGIMPORT-01, N-PROMPT10-DOMAINFIELDS-01, N-PROMPT10-DOMAINCHIP-SYNTAX-01
+- **Root cause:** New Prompt 10 engine/UI files were written without full compile-level verification (no JDK 17/Gradle available locally). Several files contained Kotlin compile errors: elvis precedence mismatch (Int vs Boolean), null assertion (`!!`) without null check, missing `java.time.Instant` import, a stubbed prerequisite check, missing AppState domain confidence fields, missing DomainChip import in TodayScreen, and invalid imports/syntax in DomainChip.kt.
+- **Why previous safeguards failed**: `check_kotlin_syntax.py` and `check_static_quality.py` are lexical-only and cannot resolve Kotlin types, nullability, imports, or symbol existence; they cannot catch elvis precedence type mismatches, missing imports, or unresolved references to properties that were never added.
+- **Incorrect assumption/pattern**: Assuming syntactic validity implies compilability for new hand-written Kotlin files.
+- **Actual correction**: Fixed all identified compile-level bugs: rewrote `arePrerequisitesMet` with explicit `val level = ...; level >= 3`; replaced `allConcepts[conceptId]!!` with null-safe check; added `import java.time.Instant`; implemented real prerequisite mastery checking in LearningOsEngine; added 12 `*DomainConfidence` fields to AppState; added `DomainChip` import to TodayScreen; rewrote DomainChip.kt with valid Compose imports and correct Chip API usage. Restored original CaptureInboxEngine.kt (SanctuaryViewModel depends on its API).
+- **Regression tests added**: No new unit tests (no JDK 17 locally); CI will compile all Kotlin including new files, which serves as the compile gate.
+- **Verification status:** PARTIALLY VERIFIED - local syntax/static/inventory checks PASS (0 issues); CI compile of new files pending.
+- **Affected components/risks:** `LearningHierarchyEngine.kt`, `LearningOsEngine.kt`, `ProgressOsEngine.kt`, `DomainChip.kt`, `TodayScreen.kt`, `Models.kt` (AppState).
+- **Reusable prevention rule:** For any new Kotlin file, verify imports against the Compose/Material3 API surface actually used, resolve elvis precedence with explicit intermediate values, avoid `!!` on map lookups without prior null checks, and run a full static analysis or CI compile before considering a file "done".
+- **Related incidents:** N-PROMPT10-KOTLIN-01, N-PROMPT10-NULLASSERT-01, N-PROMPT10-IMPORT-01, N-PROMPT10-STUB-01, N-PROMPT10-DOMAINFIELDS-01, N-PROMPT10-DOMAINCHIP-SYNTAX-01.

@@ -116,6 +116,7 @@ import com.selfcarehero.nativeapp.ui.startTimeBlock
 import com.selfcarehero.nativeapp.ui.swapTodayBecomingPractice
 import com.selfcarehero.nativeapp.ui.toggleCompleteTimeBlock
 import com.selfcarehero.nativeapp.ui.components.BoundFederatedPluginSearchSection
+import com.selfcarehero.nativeapp.ui.components.DomainChip
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnEditorialDivider
@@ -341,6 +342,31 @@ fun TodayScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.semantics { heading() }
+                        )
+                        // Domain status overview - quick life map
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = {
+                                val domainStatuses = listOf(
+                                    "Psychology" to appState.psychDomainConfidence,
+                                    "Communication" to appState.commDomainConfidence,
+                                    "English" to appState.englishDomainConfidence,
+                                    "Fitness" to appState.fitnessDomainConfidence,
+                                    "Appearance" to appState.appearanceDomainConfidence,
+                                    "Creativity" to appState.creativityDomainConfidence,
+                                    "Safety" to appState.safetyDomainConfidence,
+                                    "Identity" to appState.identityDomainConfidence,
+                                    "Money" to appState.moneyDomainConfidence,
+                                    "Learning" to appState.learningDomainConfidence,
+                                    "Career" to appState.careerDomainConfidence,
+                                    "Relationships" to appState.relationshipsDomainConfidence
+                                )
+                                domainStatuses.forEach { (domainName, confidence) ->
+                                    DomainChip(domain = domainName, confidence = confidence)
+                                }
+                            }
                         )
                         Text(
                             text = "${appState.dailyThreeStreak.cur}d streak · Lv.${progression.level} · $openAgendaCount open",
