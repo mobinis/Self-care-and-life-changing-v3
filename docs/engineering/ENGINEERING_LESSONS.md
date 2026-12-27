@@ -1415,3 +1415,17 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Affected components/risks:** `ProgressOsEngine.kt`, `LearningOsEngine.kt`, `LearningHierarchyEngine.kt`, `DomainChip.kt`.
 - **Reusable prevention rule:** (1) Never assign Int to a Double (or vice versa) property without explicit widening; (2) treat a prerequisite as met only if it exists in the mastery map at the required level; (3) every chain/graph walker needs a visited set, not a step counter; (4) verify UI component parameters against the actual library API (grep existing usages) before writing composables.
 - **Related incidents:** N-PROMPT10-TYPEMISMATCH-01, N-PROMPT10-DIFFICULTY-LOGIC-01, N-PROMPT10-CHAIN-INFINITE-LOOP-01, N-PROMPT10-DOMAINCHIP-REWRITE-01.
+
+---
+### EL-Prompt10-04: Prompt 10 post-review bug sweep round 3 (2026-12-27)
+
+- **Bug IDs:** N-PROMPT10-CAPTURERECORD-PAREN-01, N-PROMPT10-LEARNINGECOSYSTEM-DUP-01, N-PROMPT10-ENUM-INIT-01
+- **Root cause:** More hand-written Kotlin that the regex-based syntax checker cannot catch: a missing `)` in the `CaptureRecord` data class constructor swallowed the rest of Models.kt into the parameter list (cascading "Expecting comma or ')'" errors at every later line), a dangling duplicate of the `LearningEcosystemState` property list remained after the data class closing `)`, and the `MasteryState` enum used an `init` block with parameters (invalid Kotlin).
+- **Why previous safeguards failed:** `check_kotlin_syntax.py` is lexical-only; only a real Kotlin parser (or CI kotlinc/KSP) reveals these.
+- **Incorrect assumption/pattern:** Assuming "0 syntax issues" from the regex checker implies compilability; property-list duplication and missing closing delimiters are classic edit artifacts.
+- **Actual correction:** Restored the `CaptureRecord` closing `)`; removed the dangling `LearningEcosystemState` duplicate block; rewrote `MasteryState` as an enum with constructor property parameters.
+- **Regression tests added:** None (no JDK 17 locally); CI compile of Models.kt and LearningOsEngine.kt pending.
+- **Verification status:** PARTIALLY VERIFIED - local tree-sitter parse (with known grammar false positives for enum member functions / `private constructor(`) and regex checks PASS; CI compile pending.
+- **Affected components/risks:** `Models.kt`, `LearningOsEngine.kt`.
+- **Reusable prevention rule:** (1) After editing any data class, verify the constructor is closed before the next declaration; (2) never declare `val` properties in an enum body and assign them via an `init` block with parameters — use enum constructor parameters; (3) re-parse edited files with a real Kotlin parser when available.
+- **Related incidents:** N-PROMPT10-CAPTURERECORD-PAREN-01, N-PROMPT10-LEARNINGECOSYSTEM-DUP-01, N-PROMPT10-ENUM-INIT-01.

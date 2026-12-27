@@ -6,7 +6,11 @@ import java.time.Instant
 // ============ LEARNING OS HIERARCHY & MASTERY ============
 
 // 6-level mastery progression states
-enum class MasteryState {
+enum class MasteryState(
+    val level: Int,
+    val label: String,
+    val description: String
+) {
     NOT_STARTED(0, "Not started", "You haven't yet explored this concept"),
     DISCOVERED(1, "Discovered", "You have encountered the concept"),
     UNDERSTOOD(2, "Understood", "You can explain the basics"),
@@ -14,16 +18,6 @@ enum class MasteryState {
     APPLIED(4, "Applied", "You have used it in a real or realistic situation"),
     DEMONSTRATED(5, "Demonstrated", "Evidence shows you can perform it reliably"),
     MAINTAINED(6, "Maintained", "You retain and apply it over time")
-    
-    val level: Int
-    val label: String
-    val description: String
-    
-    init level: Int, label: String, description: String {
-        this.level = level
-        this.label = label
-        this.description = description
-    }
     
     fun nextState(): MasteryState {
         val next = (level + 1).coerceAtLeast(0).coerceAtMost(values.size - 1)

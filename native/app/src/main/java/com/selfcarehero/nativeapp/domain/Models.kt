@@ -2331,6 +2331,7 @@ data class CaptureRecord(
     val trashedAtMs: Long? = null,
     val convertedKind: String? = null,
     val convertedRecordId: String? = null
+)
 
 // ============ 12 LIFE DOMAIN IDENTIFIERS ============
 val DOMAIN_PSYCHOLOGY = "dom_psych"
@@ -2494,25 +2495,6 @@ data class DomainRelationships(
 data class LearningEcosystemState(
     val schemaVersion: Int = 1,
     val activeDomainId: String = DOMAIN_PSYCHOLOGY,
-    val activePathwayId: String = "path_psych",
-    val activeLessonId: String? = null,
-    val activeScenarioId: String? = null,
-    val activeStudioMode: String = "domains", // "domains" | "path" | "lesson" | "scenarios" | "review"
-    val preferredDomainIds: List<String> = emptyList(),
-    val dismissedJournalSuggestionIds: List<String> = emptyList(),
-    val dismissedRecommendationIds: List<String> = emptyList(),
-    val lastContentVersionSeen: Int = 1,
-    val dailyReviewCap: Int = 4,
-    val lessonProgressById: Map<String, LearningLessonProgress> = emptyMap(),
-    val scenarioProgressById: Map<String, LearningScenarioProgress> = emptyMap(),
-    val appliedChallenges: List<LearningAppliedChallengeRecord> = emptyList(),
-    val reviewQueue: List<LearningReviewItem> = emptyList(),
-    val processedSubmissionKeys: List<String> = emptyList(),
-    val lastPracticedDate: String? = null,
-    val streakDays: Int = 0
-)
-    val schemaVersion: Int = 1,
-    val activeDomainId: String = "dom_psych",
     val activePathwayId: String = "path_psych",
     val activeLessonId: String? = null,
     val activeScenarioId: String? = null,

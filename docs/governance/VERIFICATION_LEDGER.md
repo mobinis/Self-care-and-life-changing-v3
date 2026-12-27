@@ -145,6 +145,9 @@ Phases 1-5 (foundation, universal capture, progress OS, learning OS hierarchy, 1
 - N-PROMPT10-DIFFICULTY-LOGIC-01: getEffectiveDifficulty treated unseen prerequisites as met and had inverted escalation; prerequisites now require level >= 3 and missing prereqs raise difficulty one step
 - N-PROMPT10-CHAIN-INFINITE-LOOP-01: getPrerequisiteChain and findFoundationalChain looped/duplicated on cyclic prerequisite graphs; both now use visited sets
 - N-PROMPT10-DOMAINCHIP-REWRITE-01: DomainChip rewritten with valid Surface/ BorderStroke + single ellipsized Text
+- N-PROMPT10-CAPTURERECORD-PAREN-01: CaptureRecord data class was missing its closing `)`, breaking parsing of the rest of Models.kt
+- N-PROMPT10-LEARNINGECOSYSTEM-DUP-01: dangling duplicate property block remained after the LearningEcosystemState data class
+- N-PROMPT10-ENUM-INIT-01: MasteryState enum used an `init` block with parameters (invalid Kotlin); rewrote with constructor property parameters
 
 **Local verification status**:
 - Kotlin syntax: 0 issues across 375 files
