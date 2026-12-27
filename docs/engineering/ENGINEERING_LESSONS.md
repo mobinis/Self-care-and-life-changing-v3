@@ -1443,3 +1443,17 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Affected components/risks:** `ProgressOsEngine.kt`.
 - **Reusable prevention rule:** Clamp derived inputs before computing ratios that must stay within 0..1 (or 0..100 for percentages).
 - **Related incidents:** N-PROMPT10-CONSISTENCY-RATIO-01.
+
+---
+### EL-Prompt10-05: Prompt 10 post-review bug sweep round 4 (2026-12-27)
+
+- **Bug IDs:** N-PROMPT10-ENUM-SEMICOLON-01, N-PROMPT10-JAVATERNARY-01, N-PROMPT10-INTVALUE-01
+- **Root cause:** More Java-ism and Kotlin grammar details the regex checker misses: (1) enum entries followed by member functions require a trailing `;` after the last entry; (2) Kotlin has no ternary operator — `cond ? a : b` is Java syntax; (3) `.intValue()` is a java.lang.Number method, not Kotlin stdlib.
+- **Why previous safeguards failed:** Regex/lexical checkers do not model Kotlin grammar rules; tree-sitter DID flag these but they were initially misjudged as false positives. Always verify tree-sitter findings against grammar rules before dismissing them.
+- **Incorrect assumption/pattern:** Writing Java-style expressions in Kotlin; dismissing parser errors without checking the grammar rule.
+- **Actual correction:** Added `;` after the last enum entry; converted both ternaries to `if/else` expressions; replaced `.intValue()` with `.toInt()`.
+- **Regression tests added:** None (no JDK 17 locally); CI compile is the gate.
+- **Verification status:** PARTIALLY VERIFIED - tree-sitter now parses LearningOsEngine.kt clean; CI compile pending.
+- **Affected components/risks:** `LearningOsEngine.kt`.
+- **Reusable prevention rule:** In Kotlin: (1) no ternary operator (use if/else expressions); (2) use `.toInt()`/`.toDouble()`, never `.intValue()`/`.doubleValue()`; (3) enum with members needs `;` after last entry. When a real parser reports an error, check the grammar rule instead of assuming a false positive.
+- **Related incidents:** N-PROMPT10-ENUM-SEMICOLON-01, N-PROMPT10-JAVATERNARY-01, N-PROMPT10-INTVALUE-01.

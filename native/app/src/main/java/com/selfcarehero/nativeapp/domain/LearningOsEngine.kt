@@ -17,8 +17,8 @@ enum class MasteryState(
     PRACTISED(3, "Practised", "You have completed guided and independent practice"),
     APPLIED(4, "Applied", "You have used it in a real or realistic situation"),
     DEMONSTRATED(5, "Demonstrated", "Evidence shows you can perform it reliably"),
-    MAINTAINED(6, "Maintained", "You retain and apply it over time")
-    
+    MAINTAINED(6, "Maintained", "You retain and apply it over time");
+
     fun nextState(): MasteryState {
         val next = (level + 1).coerceAtLeast(0).coerceAtMost(values.size - 1)
         return MasteryState.values()[next]
@@ -165,12 +165,16 @@ object LearningOsEngine {
             domain = concept.domain,
             whyThisMatters = "This concept helps you ${concept.title.toLowerCase().take(50)}...",
             prerequisites = concept.prerequisiteConceptIds.take(3).toList(),
-            plainLanguageExplanation = concept.notes.isNotEmpty() 
-                ? concept.notes.take(500) 
-                : "Learn about ${concept.title.toLowerCase()}",
-            firstPrinciples = concept.estimatedLearningMinutes > 60 
-                ? "Underlying mechanisms involve multiple factors" 
-                : "Basic mechanism of ${concept.title.toLowerCase()}",
+            plainLanguageExplanation = if (concept.notes.isNotEmpty()) {
+                concept.notes.take(500)
+            } else {
+                "Learn about ${concept.title.toLowerCase()}"
+            },
+            firstPrinciples = if (concept.estimatedLearningMinutes > 60) {
+                "Underlying mechanisms involve multiple factors"
+            } else {
+                "Basic mechanism of ${concept.title.toLowerCase()}"
+            },
             diagramModelAnimation = "Diagram illustrating ${concept.title.toLowerCase()}",
             examples = listOf("Example 1: ${concept.title.toLowerCase()} in daily life",
                               "Example 2: Applied situation"),
@@ -195,7 +199,7 @@ object LearningOsEngine {
         val mastered = conceptIds.count { concept ->
             concept.masteryState.level >= 5 // Demonstrated or higher
         }
-        return (mastered.toDouble() / conceptIds.size * 100).intValue()
+        return (mastered.toDouble() / conceptIds.size * 100).toInt()
     }
     
     // Get the short prerequisite chain for display
