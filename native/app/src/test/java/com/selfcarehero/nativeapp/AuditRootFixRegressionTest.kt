@@ -237,13 +237,17 @@ class AuditRootFixRegressionTest {
         assertEquals("", synced.pinHash)
         assertFalse(synced.lockAppLaunch)
         assertFalse(synced.lockJournal)
+        assertEquals(false, synced.isDarkMode)
 
         settings.setPin(rawPin = "2468", lockApp = true)
         settings.resetToDefaults(noPinState)
         val reset = settings.getSnapshot()
         assertFalse(reset.pinLockEnabled)
         assertEquals("", reset.pinHash)
-        assertEquals(false, reset.isDarkMode)
+        assertNull(
+            "Reset to defaults must clear explicit theme preference so system dark mode is honored",
+            reset.isDarkMode
+        )
     }
 
     @Test

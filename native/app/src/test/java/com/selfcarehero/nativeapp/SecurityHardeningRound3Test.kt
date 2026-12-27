@@ -22,6 +22,19 @@ import java.util.zip.ZipOutputStream
 
 class SecurityHardeningRound3Test {
 
+    private fun resolveNativeAppDir(): File {
+        val candidates = listOf(
+            File("native/app"),
+            File("."),
+            File("app"),
+            File("../app")
+        )
+        return candidates.firstOrNull {
+            File(it, "src/main/AndroidManifest.xml").exists() &&
+                File(it, "src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").exists()
+        } ?: error("Unable to locate native/app directory from working dir=${File("").absolutePath}")
+    }
+
     @Test
     fun pinSecurityRejectsMalformedHashesAndOutOfRangeIterations() {
         val validHash = PinSecurity.hashPinWithSalt(
@@ -208,7 +221,10 @@ class SecurityHardeningRound3Test {
 
     @Test
     fun keystoreCipherRejectsPlaintextFallbackOutsideHostTestEnvironment() {
-        val src = File("native/app/src/main/java/com/selfcarehero/nativeapp/data/AndroidKeystoreJournalCipher.kt")
+        val src = File(
+            resolveNativeAppDir(),
+            "src/main/java/com/selfcarehero/nativeapp/data/AndroidKeystoreJournalCipher.kt"
+        )
         val text = src.readText()
         assertTrue(text.contains("isHostUnitTestEnvironment"))
         assertTrue(text.contains("refusing plaintext fallback"))

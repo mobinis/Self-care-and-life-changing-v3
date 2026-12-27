@@ -260,6 +260,10 @@ class SettingsDataStore(context: Context) {
             if (state.isDarkMode) {
                 prefs[Keys.HAS_DARK_PREF] = true
                 prefs[Keys.IS_DARK_MODE] = true
+            } else if (prefs[Keys.HAS_DARK_PREF] == true) {
+                // Keep an explicitly chosen light preference in sync with the vault without
+                // turning a first-run/system-following install (pref unset) into forced light.
+                prefs[Keys.IS_DARK_MODE] = false
             }
             (state.userSettings?.get("name") as? JsonPrimitive)?.contentOrNull
                 ?.takeIf { it.isNotBlank() }

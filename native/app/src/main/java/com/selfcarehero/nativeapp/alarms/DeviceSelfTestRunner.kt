@@ -323,7 +323,11 @@ class DeviceSelfTestRunner(
                     nowMs = nowMs,
                     cryptoIterations = 10_000,
                     roundTripHook = { sampleState ->
-                        isolatedRepo.persistFullState(sampleState, nowMs = nowMs)
+                        isolatedRepo.persistFullState(
+                            sampleState,
+                            nowMs = nowMs,
+                            syncSettings = false
+                        )
                         val repoState = isolatedRepo.getCurrentAppStateSync()
                         val exportedJson = SanctuaryJson.encodeToString(
                             BackupEngine.createExportPayload(repoState, nowMs = nowMs)

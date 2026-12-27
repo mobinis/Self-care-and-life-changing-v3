@@ -6,6 +6,7 @@ import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BecomingEngine
 import com.selfcarehero.nativeapp.domain.BecomingPractice
 import com.selfcarehero.nativeapp.domain.BecomingPreferences
+import com.selfcarehero.nativeapp.domain.BookResourceItem
 import com.selfcarehero.nativeapp.domain.CairnAgentHarnessEngine
 import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
 import com.selfcarehero.nativeapp.domain.CopilotRoutingEngine
@@ -17,6 +18,7 @@ import com.selfcarehero.nativeapp.domain.FieldbookStep
 import com.selfcarehero.nativeapp.domain.GrowthLabHelpers
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalHubEngine
+import com.selfcarehero.nativeapp.domain.LearnedItem
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.domain.ManualAiHandoffEngine
 import com.selfcarehero.nativeapp.domain.OfflineCopilotEngine
@@ -347,7 +349,15 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     /** CAIRN-VM-027 */
     @Test
     fun cairnVm027_recallReviewedCascadeUpdatesLearnedItemAndRipple() {
-        val st = baseState()
+        val st = baseState().copy(
+            learnedItems = listOf(
+                LearnedItem(
+                    id = "qa_learned_1",
+                    title = "Active Recall",
+                    takeaway = "Retrieve before rereading"
+                )
+            )
+        )
         val itemId = st.learnedItems!!.first().id
         val res = EcosystemCascadeAndUndoEngine.applyRecallReviewedCascade(st, itemId, 4, nowMs = nowMs, todayStr = today)
         assertEquals("recall", res.ripple.sourceHub)
@@ -478,7 +488,17 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     /** CAIRN-VM-041 */
     @Test
     fun cairnVm041_growthLabReadingSessionUpdatesBookPagesRead() {
-        val st = baseState()
+        val st = baseState().copy(
+            bookResources = listOf(
+                BookResourceItem(
+                    id = "qa_book_1",
+                    title = "Deep Work",
+                    pagesRead = 12,
+                    totalPages = 200,
+                    status = "reading"
+                )
+            )
+        )
         val book = st.bookResources.first()
         val (updatedBook, _) = GrowthLabHelpers.applyReadingSession(book, 15, 20, today)
         assertEquals(book.pagesRead + 15, updatedBook.pagesRead)

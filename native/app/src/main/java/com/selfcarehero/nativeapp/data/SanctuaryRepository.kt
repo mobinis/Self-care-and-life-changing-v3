@@ -212,7 +212,8 @@ class SanctuaryRepository(
     suspend fun persistFullState(
         state: AppState,
         importSource: String? = null,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        syncSettings: Boolean = true
     ) {
         val migrated = BackupEngine.migrateToLatest(state, nowMs = nowMs)
         val fullJson = SanctuaryJson.encodeToString(migrated)
@@ -399,7 +400,9 @@ class SanctuaryRepository(
             frictionLogs = frictions,
             ecosystemFeed = feedEntities
         )
-        settingsStore.syncFromAppState(migrated, importSource = importSource, nowMs = nowMs)
+        if (syncSettings) {
+            settingsStore.syncFromAppState(migrated, importSource = importSource, nowMs = nowMs)
+        }
     }
 
     suspend fun loadEncryptedCompanionStoreChecked(key: String): CompanionStoreLoadResult {

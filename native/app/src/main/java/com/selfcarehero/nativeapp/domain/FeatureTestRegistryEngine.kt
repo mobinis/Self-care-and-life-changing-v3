@@ -165,9 +165,15 @@ object FeatureTestRegistryEngine {
                 require(!PinSecurity.verifyPin("0000", hash)) { "Wrong PIN accepted" }
                 val after4 = (1..5).fold(PinLockoutState()) { acc, _ -> PinAttemptLimiter.recordFailure(acc, nowMs) }
                 require(PinAttemptLimiter.remainingCooldownSeconds(after4, nowMs + 1_000L) > 0) { "Cooldown not enforced" }
-                val restored = roundTripHook(AppState(pinLockEnabled = true, lockJournal = true))
-                require(restored.pinLockEnabled && restored.lockJournal) { "PIN settings lost in round-trip" }
-                "210k PBKDF2 hash/verify + lockout + backup verified"
+                val restored = roundTripHook(
+                    AppState(pinLockEnabled = true, pinHash = hash, lockJournal = true)
+                )
+                require(
+                    !restored.pinLockEnabled &&
+                        restored.pinHash.isBlank() &&
+                        !restored.lockJournal
+                ) { "Device PIN hash and lock settings must not travel in portable backups" }
+                "210k PBKDF2 hash/verify + lockout + sanitized backup verified"
             },
             "FEAT_SHELL_MVD" to {
                 val n1 = NodeItem(id = "__selftest_mvd_1", p = "body", n = "Water", k = "check")

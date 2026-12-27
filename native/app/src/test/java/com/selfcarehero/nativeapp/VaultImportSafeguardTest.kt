@@ -10,6 +10,7 @@ import com.selfcarehero.nativeapp.data.CompanionStoreEntity
 import com.selfcarehero.nativeapp.data.CompanionStoreLoadResult
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.data.StateVaultEntity
+import com.selfcarehero.nativeapp.data.VaultLoadState
 import com.selfcarehero.nativeapp.data.VaultReplacementBlockedException
 import com.selfcarehero.nativeapp.data.VaultSafeguardStatus
 import com.selfcarehero.nativeapp.domain.AppState
@@ -647,7 +648,7 @@ class VaultImportSafeguardTest {
     }
 
     @Test
-    fun viewModelRestoreLocalSnapshotBlocksEvenWhenCachedLastValidAppStateContainsMatchingSnapshot() {
+    fun viewModelRestoreLocalSnapshotBlocksAfterVaultCorruptsAndDropsStaleCachedState() {
         val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
 
@@ -672,10 +673,13 @@ class VaultImportSafeguardTest {
         runBlocking {
             vm.repository.dao.upsertVault(StateVaultEntity("primary", 25, nowMs + 50L, corruptPayload))
         }
-        AsyncTestAwait.awaitCondition(description = "Room vault reflects corrupt payload while cache retains snapshot") {
-            runBlocking { vm.repository.dao.getPrimaryVaultSync()?.fullStateJson == corruptPayload }
+        // Fail closed: once the stored vault is corrupt, stale cached snapshots must not be
+        // presented as readable state and local snapshot restore must still be blocked.
+        AsyncTestAwait.awaitCondition(description = "corrupt vault fails closed and drops stale cached snapshots") {
+            vm.vaultLoadState.value is VaultLoadState.LockedOrCorrupt &&
+                vm.appState.value.snapshots.none { it.id == "snap_cached_1" }
         }
-        assertTrue(vm.appState.value.snapshots.any { it.id == "snap_cached_1" })
+        assertTrue(vm.appState.value.snapshots.none { it.id == "snap_cached_1" })
 
         vm.restoreLocalSnapshot("snap_cached_1")
         val toast = AsyncTestAwait.awaitValue(description = "blocked cached snapshot restore toast") {
