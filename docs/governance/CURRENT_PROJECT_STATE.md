@@ -96,3 +96,11 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
 1. **Manual Git Synchronization (`B-S0-02`):** Owner manually reconciles `CAIRN_GITHUB_SYNC_MANIFEST.md` plus these local Android recovery, Gradle/CI (`TD-02`), and `docs/` updates into `mobinis/Self-care-and-life-changing-v3`.
 2. **Clear Stage 0 -> Stage 1 External Blockers (`B-S0-01`, `B-S0-03`, `B-S0-04`):** Configure canonical `RELEASE_KEYSTORE_*` GitHub Secrets (`P3-GATE-03`), trigger GitHub Actions CI (`native.yml` & `cairn-qa-emulator.yml`) on JDK 17 + Android SDK 36 + API 35 emulator (`P3-GATE-02`), and supply an anonymized golden Room v5 `.scb`/DB fixture (`P3-GATE-04`).
 3. **Separate Stage 1 Authorization (`P3-GATE-01`):** Only after those blockers clear, issue explicit owner authorization to begin Phase 3 Stage 1 (including `P3-GATE-05` Theme decoupling and `TD-01` v5->v6 migration spike).
+
+---
+
+## Addendum (`2026-12-27`): Phase 3 Security Hardening CI Green
+
+- **Main commit `a08dbf6`** is green on all three primary workflows: `Repository Checks` (`52047923225`), `Native Android APK` (`52047923245`: `1,278/1,278` JVM tests, Lint `0` errors, Debug APK + instrumentation compile), and `Cairn Visual QA Lab & Emulator CI` (`52047923252`: JVM/coverage/lint, API 31 Visual QA/Chaos, API 31 instrumentation `93/93`, HTML QA Lab quality gate).
+- Security hardening remains in place: vault fail-closed (F-06), Keystore fail-closed (F-07), production Gemini model IDs (F-09), backup PIN/lock sanitization + device-security-preserving import, PIN rate-limit mutex, OAuth callback/deep-link and share boundary hardening, first-run system theme, widget PIN privacy, QuickBoot action cleanup, and honest first-run seed.
+- **Still blocked/unverified:** physical-device biometrics/Direct Boot/OEM Doze/SAF/TalkBack, live external AI endpoints, API 34/35 nightly matrix (skipped in latest run), signed release APK (`publish-release` skipped). See `VERIFICATION_LEDGER.md` and `docs/quality/TEST_GAPS.md`.

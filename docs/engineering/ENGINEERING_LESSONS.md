@@ -1349,3 +1349,10 @@ When a new meaningful defect is discovered and fixed, append an entry containing
   9. **Regression Prevention:** Avoid scanning other test files for exact unused-import bans; when a test guards lint/code hygiene, verify both positive usage and negative forbidden cases, and search source-scanning tests before changing imports or fixtures in files they inspect.
   10. **Related:** `EL-072`, `BUG_REGISTER.md` `N-CI-UNIT-ALIGN-03`.
 - **Reusable Prevention Rule:** Source-content assertions are brittle contracts; after legitimately adding an import/fixture, grep for tests that forbid or count that token, and express hygiene checks as "import is paired with usage" where possible.
+
+---
+
+### EL-072 / EL-073 CI Closure Confirmation (`2026-12-27`)
+
+- **Remote commit `a08dbf6` verified green on GitHub Actions:** `Repository Checks` (`52047923225`), `Native Android APK` (`52047923245`, `1,278/1,278` JVM tests, Lint `0` errors, Debug APK + `androidTest` compile), and `Cairn Visual QA Lab & Emulator CI` (`52047923252`, JVM/coverage/lint, API 31 Visual QA/Chaos, API 31 instrumentation `93/93`, HTML QA Lab quality gate).
+- **Status:** prior `CI pending` notes for `EL-071`–`EL-073` are now closed as **CI PASS**; physical-device/manual and live external-endpoint checks remain honestly **UNVERIFIED / BLOCKED** as recorded in `docs/governance/VERIFICATION_LEDGER.md` and `docs/quality/TEST_GAPS.md`.

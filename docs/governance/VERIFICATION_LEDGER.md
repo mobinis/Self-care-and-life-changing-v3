@@ -48,14 +48,28 @@
 
 | Layer | Current Status | Notes |
 |---|---|---|
-| **Static Analysis (Syntax / Inventory / Agent Skills)** | **`VERIFIED`** (`2026-12-22`) | Rules #1–#8 active; `121` unit (`1,215 @Test`) / `13` `androidTest` (`87 @Test`) / `20` TS (`114` cases). |
-| **Android Compilation (`assembleDebug` / `lintDebug` / `assembleRelease`)** | **`PASS` (Debug APKs on `3f57e83b3e`) / `BLOCKED` (Local)** | Debug & instrumentation APKs passed on `50980784781`; Impl 1–11 edited `.kt` files require JDK 17 CI compilation. |
-| **Native JVM Unit Tests (`1,215 @Test`)** | **`PASS` (`1,048` on `3f57e83b3e`) / `CI_PENDING` (`+167`)** | Includes Whole-Life, Money structured evidence, Growth consolidation, Global Search, and `N-BUG-46` lock-session regression test (`1,215 @Test`). |
-| **Web Companion (`bun.lock`, Unit Tests `114/114`, Build)** | **`VERIFIED`** (`2026-12-22`) | `bun install --frozen-lockfile`, `bun run lint`, `bun run test` (`114/114`), `bun run build`, and Playwright multi-viewport/dark/`1.30×` audit passing locally (`0` errors). |
-| **Android Instrumentation (`87 @Test`)** | **`PASS` (`85` on API 26/34/35 `3f57e83b3e`) / `CI_PENDING` (`+2`)** | Issue `#74` marked `CLEAN` (`2026-12-22T05:37:38Z`); latest suite awaits next CI verification. |
-| **Emulator Exploration & Chaos (API 35)** | **`PASS` (`#101` `CLEAN`, `3f57e83b3e` / `50980784781`)** | Job `157390283844` passed cleanly. |
-| **GitHub Pages Site (`docs/site/`)** | **`PASS` (Live v2 deployed by `50980784837`)** | Live at `https://mobinis.github.io/Self-care-and-life-changing-v3/`. |
-| **Physical-Device Verification** | **`UNVERIFIED`** | Direct Boot reboot recovery, OEM `BiometricPrompt`, SAF picker, and real-device TalkBack ATF never executed on physical hardware. |
+| **Static Analysis (Syntax / Inventory / Agent Skills)** | **`VERIFIED`** (`2026-12-27`, local + CI) | Rules #1–#8 active; `248` main / `132` unit (`1,278 @Test`) / `15` `androidTest` (`93 @Test`); `395` Kotlin files, `0` syntax/static violations; agent skills verified (`16` skills, `4` licenses, `3` workflow docs). |
+| **Android Compilation / Lint / Debug APK** | **`PASS`** (`2026-12-27` CI on `a08dbf6`) | `Repository Checks`, `Native Android APK` (`:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, APK verification, `androidTest` compilation), and QA Lab builds all passed. |
+| **Native JVM Unit Tests (`1,278 @Test`)** | **`PASS`** (`1,278/1,278`, `2026-12-27` CI on `a08dbf6`) | Runs `52047923245` (`Native Android APK`) and `52047923252` (`Cairn Visual QA Lab & Emulator CI`): `128` XML files, `1,278` passed, `0` failed/errors/skipped, `425/425` catalogue, `45.26%` line coverage, `0` lint errors. |
+| **Web Companion / Pages Site** | **`RETIRED`** (`2026-12-26`, Blueprint Prompt 2) | React/Vite `src/`, root JS manifests/lockfiles, `docs/site/`, and `pages.yml` removed; no web verification layer remains tracked. |
+| **Android Instrumentation (`93 @Test`)** | **`PASS`** (`93/93`, API 31, `2026-12-27` CI on `a08dbf6`) | Job `160933571095`: `total=93 passed=93 failed=0 errors=0 skipped=0`. Nightly API/font compatibility matrix job was skipped in this scheduled run. |
+| **Visual QA Lab & Chaos Exploration (API 31)** | **`PASS`** (`2026-12-27` CI on `a08dbf6`) | Job `160933571063`: `success`; QA report recorded no chaos/Monkey crashes, ANRs, or fatal Cairn exceptions. |
+| **Physical-Device Verification** | **`UNVERIFIED`** | Direct Boot reboot recovery, OEM `BiometricPrompt`, real Android Keystore invalidation, SAF picker, and real-device TalkBack ATF never executed on physical hardware. |
+| **Release Signing & Production APK** | **`NOT AUTHORIZED / BLOCKED`** | `publish-release` job was skipped (`RELEASE_KEYSTORE_*` secrets not configured/exercised); no production APK built or distributed without explicit owner authorization. |
 | **Release Signing & Production APK** | **`NOT AUTHORIZED / BLOCKED`** | No production APK built or distributed without explicit owner authorization and `RELEASE_KEYSTORE_*` secrets. |
 
 | **2026-12-26** | **Security Hardening: Formerly Protected Subsystems (F-06/F-07/F-09 + Backup/PIN/OAuth/Share/Theme/Widget/Manifest)** | `check_kotlin_syntax.py`, `check_static_quality.py`, `validate-test-inventory.py`, `verify_agent_skills.py` | Local container (Python 3.11.2; no JDK/SDK/KVM) | Commit `75bd775` pushed to `main` | **`PARTIALLY VERIFIED`** *(Static PASS; Gradle/JUnit/Lint/APK/Emulator BLOCKED locally / CI_PENDING)* | Static checks all PASS: Kotlin syntax 0 traps / 395 .kt; static quality 0 violations (248 main / 132 unit / 15 androidTest); inventory 132 unit / 1,278 @Test + 15 androidTest / 93 @Test; agent skills verified (16 skills, 4 licenses, 3 workflow docs). Security hardening committed & pushed: F-06 fail-closed vault mapping, F-07 fail-closed Keystore, F-09 production Gemini model IDs, backup PIN/strip sanitization + withDeviceSecurity import, PIN rate-limit mutex, OAuth cairn://auth/callback routing, file:// share rejection, honest first-run seed, widget PIN privacy, manifest QuickBoot removal, theme default fix. | JDK 17 Gradle compilation (:app:compileDebugKotlin), :app:testDebugUnitTest (1,278 @Test), :app:lintDebug, :app:assembleDebug, :app:assembleRelease, and API 26/34/35 emulator instrumentation remain BLOCKED locally / CI_PENDING; CI will run on main via .github/workflows/native.yml & .github/workflows/cairn-qa-emulator.yml.
+
+---
+
+## 3. Green CI Closure — Phase 3 Security Hardening (`2026-12-27`)
+
+**Remote commit `a08dbf6` on `main`** (includes security hardening `75bd775`, test compile fixes `530bac9`, contract/test fixes `20cb2a2`, and guard fix `a08dbf6`).
+
+| Workflow / Job | Run / Job ID | Result | Details |
+|---|---|---|---|
+| **Repository Checks** | Run `52047923225` | **PASS** (`success`) | Static verification and agent-skills verification passed. |
+| **Native Android APK** | Run `52047923245`, job `160931825438` | **PASS** (`success`) | `:app:testDebugUnitTest` (`1,278/1,278`), `:app:lintDebug` (0 errors), `:app:assembleDebug` + APK verification, `:app:compileDebugAndroidTestKotlin` all passed. `publish-release` skipped. |
+| **Cairn Visual QA Lab & Emulator CI** | Run `52047923252` | **PASS** (`success`) | Build Instrumentation Test APK (`160931824853`), Change-Impact Plan & AI Guardrails (`160931825048`), Build App Debug APK (`160931825072`), Android JVM Unit Tests / Coverage / Lint (`160931825193`, `1,278/1,278`), Visual QA Lab & Chaos Exploration API 31 (`160933571063`), Emulator Instrumentation API 31 (`160933571095`, `93/93`), Publish HTML QA Lab / Quality Gate (`160938114740`) all `success`. Nightly Compatibility Matrix (`160933573391`) skipped. |
+
+**Honest limits:** This closes the CI/emulator/static verification gate for the tracked hardening changes. It does **not** verify physical-device biometrics/Direct Boot reboot/OEM Doze/SAF, live third-party AI HTTP endpoints, or signed release APK distribution; those remain `UNVERIFIED` / `BLOCKED` as listed in the standing table.

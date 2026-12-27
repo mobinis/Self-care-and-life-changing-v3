@@ -56,3 +56,14 @@ Honest record of execution checks **blocked in this container** and remaining te
 - **CI on `65a208b` (after Phase 2 + `style.text1` fix):** `Repository Checks` PASS; APK + androidTest compile PASS; JVM 1,264/1,265 PASS (1 stale `Back to Home` assertion, fixed locally); API 31 instrumentation 92/93 PASS (1 stale Growth Library assertion, fixed locally); QA gate failed by design on those two upstream failures. Both root causes documented in `EL-060` / `BUG_REGISTER.md`.
 - **New Phase 5 coverage added locally (CI pending):** `CaptureInboxEngineTest.kt` (7 pure-JVM tests: validation, ordering, optional labels, reclassify, archive/restore/trash/permanent delete, canonical task/goal/note conversions with idempotent lineage, Vault snapshot counts, Global Search capture indexing + Journal lock isolation, wiring contracts) and `SanctuaryViewModelCoreAndPersistenceTest.globalCaptureInboxPersistsAcrossRestartAndConversionWritesCanonicalTask` (Robolectric Room persistence across VM restart + trash/restore).
 - **Remaining gaps:** API 34 font 1.6 timeouts (`insightsAllSixTabs...`, `inAppCaptureFromQuickActions...`), Prompt 9 duplicate AI/plugin/developer panels, `OPEN-001` owner browser localStorage recovery, owner-gated `OPEN-003`–`OPEN-007`.
+
+---
+
+## 4. Phase 3 Security Hardening — CI Closure (`2026-12-27`)
+
+- **Executed on GitHub Actions (commit `a08dbf6` on `main`):**
+  - `Repository Checks` (`52047923225`): **PASS** — static QA + agent-skills verification.
+  - `Native Android APK` (`52047923245`): **PASS** — `:app:testDebugUnitTest` (`1,278/1,278`, `128` XML files, `0` failed/errors/skipped, `425/425` catalogue, `45.26%` line coverage), `:app:lintDebug` (`0` errors), `:app:assembleDebug` + APK verification, `:app:compileDebugAndroidTestKotlin`; signed release `publish-release` **SKIPPED**.
+  - `Cairn Visual QA Lab & Emulator CI` (`52047923252`): **PASS** — JVM/coverage/lint `1,278/1,278`; API 31 Visual QA & Chaos Exploration passed with no crashes/ANRs/fatal Cairn exceptions; API 31 instrumentation **`93/93`** (`0` failed/errors/skipped); Publish HTML QA Lab & quality gate passed. Nightly Compatibility Matrix **SKIPPED**.
+- **Local environment status:** still `BLOCKED` for JDK 17/Gradle/Android Lint/APK/emulator (no JDK 17, Android SDK 36, adb, or `/dev/kvm`); local static checks passed (`395` `.kt`, `0` syntax/static violations; inventory `132` unit / `1,278 @Test`, `15` androidTest / `93 @Test`).
+- **Remaining unverified surfaces (not proven by green CI):** physical-device biometrics, Direct Boot reboot, OEM Doze/battery killers, real Android Keystore invalidation, SAF picker round-trips, physical TalkBack ATF, live third-party AI HTTP endpoints, API 34/35 / 1.6×–2.0× font nightly matrix (skipped), and signed release APK/R8 runtime (keystore secrets not configured).

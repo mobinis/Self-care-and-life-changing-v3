@@ -119,14 +119,16 @@
 
 | Commit / Workflow | Result | Notes |
 |---|---|---|
-| `75bd775` — `Repository Checks` | **CI_PENDING** | Static QA + agent skills verification on `main` |
-| `75bd775` — `Native Android APK` | **BLOCKED locally / CI_PENDING** | `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:lintDebug` require JDK 17 + Android SDK 36 via CI |
-| `75bd775` — `Cairn QA & Cloud Android Emulator Lab` | **BLOCKED locally / CI_PENDING** | API 31/34/35 emulator instrumentation require adb/KVM via CI |
+| `a08dbf6` — `Repository Checks` | **PASS** (`52047923225`) | Static QA + agent skills verification on `main` |
+| `a08dbf6` — `Native Android APK` | **PASS** (`52047923245`) | `:app:testDebugUnitTest` `1,278/1,278`, `:app:lintDebug` `0` errors, `:app:assembleDebug` + APK verification, `androidTest` compilation all passed; `publish-release` skipped |
+| `a08dbf6` — `Cairn Visual QA Lab & Emulator CI` | **PASS** (`52047923252`) | JVM/coverage/lint `1,278/1,278`, Visual QA/Chaos API 31 passed, API 31 instrumentation `93/93`, Publish HTML QA Lab & quality gate passed; Nightly Compatibility Matrix skipped |
+| `75bd775` / `530bac9` / `20cb2a2` — intermediate CI runs | **FAILED then repaired** | Exposed test-compile errors, 6 runtime test-contract regressions, and 1 source-scanning guard mismatch; all fixed in `530bac9`, `20cb2a2`, `a08dbf6` and confirmed green (see `EL-071`–`EL-073`) |
 
 ### Blocked / deferred
 
 | Item | Status | Reason / next step |
 |---|---|---|
-| Native Gradle compile / JVM / Robolectric / Lint / APK | **NOT RUN locally** | No JDK 17 / Android SDK 36 locally; CI run pending on `main` |
-| API 31/34/35 emulator instrumentation & chaos | **NOT RUN locally** | No adb / KVM locally; CI run pending on `main` |
-| Physical-device biometrics, Direct Boot reboot, OEM Doze, SAF picker | **BLOCKED** | Owner device manual verification |
+| Native Gradle compile / JVM / Robolectric / Lint / APK | **PASS ON CI** (`a08dbf6`, runs `52047923245` / `52047923252`) | Not runnable locally (no JDK 17 / SDK 36); verified on GitHub Actions |
+| API 31 emulator instrumentation & Visual QA/Chaos | **PASS ON CI** (`a08dbf6`: `93/93` instrumentation; Visual QA/Chaos `success`) | Not runnable locally (no adb / KVM); verified on GitHub Actions |
+| API 34/35 / font-scale Nightly Compatibility Matrix, signed release APK | **NOT RUN / SKIPPED** | Matrix job skipped in run `52047923252`; `publish-release` skipped (no keystore secrets exercised) |
+| Physical-device biometrics, Direct Boot reboot, OEM Doze, SAF picker, live AI endpoints | **BLOCKED / UNVERIFIED** | Owner device/manual verification |
