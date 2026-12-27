@@ -196,11 +196,12 @@ object ProgressOsEngine {
         longestStreak: Int = 1,
         lastMissingDay: Long = 0L
     ): ConsistencyRecord {
-        val engagementRatio = if (totalDaysTracked > 0) daysEngaged.toDouble() / totalDaysTracked else 0.0
+        val engagedDays = daysEngaged.coerceAtMost(totalDaysTracked)
+        val engagementRatio = if (totalDaysTracked > 0) engagedDays.toDouble() / totalDaysTracked else 0.0
         return ConsistencyRecord(
             skillOrConceptId = skillOrConceptId,
             consistencyType = consistencyType,
-            daysEngaged = daysEngaged.coerceAtMost(totalDaysTracked),
+            daysEngaged = engagedDays,
             totalDaysTracked = totalDaysTracked,
             streakDays = longestStreak,
             longestStreak = longestStreak,

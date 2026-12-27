@@ -1429,3 +1429,17 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Affected components/risks:** `Models.kt`, `LearningOsEngine.kt`.
 - **Reusable prevention rule:** (1) After editing any data class, verify the constructor is closed before the next declaration; (2) never declare `val` properties in an enum body and assign them via an `init` block with parameters — use enum constructor parameters; (3) re-parse edited files with a real Kotlin parser when available.
 - **Related incidents:** N-PROMPT10-CAPTURERECORD-PAREN-01, N-PROMPT10-LEARNINGECOSYSTEM-DUP-01, N-PROMPT10-ENUM-INIT-01.
+
+---
+### EL-Prompt10-04 (cont): consistency ratio clamp (2026-12-27)
+
+- **Bug ID:** N-PROMPT10-CONSISTENCY-RATIO-01
+- **Root cause:** `updateConsistencyRecord` clamped `daysEngaged` to `totalDaysTracked` for storage but computed `engagementRatio` from the unclamped value, allowing engagementRate > 100.
+- **Why previous safeguards failed:** No unit tests exercised `daysEngaged > totalDaysTracked`.
+- **Incorrect assumption/pattern:** Assuming the stored and derived values agree without clamping first.
+- **Actual correction:** Clamp first (`val engagedDays = daysEngaged.coerceAtMost(totalDaysTracked)`), then compute the ratio from `engagedDays`.
+- **Regression tests added:** None (no JDK 17 locally).
+- **Verification status:** PARTIALLY VERIFIED - local static checks PASS.
+- **Affected components/risks:** `ProgressOsEngine.kt`.
+- **Reusable prevention rule:** Clamp derived inputs before computing ratios that must stay within 0..1 (or 0..100 for percentages).
+- **Related incidents:** N-PROMPT10-CONSISTENCY-RATIO-01.
