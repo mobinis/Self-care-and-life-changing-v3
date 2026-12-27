@@ -1401,3 +1401,17 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Affected components/risks:** `LearningOsEngine.kt`, `LearningHierarchyEngine.kt`.
 - **Reusable prevention rule:** Verify every stdlib function used actually exists (coerceAtLeast/coerceAtMost, firstOrNull, etc.); null-check map lookups before property access; guard against cycles in chain-walking algorithms.
 - **Related incidents:** N-PROMPT10-CLAMP-UNDEFINED-01, N-PROMPT10-FINDCHAIN-NULL-01.
+
+---
+### EL-Prompt10-03: Prompt 10 post-review bug sweep round 2 (2026-12-27)
+
+- **Bug IDs:** N-PROMPT10-TYPEMISMATCH-01, N-PROMPT10-DIFFICULTY-LOGIC-01, N-PROMPT10-CHAIN-INFINITE-LOOP-01, N-PROMPT10-DOMAINCHIP-REWRITE-01
+- **Root cause:** More hand-written Kotlin that static syntax checks cannot type-check: an `Int` was assigned to a `Double` property (`engagementRate = (...).toInt()`), prerequisite-missing detection used wrong elvis logic (unseen prerequisites counted as met) and escalation was inverted (missing prereqs could *lower* difficulty), prerequisite-chain walkers (`getPrerequisiteChain`, `findFoundationalChain`) could loop forever on cyclic prerequisite graphs, and `DomainChip` was rebuilt with nonexistent Material3 `Chip` parameters plus a duplicate/overlapping label inside a fixed-size box.
+- **Why previous safeguards failed:** Syntax-only checkers resolve neither Kotlin types (Int vs Double), stdlib elvis semantics, infinite-loop potential, nor UI API parameter existence; UI composables were never compile-verified locally.
+- **Incorrect assumption/pattern:** Assuming a `when`/elvis expression is type-correct by inspection; assuming "visited" logic exists in chain walkers by copying neighbor code.
+- **Actual correction:** `engagementRate = engagementRatio * 100` (Double); prerequisite met = present in mastery map with level >= 3; missing prereqs raise effective difficulty one step; chain walkers use `visited` sets (no counters, no `!!`); DomainChip rewritten with valid Material3 `Surface`/`BorderStroke` and a single ellipsized `Text`.
+- **Regression tests added:** None (no JDK 17 locally); CI compile of all files serves as the compile gate.
+- **Verification status:** PARTIALLY VERIFIED - local syntax/static/inventory checks PASS (0 issues); CI compile of new files pending.
+- **Affected components/risks:** `ProgressOsEngine.kt`, `LearningOsEngine.kt`, `LearningHierarchyEngine.kt`, `DomainChip.kt`.
+- **Reusable prevention rule:** (1) Never assign Int to a Double (or vice versa) property without explicit widening; (2) treat a prerequisite as met only if it exists in the mastery map at the required level; (3) every chain/graph walker needs a visited set, not a step counter; (4) verify UI component parameters against the actual library API (grep existing usages) before writing composables.
+- **Related incidents:** N-PROMPT10-TYPEMISMATCH-01, N-PROMPT10-DIFFICULTY-LOGIC-01, N-PROMPT10-CHAIN-INFINITE-LOOP-01, N-PROMPT10-DOMAINCHIP-REWRITE-01.

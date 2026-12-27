@@ -141,6 +141,10 @@ Phases 1-5 (foundation, universal capture, progress OS, learning OS hierarchy, 1
 - N-PROMPT10-STUB-01: LearningOsEngine.arePrerequisitesMet was a stub returning true
 - N-PROMPT10-DOMAINFIELDS-01: missing 12 domain confidence fields in AppState (TodayScreen referenced them)
 - N-PROMPT10-DOMAINCHIP-SYNTAX-01: DomainChip.kt had invalid imports and syntax errors
+- N-PROMPT10-TYPEMISMATCH-01: engagementRate assigned an Int to a Double property in ProgressOsEngine.updateConsistencyRecord
+- N-PROMPT10-DIFFICULTY-LOGIC-01: getEffectiveDifficulty treated unseen prerequisites as met and had inverted escalation; prerequisites now require level >= 3 and missing prereqs raise difficulty one step
+- N-PROMPT10-CHAIN-INFINITE-LOOP-01: getPrerequisiteChain and findFoundationalChain looped/duplicated on cyclic prerequisite graphs; both now use visited sets
+- N-PROMPT10-DOMAINCHIP-REWRITE-01: DomainChip rewritten with valid Surface/ BorderStroke + single ellipsized Text
 
 **Local verification status**:
 - Kotlin syntax: 0 issues across 375 files

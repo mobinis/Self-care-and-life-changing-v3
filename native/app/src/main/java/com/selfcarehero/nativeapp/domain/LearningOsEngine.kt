@@ -140,20 +140,27 @@ object LearningOsEngine {
     
     // Get effective difficulty considering prerequisites and mastery
     fun getEffectiveDifficulty(concept: GrappledConcept, masteryMap: Map<String, Int>): String {
-        val missingPrereqs = concept.prerequisiteConceptIds.filter { prereId ->
-            masteryMap[prereId]?.let { it < 2 } ?: false // Prerequisite must be at least "Understood"
-        }
-        
         val baseDifficulty = when (concept.level) {
             "foundational" -> "beginner"
-            "intermediate" -> "intermediate" 
+            "intermediate" -> "intermediate"
             "advanced" -> "advanced"
             else -> "beginner"
         }
         
-        return if (missingPrereqs.isEmpty()) baseDifficulty
-                else if (missingPrereqs.size >= 2) "advanced"
-                else "intermediate"
+        // A prerequisite is met only when it exists in the mastery map at the required level
+        // (Prereqs must reach Practised, level 3, to count as met)
+        val prereqsMet = concept.prerequisiteConceptIds.all { prereId ->
+            val level = masteryMap[prereId] ?: 0
+            level >= 3
+        }
+        
+        if (prereqsMet) return baseDifficulty
+        
+        // Prerequisites missing: effective difficulty rises one step
+        return when (baseDifficulty) {
+            "beginner" -> "intermediate"
+            else -> "advanced"
+        }
     }
     
     // Generate a structured lesson from a concept following the 14-component template
@@ -200,9 +207,11 @@ object LearningOsEngine {
     // Get the short prerequisite chain for display
     fun getPrerequisiteChain(concept: GrappledConcept, allConcepts: Map<String, GrappledConcept>): List<String> {
         val chain = mutableListOf<String>()
+        val visited = mutableSetOf<String>()
         var current = concept.conceptId
         
-        while (current != null) {
+        while (current != null && current !in visited) {
+            visited.add(current)
             chain.add(current)
             val c = allConcepts[current]
             if (c == null || c.prerequisiteConceptIds.isEmpty()) break

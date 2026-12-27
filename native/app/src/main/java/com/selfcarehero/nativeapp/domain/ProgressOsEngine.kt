@@ -139,15 +139,22 @@ object ProgressOsEngine {
     }
     
     // Update skill competence level
-    fun updateSkillRecord(skillId: String, skillName: String, competenceLevel: Int, 
-                         practiceCount: Int = 0, demonstrationCount: Int = 0): SkillRecord {
+    fun updateSkillRecord(
+        skillId: String,
+        skillName: String,
+        competenceLevel: Int,
+        practiceCount: Int = 0,
+        demonstrationCount: Int = 0,
+        nowMs: Long = Instant.now().toEpochMilli()
+    ): SkillRecord {
         return SkillRecord(
             skillId = skillId,
             skillName = skillName,
             competenceLevel = competenceLevel,
+            lastPracticed = nowMs,
             practiceCount = practiceCount,
             demonstrationCount = demonstrationCount,
-            lastDemonstrated = Instant.now().toEpochMilli()
+            lastDemonstrated = if (demonstrationCount > 0) nowMs else 0L
         )
     }
     
@@ -189,7 +196,7 @@ object ProgressOsEngine {
         longestStreak: Int = 1,
         lastMissingDay: Long = 0L
     ): ConsistencyRecord {
-        val engagementRate = if (totalDaysTracked > 0) daysEngaged.toDouble() / totalDaysTracked else 0.0
+        val engagementRatio = if (totalDaysTracked > 0) daysEngaged.toDouble() / totalDaysTracked else 0.0
         return ConsistencyRecord(
             skillOrConceptId = skillOrConceptId,
             consistencyType = consistencyType,
@@ -199,7 +206,7 @@ object ProgressOsEngine {
             longestStreak = longestStreak,
             firstEngaged = lastEngaged - totalDaysTracked * 24 * 60 * 60 * 1000L,
             lastEngaged = lastEngaged,
-            engagementRate = (engagementRate * 100).toInt(),
+            engagementRate = engagementRatio * 100,
             lastMissingDay = lastMissingDay
         )
     }

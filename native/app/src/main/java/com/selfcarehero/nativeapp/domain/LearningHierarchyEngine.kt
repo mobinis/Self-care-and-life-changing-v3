@@ -106,11 +106,13 @@ object LearningFoundationEngine {
     // Returns foundational concepts needed for a target concept, respecting prerequisite chains
     fun findFoundationalChain(targetConceptId: String, allConcepts: Map<String, LearningConcept>): List<String> {
         val chain = mutableListOf<String>()
+        val visited = mutableSetOf<String>()
         var current = targetConceptId
-        var guard = 0
-        while (current != null && allConcepts[current] != null && guard++ < 1000) {
+        while (current != null && current !in visited) {
+            visited.add(current)
+            val concept = allConcepts[current]
+            if (concept == null) break
             chain.add(current)
-            val concept = allConcepts[current]!!
             if (concept.prerequisiteIds.isEmpty()) break
             // Take the first prerequisite as the main foundation
             current = concept.prerequisiteIds.firstOrNull()
@@ -140,10 +142,11 @@ object LearningFoundationEngine {
         
         if (missingPrereqs.isEmpty()) return concept.difficultyLevel
         
-        // If prerequisites are missing, difficulty is effectively higher
-        return if (missingPrereqs.size >= 3) "advanced" 
-                else if (missingPrereqs.size >= 2) "intermediate" 
-                else "beginner"
+        // Prerequisites missing: effective difficulty rises one step
+        return when (concept.difficultyLevel) {
+            "beginner" -> "intermediate"
+            else -> "advanced"
+        }
     }
     
     // Gets the short-circuit prerequisite path: the minimum set of concepts needed
@@ -173,6 +176,6 @@ object LearningFoundationEngine {
         val chain = findFoundationalChain(conceptId, allConcepts)
         return if (chain.isEmpty()) "No prerequisites"
         else if (chain.size == 1) "Foundational: ${chain[0]}"
-        else chain.joinToString(" → ") { "→ ${it}" }
+        else chain.joinToString(" → ")
     }
 }

@@ -101,6 +101,10 @@ New bugs found and fixed during real-QA (see BUG_REGISTER.md):
 - N-PROMPT10-STUB-01: LearningOsEngine.arePrerequisitesMet was a stub returning true; now properly checks prerequisite mastery states.
 - N-PROMPT10-DOMAINFIELDS-01: missing 12 domain confidence fields in AppState (TodayScreen referenced them).
 - N-PROMPT10-DOMAINCHIP-SYNTAX-01: DomainChip.kt had invalid imports and syntax errors; rewritten cleanly.
+- N-PROMPT10-TYPEMISMATCH-01: `engagementRate = (...).toInt()` assigned Int to a Double property in ProgressOsEngine.updateConsistencyRecord.
+- N-PROMPT10-DIFFICULTY-LOGIC-01: getEffectiveDifficulty treated unseen prerequisites as met and had inverted escalation; prerequisites now require level >= 3 and missing prereqs raise difficulty one step.
+- N-PROMPT10-CHAIN-INFINITE-LOOP-01: getPrerequisiteChain and findFoundationalChain looped/duplicated on cyclic prerequisite graphs; both now use visited sets.
+- N-PROMPT10-DOMAINCHIP-REWRITE-01: DomainChip rewritten with valid Surface/ BorderStroke + single ellipsized Text.
 
 Remaining verification gaps (require CI or external environment):
 - New engine files have no dedicated unit tests yet (they will be compile-verified by CI).
