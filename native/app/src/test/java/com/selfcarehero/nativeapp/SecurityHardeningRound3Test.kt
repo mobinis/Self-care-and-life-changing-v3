@@ -7,11 +7,14 @@ import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.plugins.PluginArchiveValidator
 import com.selfcarehero.nativeapp.plugins.PluginCryptoAndPath
 import com.selfcarehero.nativeapp.plugins.PluginQuotas
+import kotlinx.serialization.encodeToString
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.zip.ZipEntry
@@ -188,8 +191,8 @@ class SecurityHardeningRound3Test {
         assertFalse(portable.lockAppLaunch)
         assertFalse(portable.lockJournal)
         assertFalse(portable.lockUrges)
-        assertFalse(portable.lockReviews)
-        assertFalse(portable.biometricUnlockEnabled)
+        assertFalse(portable.lockReviews == true)
+        assertFalse(portable.biometricUnlockEnabled == true)
         assertEquals(432, portable.coins)
 
         val payload = BackupEngine.createExportPayload(deviceState, nowMs = 1L)
@@ -199,7 +202,7 @@ class SecurityHardeningRound3Test {
         // Import of a portable backup must not change this device's lock configuration.
         val imported = BackupEngine.validateAndPrepareImport(exportedJson, deviceState)
         assertTrue(imported.valid)
-        assertEquals(true, imported.parsedState?.pinLockEnabled)
+        assertTrue(imported.parsedState?.pinLockEnabled == true)
         assertEquals(storedHash, imported.parsedState?.pinHash)
     }
 

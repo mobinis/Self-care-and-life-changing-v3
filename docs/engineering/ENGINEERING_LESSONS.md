@@ -1293,3 +1293,21 @@ When a new meaningful defect is discovered and fixed, append an entry containing
   9. **Regression Prevention:** Any rate-limit or attempt-counting logic that reads/writes persisted state must hold a mutex across the read-check-write sequence and read fresh state inside the lock.
   10. **Related:** `BUG_REGISTER.md` N-BUG-38/N-BUG-39, `EL-023`.
 - **Reusable Prevention Rule:** Rate-limit/attempt-counting against persisted state requires a mutex held across the full read-check-write cycle, with fresh state reads inside the lock.
+
+---
+
+### EL-071 — Syntax-Only Local Checks Missed Unit-Test Compile Errors (`manifest` scope, missing imports, nullable/Boolean and serializer overloads) (`2026-12-27`)
+
+- **Identifiers & Date:** EL-071; CI run `51963021692` (`Native Android APK`) / `51963021810` (`Cairn Visual QA Lab & Emulator CI`); `2026-12-27`.
+- **11-Point Root-Cause Analysis:**
+  1. **Observed vs Expected:** `:app:compileDebugUnitTestKotlin` FAILED in CI with 12 errors across two unit-test files: `NativeIdentityContractTest.kt:360` (`Unresolved reference 'manifest'` — actual variable is `manifestFile`), and `SecurityHardeningRound3Test.kt` (missing `kotlinx.serialization.encodeToString`, `org.junit.Assert.assertEquals`, `java.io.File` imports; nullable `Boolean?` passed to `assertFalse`/`assertEquals`; `Json.encodeToString(payload)` resolved to the `SerializationStrategy<T>` overload). Expected the new regression tests to compile and run.
+  2. **Root Cause:** Local `check_kotlin_syntax.py` and `check_static_quality.py` are lexical/structural only (brace balance, duplicate traps, static patterns) and cannot resolve imports, types, nullability, or overload resolution; they reported PASS while the Kotlin compiler would reject the code. The newly appended test code was never compiled locally (no JDK 17 / Android SDK 36).
+  3. **Mechanism:** Kotlin compiler checks (symbol resolution, nullability, reified extension overloads) are only exercised by Gradle/Kotlin compile tasks.
+  4. **Impact:** Entire `Native Android APK` unit-test step failed; `Cairn Visual QA Lab` JVM job failed; `Publish HTML QA Lab` quality gate cascaded to failure. `Repository Checks` and instrumentation APK/emulator jobs passed.
+  5. **Scope:** Only the two files changed in the security hardening test append; main code compiled successfully (`:app:compileDebugKotlin` succeeded) and `androidTest` compiled successfully.
+  6. **Correct Fix & Alternatives Considered:** (a) `NativeIdentityContractTest` uses `manifestFile.readText().contains("QUICKBOOT_POWERON")` instead of out-of-scope `manifest`; (b) `SecurityHardeningRound3Test` adds the missing imports, uses `== true` comparisons for nullable `Boolean?` fields (`lockReviews`, `biometricUnlockEnabled`, `parsedState?.pinLockEnabled`), and imports `kotlinx.serialization.encodeToString` so the reified `Json.encodeToString(value)` overload resolves. Weakening assertions or deleting the tests was rejected.
+  7. **Verification:** Local syntax/static/inventory/skills checks PASS; CI compile/unit re-run required on the fix commit (PARTIALLY VERIFIED until then).
+  8. **Consequence if Unfixed:** Red `Native Android APK` and QA gate on `main`; none of the new security regression tests execute.
+  9. **Regression Prevention:** Treat syntax-only checks as pre-flight only; any newly added Kotlin test must be validated by real `:app:compileDebugUnitTestKotlin` via CI (or a JDK 17 environment), and reviewers should verify imports, nullable `Boolean?`/type nullability, and reified serializer extension imports (`kotlinx.serialization.encodeToString`) before pushing.
+  10. **Related:** `EL-063` (same class of compile-only failure — syntax checker did not catch duplicate declaration), `BUG_REGISTER.md` `N-TEST-COMPILE-01`.
+- **Reusable Prevention Rule:** A Python syntax/static checker is never a substitute for `kotlinc`; new Kotlin test code must be compiled by Gradle/CI, and when appending to existing test files verify variable names, imports (`assertEquals`, `File`, `encodeToString`), nullability (`Boolean?`), and overload/type-inference requirements.
