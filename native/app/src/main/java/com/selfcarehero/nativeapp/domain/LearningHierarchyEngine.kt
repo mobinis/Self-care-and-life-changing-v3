@@ -107,7 +107,7 @@ object LearningFoundationEngine {
     fun findFoundationalChain(targetConceptId: String, allConcepts: Map<String, LearningConcept>): List<String> {
         val chain = mutableListOf<String>()
         val visited = mutableSetOf<String>()
-        var current = targetConceptId
+        var current: String? = targetConceptId
         while (current != null && current !in visited) {
             visited.add(current)
             val concept = allConcepts[current]

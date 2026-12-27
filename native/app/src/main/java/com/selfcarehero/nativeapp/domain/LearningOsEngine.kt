@@ -20,13 +20,13 @@ enum class MasteryState(
     MAINTAINED(6, "Maintained", "You retain and apply it over time");
 
     fun nextState(): MasteryState {
-        val next = (level + 1).coerceAtLeast(0).coerceAtMost(values.size - 1)
-        return MasteryState.values()[next]
+        val next = (level + 1).coerceAtLeast(0).coerceAtMost(entries.size - 1)
+        return entries[next]
     }
     
     fun prevState(): MasteryState {
-        val prev = (level - 1).coerceAtLeast(0).coerceAtMost(values.size - 1)
-        return MasteryState.values()[prev]
+        val prev = (level - 1).coerceAtLeast(0).coerceAtMost(entries.size - 1)
+        return entries[prev]
     }
 }
 
@@ -90,7 +90,7 @@ object LearningOsEngine {
     
     // Regress mastery state after failure or time gap
     fun regressMastery(currentState: MasteryState, regressDays: Long, lastInteracted: Long): MasteryState {
-        val daysSinceLast = (Instant.now().toEpochMilli() - lastInteracted) / 1000 / 60 / 60
+        val daysSinceLast = (Instant.now().toEpochMilli() - lastInteracted) / (24L * 60 * 60 * 1000)
         if (regressDays > 0 && daysSinceLast > regressDays) {
             return currentState.prevState()
         }
@@ -163,26 +163,26 @@ object LearningOsEngine {
             lessonId = concept.conceptId,
             title = concept.title,
             domain = concept.domain,
-            whyThisMatters = "This concept helps you ${concept.title.toLowerCase().take(50)}...",
+            whyThisMatters = "This concept helps you ${concept.title.lowercase().take(50)}...",
             prerequisites = concept.prerequisiteConceptIds.take(3).toList(),
             plainLanguageExplanation = if (concept.notes.isNotEmpty()) {
                 concept.notes.take(500)
             } else {
-                "Learn about ${concept.title.toLowerCase()}"
+                "Learn about ${concept.title.lowercase()}"
             },
             firstPrinciples = if (concept.estimatedLearningMinutes > 60) {
                 "Underlying mechanisms involve multiple factors"
             } else {
-                "Basic mechanism of ${concept.title.toLowerCase()}"
+                "Basic mechanism of ${concept.title.lowercase()}"
             },
-            diagramModelAnimation = "Diagram illustrating ${concept.title.toLowerCase()}",
-            examples = listOf("Example 1: ${concept.title.toLowerCase()} in daily life",
+            diagramModelAnimation = "Diagram illustrating ${concept.title.lowercase()}",
+            examples = listOf("Example 1: ${concept.title.lowercase()} in daily life",
                               "Example 2: Applied situation"),
             counterexamples = if (concept.masteryState.level >= 3) 
                 listOf("Situation where this doesn't apply") 
                 else emptyList(),
             commonMisconceptions = listOf(
-                "Common misconception about ${concept.title.toLowerCase()}"
+                "Common misconception about ${concept.title.lowercase()}"
             ),
             guidedPractice = "Work through a guided example together",
             independentPractice = "Try applying this concept independently",
@@ -206,7 +206,7 @@ object LearningOsEngine {
     fun getPrerequisiteChain(concept: GrappledConcept, allConcepts: Map<String, GrappledConcept>): List<String> {
         val chain = mutableListOf<String>()
         val visited = mutableSetOf<String>()
-        var current = concept.conceptId
+        var current: String? = concept.conceptId
         
         while (current != null && current !in visited) {
             visited.add(current)

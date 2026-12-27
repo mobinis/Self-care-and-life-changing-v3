@@ -28,6 +28,9 @@ import com.selfcarehero.nativeapp.data.VaultSafeguardStatus
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderChannels
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderItem
+import com.selfcarehero.nativeapp.domain.AiGatewayConfig
+import com.selfcarehero.nativeapp.domain.AiGatewayEngine
+import com.selfcarehero.nativeapp.domain.AiGatewayProposalDiff
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AntiGoalItem
@@ -283,7 +286,7 @@ class SanctuaryViewModel(
     internal val _aiGatewayProposal = MutableStateFlow<AiGatewayProposalDiff?>(null)
     val aiGatewayProposal: StateFlow<AiGatewayProposalDiff?> = _aiGatewayProposal.asStateFlow()
 
-    internal val activeAiGatewayCancelFlag = AtomicBoolean(false)
+    internal var activeAiGatewayCancelFlag = AtomicBoolean(false)
     internal var activeAiGatewayJob: Job? = null
 
     internal val _studioEditorState = MutableStateFlow(StudioBlueprintEngine.createInitialState())
@@ -2064,6 +2067,14 @@ class SanctuaryViewModel(
         activeAiGatewayJob = null
         _aiGatewayBusy.value = false
         showToast("AI request cancelled")
+    }
+
+    private fun buildUnifiedExportState(base: AppState): AppState {
+        return CompanionStateBackupBridge.attachCompanionStores(
+            state = base,
+            journalStore = _journalCompanionStore.value,
+            videoProgressMap = _videoProgressMap.value
+        )
     }
 
     private suspend fun buildUnifiedExportJson(base: AppState? = null): String {

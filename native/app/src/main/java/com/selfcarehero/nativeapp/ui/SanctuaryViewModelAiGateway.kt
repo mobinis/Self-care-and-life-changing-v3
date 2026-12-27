@@ -132,6 +132,36 @@ fun SanctuaryViewModel.rejectAiGatewayProposal(proposalId: String) {
     }
 }
 
+// Undo a journal AI rewrite when a pre-rewrite original body is still stored.
+// Preserves the ability to revert legacy rewrite data created before the
+// bounded AI Gateway replaced the old rewrite flow; a no-op (returns null)
+// when no original body is stored for the entry.
+fun SanctuaryViewModel.restoreJournalPreRewriteOriginal(entryId: String): String? {
+    val currentStore = _journalCompanionStore.value
+    val meta = currentStore.metadataById[entryId] ?: return null
+    val orig = meta.rewriteOriginalBody ?: return null
+    val now = System.currentTimeMillis()
+    updateState(
+        toast = "Original journal text restored",
+        onCommitted = { _, _ ->
+            val latestStore = _journalCompanionStore.value
+            val latestMeta = latestStore.metadataById[entryId] ?: meta
+            persistJournalStore(
+                latestStore.copy(
+                    metadataById = latestStore.metadataById + (entryId to latestMeta.copy(
+                        rewriteOriginalBody = null,
+                        rewriteProviderLabel = null,
+                        updatedAtMs = now
+                    ))
+                )
+            )
+        }
+    ) { s ->
+        s.copy(jr = s.jr.map { j -> if (j.id == entryId) j.copy(t = orig) else j })
+    }
+    return orig
+}
+
 fun SanctuaryViewModel.setAiGatewayEnabled(enabled: Boolean) {
     val next = AiGatewayEngine.withEnabled(_aiGatewayConfig.value, enabled)
     persistAiGatewayConfig(next)

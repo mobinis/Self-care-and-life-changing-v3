@@ -10,6 +10,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -343,31 +345,31 @@ fun TodayScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.semantics { heading() }
                         )
-    var scrollState by remember { mutableScrollState(0) }
-    LazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(scrollState),
-            content = {
-                val domainStatuses = listOf(
-                    "Psychology" to appState.psychDomainConfidence,
-                    "Communication" to appState.commDomainConfidence,
-                    "English" to appState.englishDomainConfidence,
-                    "Fitness" to appState.fitnessDomainConfidence,
-                    "Appearance" to appState.appearanceDomainConfidence,
-                    "Creativity" to appState.creativityDomainConfidence,
-                    "Safety" to appState.safetyDomainConfidence,
-                    "Identity" to appState.identityDomainConfidence,
-                    "Money" to appState.moneyDomainConfidence,
-                    "Learning" to appState.learningDomainConfidence,
-                    "Career" to appState.careerDomainConfidence,
-                    "Relationships" to appState.relationshipsDomainConfidence
-                )
-                items(domainStatuses) { (domainName, confidence), index ->
-                    DomainChip(domain = domainName, confidence = confidence)
-                }
-            }
-        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val domainStatuses = listOf(
+                                "Psychology" to appState.psychDomainConfidence,
+                                "Communication" to appState.commDomainConfidence,
+                                "English" to appState.englishDomainConfidence,
+                                "Fitness" to appState.fitnessDomainConfidence,
+                                "Appearance" to appState.appearanceDomainConfidence,
+                                "Creativity" to appState.creativityDomainConfidence,
+                                "Safety" to appState.safetyDomainConfidence,
+                                "Identity" to appState.identityDomainConfidence,
+                                "Money" to appState.moneyDomainConfidence,
+                                "Learning" to appState.learningDomainConfidence,
+                                "Career" to appState.careerDomainConfidence,
+                                "Relationships" to appState.relationshipsDomainConfidence
+                            )
+                            domainStatuses.forEach { (domainName, confidence) ->
+                                DomainChip(domain = domainName, confidence = confidence)
+                            }
+                        }
                         Text(
                             text = "${appState.dailyThreeStreak.cur}d streak · Lv.${progression.level} · $openAgendaCount open",
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
