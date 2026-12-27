@@ -122,7 +122,8 @@ object ProgressOsEngine {
         notes: String = "",
         nowMs: Long = Instant.now().toEpochMilli()
     ): KnowledgeRecord {
-        val nextReviewDue = when (masteryLevel) {
+        val level = masteryLevel.coerceIn(0, 6)
+        val nextReviewDue = when (level) {
             in 0..1 -> nowMs + 24 * 60 * 60 * 1000L // review tomorrow
             in 2..3 -> nowMs + 3 * 24 * 60 * 60 * 1000L // review in 3 days
             in 4..5 -> nowMs + 7 * 24 * 60 * 60 * 1000L // review in 7 days
@@ -130,7 +131,7 @@ object ProgressOsEngine {
         }
         return KnowledgeRecord(
             conceptId = conceptId,
-            masteryLevel = masteryLevel,
+            masteryLevel = level,
             learnedAt = nowMs,
             lastReviewed = nowMs,
             nextReviewDue = nextReviewDue,
@@ -150,7 +151,7 @@ object ProgressOsEngine {
         return SkillRecord(
             skillId = skillId,
             skillName = skillName,
-            competenceLevel = competenceLevel,
+            competenceLevel = competenceLevel.coerceIn(0, 6),
             lastPracticed = nowMs,
             practiceCount = practiceCount,
             demonstrationCount = demonstrationCount,

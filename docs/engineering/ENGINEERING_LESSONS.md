@@ -1471,3 +1471,14 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Affected components/risks:** `SanctuaryViewModel.kt`, `SanctuaryViewModelAiGateway.kt`, `ReflectScreen.kt`, `TodayScreen.kt`, `LearningOsEngine.kt`, `LearningHierarchyEngine.kt`, `AiGatewaySection.kt` (cascade).
 - **Reusable prevention rule:** (1) Never delete a function without grepping every call site in the same commit; (2) imports are per-file — a declaration file must import what its own property types use; (3) `var x = nonNull` then assigning `T?` needs an explicit `String?` declaration; (4) use `entries`, not `values`, from Kotlin 2.0 enums; (5) treat CI compiler logs as the only compile evidence — pull them via API after every push to a JDK-less environment.
 - **Related incidents:** N-P9VM-IMPORTS-01, N-P9VM-EXPORTSTATE-01, N-P9VM-RESTOREJOURNAL-01, N-P9VM-CANCELFLAG-01, N-P9REFLECT-OPTIN-01, N-P10TODAY-SCROLL-01, N-P10CHAIN-NULLABLE-01, N-P10ENUM-VALUES-01, N-P10REGRESS-UNITS-01.
+
+---
+### EL-Prompt10-07: Orphaned engines and dead UI state (2026-12-27)
+
+- **Bug ID:** N-P10ORPHAN-01 (plus N-P9SECTION-MEMBERIMPORT-01 import fix)
+- **Root cause:** Prompt 10 added three engine objects and 12 AppState confidence fields with only a read-side UI (TodayScreen chips). No writer, no caller: grep for `*DomainConfidence =` outside Models.kt and for `LearningOsEngine./LearningFoundationEngine./ProgressOsEngine.` calls in main returns nothing. Dead code that compiles is still a defect — it misleads users (chips permanently show the lowest-confidence state) and future maintainers.
+- **Why previous safeguards failed:** Syntax/quality checks verify files in isolation, not data-flow reachability.
+- **Actual correction (this round):** Documented as OPEN gap (honest status, not hidden); DomainChip now announces "domain, confidence N percent" via semantics so state is perceivable beyond color; ProgressOsEngine clamps mastery/competence levels to the documented 0..6 scale. Full wiring (deriving confidence from real recorded activity, persisting progress records through the VM) remains future work and must use real signals only.
+- **Verification status:** PARTIALLY VERIFIED locally; CI compile pending for the AiGatewaySection import fix.
+- **Reusable prevention rule:** Every new state field needs a writer and every new engine needs a caller in the same change; if a UI element reads state, grep for assignments before calling the feature done.
+- **Related incidents:** N-P10ORPHAN-01, N-P9SECTION-MEMBERIMPORT-01.

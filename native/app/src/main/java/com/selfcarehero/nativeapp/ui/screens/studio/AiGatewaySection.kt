@@ -31,8 +31,6 @@ import com.selfcarehero.nativeapp.domain.AiGatewayProposalDiff
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.approveAiGatewayProposal
-import com.selfcarehero.nativeapp.ui.cancelAiGatewayRequest
-import com.selfcarehero.nativeapp.ui.deleteAiGatewayCredential
 import com.selfcarehero.nativeapp.ui.rejectAiGatewayProposal
 import com.selfcarehero.nativeapp.ui.requestAiGatewayAssistance
 import com.selfcarehero.nativeapp.ui.setAiGatewayCredential

@@ -9,6 +9,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -30,7 +32,9 @@ fun DomainChip(
     }
     
     Surface(
-        modifier = modifier,
+        modifier = modifier.semantics {
+            contentDescription = "$domain, confidence $confidence percent"
+        },
         shape = RoundedCornerShape(style.controlCorner),
         color = confidenceColor.copy(alpha = 0.14f),
         tonalElevation = 0.dp,
