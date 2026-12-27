@@ -12,6 +12,7 @@ import com.selfcarehero.nativeapp.data.AppDatabase
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.data.VaultLoadState
 import com.selfcarehero.nativeapp.domain.AlertItem
+import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge
 import com.selfcarehero.nativeapp.domain.CompanionStorageContract
 import com.selfcarehero.nativeapp.domain.EntityRelationEngine
@@ -23,6 +24,7 @@ import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.RoadmapGoal
+import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.VideoPlaybackProgress
 import com.selfcarehero.nativeapp.domain.VideoProgressStoreSnapshot
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine

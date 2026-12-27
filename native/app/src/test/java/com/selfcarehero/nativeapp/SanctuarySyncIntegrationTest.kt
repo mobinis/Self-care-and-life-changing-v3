@@ -1,7 +1,6 @@
 package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.domain.AiGatewayEngine
-import com.selfcarehero.nativeapp.domain.AiContextScope
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.EmotionalWeather
