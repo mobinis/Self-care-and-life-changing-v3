@@ -1330,3 +1330,22 @@ When a new meaningful defect is discovered and fixed, append an entry containing
   9. **Regression Prevention:** Any "isolated" repository must isolate every persistence side effect (Room and DataStore); selftest round-trip contracts must align with backup sanitization; theme sync must distinguish unset/system-following from explicit light; tests must resolve source paths from the Gradle module directory and create explicit fixtures instead of relying on seed demo data.
   10. **Related:** `EL-064` (honest seed), `EL-067` (backup PIN sanitization), `EL-070` (vault fail-closed), `BUG_REGISTER.md` `N-SELFTEST-PREFS-MUTATION-01`, `N-THEME-SYNC-01`, `N-CI-UNIT-ALIGN-02`.
 - **Reusable Prevention Rule:** When a test helper claims isolation, verify every shared store it writes (and add a `syncSettings`/storage boundary when needed); after changing a security or seed contract, grep all tests and selftest probes for the old assumption and update them to assert the new invariant rather than preserving stale behavior.
+
+
+---
+
+### EL-073 — Source-Scanning Test Forbade a Previously Unused Import That Honest-Seed Fixtures Now Use (`2026-12-27`)
+
+- **Identifiers & Date:** EL-073; CI runs `52046039547` / `52046039632` on commit `20cb2a2`; `2026-12-27`.
+- **11-Point Root-Cause Analysis:**
+  1. **Observed vs Expected:** After fixing the six earlier failures, 1,277/1,278 JVM tests passed; `Phase9HardeningAndAuditTest.qaTestFileHasNoUnusedOrBrokenAssistantMessageCalls` failed at the assertion forbidding `import com.selfcarehero.nativeapp.domain.LearnedItem` in `CairnWorkflowAndIntegrationQaSuiteTest.kt`. Expected the updated QA fixture test to pass.
+  2. **Root Cause:** That source-scanning test encoded the old state where `LearnedItem` was an unused import in the QA suite. The honest-seed fix correctly required an explicit `LearnedItem(...)` fixture, making the import used, but the negative substring assertion was not updated.
+  3. **Mechanism:** Exact substring assertions against another test file create hidden coupling: fixing one test file can break an unrelated guard test even when the new state is more correct.
+  4. **Impact:** Native APK, QA JVM job, and quality gate failed on the single test; all other unit tests and API 31 emulator/visual QA jobs passed.
+  5. **Scope:** `Phase9HardeningAndAuditTest.kt` source-content guard only; production code unaffected.
+  6. **Correct Fix & Alternatives Considered:** Update the assertion to require the `LearnedItem` import plus its actual usage (`LearnedItem(`), keeping the `JsonArray` unused-import ban. Deleting the guard test or weakening its intent was rejected.
+  7. **Verification:** Local syntax/static/inventory checks PASS; CI re-run required (`PARTIALLY VERIFIED` until green).
+  8. **Consequence if Unfixed:** CI remains red despite all runtime tests passing, blocking Prompt 10 gate.
+  9. **Regression Prevention:** Avoid scanning other test files for exact unused-import bans; when a test guards lint/code hygiene, verify both positive usage and negative forbidden cases, and search source-scanning tests before changing imports or fixtures in files they inspect.
+  10. **Related:** `EL-072`, `BUG_REGISTER.md` `N-CI-UNIT-ALIGN-03`.
+- **Reusable Prevention Rule:** Source-content assertions are brittle contracts; after legitimately adding an import/fixture, grep for tests that forbid or count that token, and express hygiene checks as "import is paired with usage" where possible.

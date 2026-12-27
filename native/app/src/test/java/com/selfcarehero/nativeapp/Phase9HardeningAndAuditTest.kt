@@ -80,7 +80,10 @@ class Phase9HardeningAndAuditTest {
         val text = qaFile.readText()
         assertTrue(text.contains("out.assistantMessage.text.isNotBlank()"))
         assertFalse(text.contains("out.assistantMessage.isNotBlank()"))
-        assertFalse(text.contains("import com.selfcarehero.nativeapp.domain.LearnedItem"))
+        // LearnedItem is now a used fixture import for the explicit honest-seed QA tests;
+        // keep guarding against the previously broken/unused JsonArray import.
+        assertTrue(text.contains("import com.selfcarehero.nativeapp.domain.LearnedItem"))
+        assertTrue(text.contains("LearnedItem("))
         assertFalse(text.contains("import kotlinx.serialization.json.JsonArray"))
     }
 }
