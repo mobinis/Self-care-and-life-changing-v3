@@ -116,11 +116,24 @@ object ProgressOsEngine {
     }
     
     // Update knowledge progress for a concept
-    fun updateKnowledgeProgress(conceptId: String, masteryLevel: Int, notes: String = ""): KnowledgeRecord {
+    fun updateKnowledgeProgress(
+        conceptId: String,
+        masteryLevel: Int,
+        notes: String = "",
+        nowMs: Long = Instant.now().toEpochMilli()
+    ): KnowledgeRecord {
+        val nextReviewDue = when (masteryLevel) {
+            in 0..1 -> nowMs + 24 * 60 * 60 * 1000L // review tomorrow
+            in 2..3 -> nowMs + 3 * 24 * 60 * 60 * 1000L // review in 3 days
+            in 4..5 -> nowMs + 7 * 24 * 60 * 60 * 1000L // review in 7 days
+            else -> nowMs + 30 * 24 * 60 * 60 * 1000L // review in 30 days
+        }
         return KnowledgeRecord(
             conceptId = conceptId,
             masteryLevel = masteryLevel,
-            learnedAt = Instant.now().toEpochMilli(),
+            learnedAt = nowMs,
+            lastReviewed = nowMs,
+            nextReviewDue = nextReviewDue,
             notes = notes
         )
     }
@@ -170,13 +183,24 @@ object ProgressOsEngine {
     fun updateConsistencyRecord(
         skillOrConceptId: String,
         consistencyType: String,
-        lastEngaged: Long = Instant.now().toEpochMilli()
+        lastEngaged: Long = Instant.now().toEpochMilli(),
+        totalDaysTracked: Int = 1,
+        daysEngaged: Int = 1,
+        longestStreak: Int = 1,
+        lastMissingDay: Long = 0L
     ): ConsistencyRecord {
-        // Calculate streak and engagement rate would need history - simplified for now
+        val engagementRate = if (totalDaysTracked > 0) daysEngaged.toDouble() / totalDaysTracked else 0.0
         return ConsistencyRecord(
             skillOrConceptId = skillOrConceptId,
             consistencyType = consistencyType,
-            lastEngaged = lastEngaged
+            daysEngaged = daysEngaged.coerceAtMost(totalDaysTracked),
+            totalDaysTracked = totalDaysTracked,
+            streakDays = longestStreak,
+            longestStreak = longestStreak,
+            firstEngaged = lastEngaged - totalDaysTracked * 24 * 60 * 60 * 1000L,
+            lastEngaged = lastEngaged,
+            engagementRate = (engagementRate * 100).toInt(),
+            lastMissingDay = lastMissingDay
         )
     }
     

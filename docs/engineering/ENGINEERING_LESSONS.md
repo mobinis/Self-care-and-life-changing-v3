@@ -1386,3 +1386,18 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Affected components/risks:** `LearningHierarchyEngine.kt`, `LearningOsEngine.kt`, `ProgressOsEngine.kt`, `DomainChip.kt`, `TodayScreen.kt`, `Models.kt` (AppState).
 - **Reusable prevention rule:** For any new Kotlin file, verify imports against the Compose/Material3 API surface actually used, resolve elvis precedence with explicit intermediate values, avoid `!!` on map lookups without prior null checks, and run a full static analysis or CI compile before considering a file "done".
 - **Related incidents:** N-PROMPT10-KOTLIN-01, N-PROMPT10-NULLASSERT-01, N-PROMPT10-IMPORT-01, N-PROMPT10-STUB-01, N-PROMPT10-DOMAINFIELDS-01, N-PROMPT10-DOMAINCHIP-SYNTAX-01.
+
+---
+
+### EL-Prompt10-02: Prompt 10 post-review bug sweep (2026-12-27)
+
+- **Bug IDs:** N-PROMPT10-CLAMP-UNDEFINED-01, N-PROMPT10-FINDCHAIN-NULL-01
+- **Root cause:** `MasteryState.nextState()/prevState()` called undefined `clamp()` (Kotlin stdlib has no Int clamp function); `findFoundationalChain()` dereferenced `allConcepts[current]` without a null check (NPE for unknown concept IDs).
+- **Why previous safeguards failed:** Syntax-only checkers cannot resolve stdlib functions or detect NPEs from map lookups.
+- **Incorrect assumption/pattern:** Assuming hand-written Kotlin using stdlib-style helper names compiles.
+- **Actual correction:** Replaced `clamp(level + 1, 0, values.size - 1)` with `(level + 1).coerceAtLeast(0).coerceAtMost(values.size - 1)`; added null guard + cycle guard (`guard++ < 1000`) in `findFoundationalChain`.
+- **Regression tests added:** None (no JDK 17 locally); CI compile will verify.
+- **Verification status:** PARTIALLY VERIFIED - local syntax/static/inventory checks PASS.
+- **Affected components/risks:** `LearningOsEngine.kt`, `LearningHierarchyEngine.kt`.
+- **Reusable prevention rule:** Verify every stdlib function used actually exists (coerceAtLeast/coerceAtMost, firstOrNull, etc.); null-check map lookups before property access; guard against cycles in chain-walking algorithms.
+- **Related incidents:** N-PROMPT10-CLAMP-UNDEFINED-01, N-PROMPT10-FINDCHAIN-NULL-01.

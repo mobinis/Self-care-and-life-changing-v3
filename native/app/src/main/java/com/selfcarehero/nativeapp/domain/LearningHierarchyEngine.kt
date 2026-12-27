@@ -107,10 +107,10 @@ object LearningFoundationEngine {
     fun findFoundationalChain(targetConceptId: String, allConcepts: Map<String, LearningConcept>): List<String> {
         val chain = mutableListOf<String>()
         var current = targetConceptId
-        
-        while (current != null) {
+        var guard = 0
+        while (current != null && allConcepts[current] != null && guard++ < 1000) {
             chain.add(current)
-            val concept = allConcepts[current]
+            val concept = allConcepts[current]!!
             if (concept.prerequisiteIds.isEmpty()) break
             // Take the first prerequisite as the main foundation
             current = concept.prerequisiteIds.firstOrNull()

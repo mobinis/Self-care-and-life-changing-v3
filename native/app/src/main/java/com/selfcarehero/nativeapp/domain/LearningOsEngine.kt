@@ -26,11 +26,13 @@ enum class MasteryState {
     }
     
     fun nextState(): MasteryState {
-        return MasteryState.values()[clamp(level + 1, 0, values.size - 1)]
+        val next = (level + 1).coerceAtLeast(0).coerceAtMost(values.size - 1)
+        return MasteryState.values()[next]
     }
     
     fun prevState(): MasteryState {
-        return MasteryState.values()[clamp(level - 1, 0, values.size - 1)]
+        val prev = (level - 1).coerceAtLeast(0).coerceAtMost(values.size - 1)
+        return MasteryState.values()[prev]
     }
 }
 
